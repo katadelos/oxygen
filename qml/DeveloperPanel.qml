@@ -5,24 +5,27 @@ import QtQuick.Layouts
 
 SurfacePage {
     id: panel
-    property int destination: oxygen.previousSurface
-    readonly property bool compact: height < 700
+    property int destination: oxygen.previousSurface === App.Surface.Settings ? App.Surface.Home : oxygen.previousSurface
     function configureDevice(model, firmware) {
         oxygen.operation.reset();
         oxygen.setDevice(model, firmware);
     }
-    title: qsTr("Developer Mode")
+    title: qsTranslate("Main", "Developer controls")
+    maxContentWidth: 620
     description: qsTr("Set mock device details and jump to any screen. Device writes stay off.")
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 14
-        RowLayout {
+        spacing: 12
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 20
+            Layout.maximumWidth: 550
+            columns: width >= 440 ? 2 : 1
+            columnSpacing: 18; rowSpacing: 16
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 2
-                spacing: 10
+                Layout.alignment: Qt.AlignTop
+                spacing: 6
                 FieldLabel { text: qsTr("Model") }
                 FormPicker {
                     Layout.fillWidth: true
@@ -34,7 +37,8 @@ SurfacePage {
             }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1
-                spacing: 10
+                Layout.alignment: Qt.AlignTop
+                spacing: 6
                 FieldLabel { text: qsTr("Firmware") }
                 TextField {
                     id: firmware
@@ -44,21 +48,21 @@ SurfacePage {
                     font.family: Theme.body; font.styleName: "Regular"; font.pixelSize: Theme.bodySize
                     color: Theme.ink; leftPadding: 14; rightPadding: 14; selectByMouse: true
                     background: Rectangle {
-                        color: Theme.control; radius: Theme.radius
-                        border.color: firmware.invalid ? Theme.error : Theme.ink
-                        border.width: firmware.activeFocus || firmware.invalid ? 2 : 0
+                        color: Theme.paper; radius: Theme.radius
+                        border.color: firmware.invalid ? Theme.error : firmware.activeFocus ? Theme.accent : Theme.controlBorder
+                        border.width: firmware.activeFocus || firmware.invalid ? 2 : 1
                     }
                     onTextEdited: panel.configureDevice(oxygen.selection.modelId, text)
                     Accessible.name: qsTr("Mock firmware")
                 }
+                Text {
+                    visible: firmware.invalid
+                    Layout.fillWidth: true
+                    text: qsTr("Enter a firmware version, such as 5.18.6.")
+                    font.family: Theme.body; font.pixelSize: Theme.captionSize
+                    color: Theme.error; wrapMode: Text.WordWrap
+                }
             }
-        }
-        Text {
-            visible: firmware.invalid
-            Layout.fillWidth: true
-            text: qsTr("Enter a firmware version, such as 5.18.6.")
-            font.family: Theme.body; font.styleName: "Regular"; font.pixelSize: Theme.captionSize
-            color: Theme.error; wrapMode: Text.WordWrap
         }
         CheckRow {
             Layout.fillWidth: true
@@ -69,16 +73,19 @@ SurfacePage {
     }
     GridLayout {
         Layout.fillWidth: true
-        columns: width >= 620 && panel.destination === App.Surface.Wizard ? 2 : 1
-        columnSpacing: 20; rowSpacing: 20
+        Layout.maximumWidth: panel.destination === App.Surface.Wizard ? 550 : 282
+        columns: width >= 500 && panel.destination === App.Surface.Wizard ? 2 : 1
+        columnSpacing: 18; rowSpacing: 16
         ColumnLayout {
             Layout.fillWidth: true; Layout.preferredWidth: 1
-            spacing: 10
+            spacing: 6
             FieldLabel { text: qsTr("Screen") }
             FormPicker {
                 Layout.fillWidth: true
                 model: [
-                    {id: App.Surface.Home, name: qsTr("Home")},
+                    {id: App.Surface.Home, name: qsTranslate("Sidebar", "Apps")},
+                    {id: App.Surface.Devices, name: qsTranslate("Sidebar", "Devices")},
+                    {id: App.Surface.Device, name: qsTranslate("DevicePage", "About device")},
                     {id: App.Surface.Details, name: qsTr("Device details")},
                     {id: App.Surface.Filler, name: qsTr("Filler files")},
                     {id: App.Surface.Wizard, name: qsTr("Unlock wizard")},
@@ -95,7 +102,7 @@ SurfacePage {
         ColumnLayout {
             visible: panel.destination === App.Surface.Wizard
             Layout.fillWidth: true; Layout.preferredWidth: 1
-            spacing: 10
+            spacing: 6
             FieldLabel { text: qsTr("Unlock method") }
             FormPicker {
                 Layout.fillWidth: true
@@ -109,12 +116,12 @@ SurfacePage {
     GridLayout {
         visible: panel.destination === App.Surface.Wizard
         Layout.fillWidth: true
-        Layout.topMargin: panel.compact ? -8 : 0
-        columns: width >= 620 && oxygen.operation.status.taskChoices.length > 0 ? 2 : 1
-        columnSpacing: 20; rowSpacing: 20
+        Layout.maximumWidth: 550
+        columns: width >= 500 && oxygen.operation.status.taskChoices.length > 0 ? 2 : 1
+        columnSpacing: 18; rowSpacing: 16
         ColumnLayout {
             Layout.fillWidth: true; Layout.preferredWidth: 1
-            spacing: 10
+            spacing: 6
             FieldLabel { text: qsTr("Stage") }
             FormPicker {
                 Layout.fillWidth: true
@@ -127,7 +134,7 @@ SurfacePage {
         ColumnLayout {
             visible: oxygen.operation.status.taskChoices.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: 1
-            spacing: 10
+            spacing: 6
             FieldLabel { text: qsTr("Step") }
             FormPicker {
                 Layout.fillWidth: true
@@ -139,7 +146,6 @@ SurfacePage {
         }
     }
     ActionButton {
-        Layout.topMargin: panel.compact ? -8 : 0
         text: qsTr("Open screen"); primary: true
         onClicked: {
             if (panel.destination === App.Surface.Details) oxygen.operation.preview();
@@ -147,7 +153,7 @@ SurfacePage {
         }
     }
     component FieldLabel: Text {
-        font.family: Theme.body; font.styleName: "Regular"; font.pixelSize: Theme.bodySize
+        font.family: Theme.body; font.weight: Font.Medium; font.pixelSize: Theme.labelSize
         color: Theme.ink
     }
 }

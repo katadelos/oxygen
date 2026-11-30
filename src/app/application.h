@@ -23,7 +23,9 @@ enum Id : quint8 {
     Credits,
     Settings,
     Logs,
-    Device
+    Device,
+    Devices,
+    PairedDevice
 };
 Q_ENUM_NS(Id)
 } // namespace Surface
@@ -36,14 +38,17 @@ class Application : public QObject
     Q_PROPERTY(QString surfacePage READ surfacePage NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id backSurface READ backSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id previousSurface READ previousSurface NOTIFY surfaceChanged)
+    Q_PROPERTY(Surface::Id sidebarSection READ sidebarSection NOTIFY surfaceChanged)
     Q_PROPERTY(bool settingsLocked READ settingsLocked NOTIFY changed)
     Q_PROPERTY(Preferences *preferences READ preferences CONSTANT)
     Q_PROPERTY(SelectionModel *selection READ selection NOTIFY modeChanged)
     Q_PROPERTY(DeviceSession *devices READ devices CONSTANT)
     Q_PROPERTY(OperationController *operation READ operation NOTIFY modeChanged)
     Q_PROPERTY(DeviceJobs *jobs READ jobs NOTIFY modeChanged)
+    Q_PROPERTY(QVariantMap pairedDevice READ pairedDevice NOTIFY pairedDeviceChanged)
     Q_PROPERTY(bool retainedDevice READ retainedDevice NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
+    Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY changed)
     Q_PROPERTY(bool firmwareEntryAllowed READ firmwareEntryAllowed NOTIFY changed)
     Q_PROPERTY(QString compatibilityDetail READ compatibilityDetail NOTIFY changed)
     Q_PROPERTY(QString connectionChannel READ connectionChannel NOTIFY changed)
@@ -60,7 +65,10 @@ class Application : public QObject
     QString surfaceId() const;
 
     QString surfacePage() const;
-    Surface::Id backSurface() const;
+
+    Surface::Id backSurface() const { return previousSurface(); }
+
+    Surface::Id sidebarSection() const;
 
     Surface::Id previousSurface() const
     {
@@ -81,8 +89,12 @@ class Application : public QObject
 
     DeviceJobs *jobs() const { return &m_controller->jobs(); }
 
+    QVariantMap pairedDevice() const;
+    Q_INVOKABLE void showPairedDevice(const QString &id);
+
     bool retainedDevice() const;
     bool deviceConnected() const;
+    QString connectedDeviceName() const;
     bool firmwareEntryAllowed() const;
     QString compatibilityDetail() const;
     QString connectionChannel() const;
@@ -110,6 +122,7 @@ class Application : public QObject
     void changed();
     void modeChanged();
     void surfaceChanged();
+    void pairedDeviceChanged();
 
   private:
     bool physical() const { return !m_simulated && !m_developer; }
@@ -118,6 +131,7 @@ class Application : public QObject
     void setMockStorage(bool connected);
     bool m_simulated = false, m_developer = false;
     QList<Surface::Id> m_surfaces{Surface::Home};
+    QString m_pairedDeviceId;
     Preferences m_preferences;
     DeviceSession m_devices;
     std::unique_ptr<OperationController> m_controller;

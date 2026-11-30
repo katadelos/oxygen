@@ -1,6 +1,7 @@
 #include "application.h"
 
 #include "catalog/unlockcatalog.h"
+#include "devices/kindleusb.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -40,6 +41,15 @@ void Application::createController()
     m_controller =
         std::make_unique<OperationController>(m_preferences, m_devices, physical(), this);
     connect(m_controller.get(), &OperationController::changed, this, &Application::changed);
+    connect(jobs(), &DeviceJobs::pairedDevicesChanged, this, [this] {
+        if (!m_pairedDeviceId.isEmpty() && pairedDevice().isEmpty()) {
+            m_pairedDeviceId.clear();
+            if (m_surfaces.removeAll(Surface::PairedDevice)) {
+                emit surfaceChanged();
+            }
+        }
+        emit pairedDeviceChanged();
+    });
 }
 
 QString Application::surfaceId() const
@@ -52,8 +62,30 @@ QString Application::surfacePage() const
     if (surface() == Surface::Developer) {
         return QStringLiteral("DeveloperPanel.qml");
     }
+    if (surface() == Surface::PairedDevice) {
+        return QStringLiteral("DevicePage.qml");
+    }
     const auto page = surface() == Surface::Details ? Surface::Wizard : surface();
     return surfaceKey(page) + QStringLiteral("Page.qml");
+}
+
+QVariantMap Application::pairedDevice() const
+{
+    const auto &devices = jobs()->pairedDevices();
+    for (const auto &entry : devices) {
+        const auto device = entry.toMap();
+        if (device.value("id").toString() == m_pairedDeviceId) {
+            return device;
+        }
+    }
+    return {};
+}
+
+void Application::showPairedDevice(const QString &id)
+{
+    m_pairedDeviceId = id;
+    setSurface(Surface::PairedDevice);
+    emit pairedDeviceChanged();
 }
 
 void Application::openSurface(const QString &id)
@@ -68,20 +100,28 @@ void Application::openSurface(const QString &id)
     }
 }
 
-Surface::Id Application::backSurface() const
+Surface::Id Application::sidebarSection() const
 {
-    return surface() == Surface::Logs || surface() == Surface::Filler ? previousSurface()
-                                                                      : Surface::Home;
+    if (m_surfaces.contains(Surface::Settings)) {
+        return Surface::Settings;
+    }
+    return m_surfaces.contains(Surface::Devices) ? Surface::Devices : Surface::Home;
 }
 
 void Application::setSurface(Surface::Id destination)
 {
+    if (destination == Surface::PairedDevice && pairedDevice().isEmpty()) {
+        destination = Surface::Devices;
+    }
     if (destination == surface()) {
         return;
     }
-    const bool keepOrigin = destination == Surface::Logs || destination == Surface::Developer ||
+    const bool keepOrigin = destination == Surface::Logs || destination == Surface::Credits ||
+                            destination == Surface::Developer || destination == Surface::Device ||
                             (destination == Surface::Filler && surface() == Surface::Wizard);
-    if (!keepOrigin) {
+    if (destination == Surface::PairedDevice) {
+        m_surfaces = {Surface::Home, Surface::Devices};
+    } else if (!keepOrigin) {
         m_surfaces = {Surface::Home};
     }
     if (destination != Surface::Home) {
@@ -175,7 +215,12 @@ void Application::setDeveloperMode(bool enabled)
         selection()->setDevice("KV", "5.13.6");
         setMockConnected(true);
     }
+    m_pairedDeviceId.clear();
+    if (m_surfaces.removeAll(Surface::PairedDevice)) {
+        emit surfaceChanged();
+    }
     emit modeChanged();
+    emit pairedDeviceChanged();
     emit m_devices.changed();
 }
 
@@ -257,6 +302,21 @@ bool Application::retainedDevice() const
 bool Application::deviceConnected() const
 {
     return m_devices.current().present() || jobs()->agentStatus().connected;
+}
+
+QString Application::connectedDeviceName() const
+{
+    const auto &agent = jobs()->agentStatus();
+    QString model = agent.connected ? agent.model : m_devices.current().model;
+    if (!agent.connected && !m_devices.current().present()) {
+        const auto inventory = m_devices.devices();
+        if (inventory.size() == 1) {
+            model = inventory.constFirst().toMap().value("modelId").toString();
+        }
+    }
+    const auto name = model == "UNKNOWN" ? QString() : kindleModelLabel(model);
+    return name.isEmpty() ? QString()
+                          : QCoreApplication::translate("Workflow", name.toUtf8().constData());
 }
 
 bool Application::firmwareEntryAllowed() const

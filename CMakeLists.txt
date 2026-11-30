@@ -99,12 +99,12 @@ qt_add_qml_module(oxygen
     URI Oxygen
     VERSION 1.0
     QML_FILES
-        qml/Main.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
+        qml/Main.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
         qml/SettingsPage.qml qml/TransferProgress.qml
         qml/SurfacePage.qml qml/FormPicker.qml qml/Kindle4FirmwarePicker.qml qml/WizardPage.qml
-        qml/CreditsPage.qml qml/LogsPage.qml qml/DevicePage.qml qml/DeviceFacts.qml qml/KindleIcon.qml
+        qml/CreditsPage.qml qml/LogsPage.qml qml/DevicePage.qml qml/DevicesPage.qml qml/DeviceFacts.qml qml/KindleIcon.qml
     RESOURCES
         assets/fonts/Inter-Regular.ttf
         assets/fonts/Inter-Medium.ttf
@@ -170,8 +170,8 @@ if(APPLE)
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(oxygen PRIVATE Qt6::DBus)
-    qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)
 endif()
+qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)
 file(GLOB_RECURSE RECIPE_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/recipes/*.json")
 qt_add_resources(oxygen recipes PREFIX "/" FILES ${RECIPE_FILES})
 qt_add_resources(oxygen device_scripts PREFIX "/" FILES scripts/device/koreader.sh)

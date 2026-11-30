@@ -13,6 +13,8 @@ SurfacePage {
     readonly property bool management: !!oxygen.jobs.agent.setupComplete && !oxygen.operation.status.running
     readonly property bool inProgress: oxygen.operation.status.running
     readonly property bool managementBusy: oxygen.jobs.busy
+    readonly property bool choosingFirmware: !management && !inProgress && oxygen.firmwareEntryAllowed
+        && !mounting && !mountError
     readonly property bool invalid: !management && connected && hasFirmware
         && (!oxygen.selection.firmwareValid || (hasModel && (!oxygen.selection.compatible || !oxygen.selection.nativeSetup)))
     readonly property bool mounting: !!oxygen.devices.current.mounting
@@ -20,95 +22,141 @@ SurfacePage {
     readonly property string mountError: oxygen.devices.current.mountError || ""
     readonly property string managementError: oxygen.operation.management.error || oxygen.jobs.agent.error || ""
     readonly property var apps: oxygen.selection.tools
+    readonly property var visibleApps: apps.filter(app => app.available || app.installed)
     readonly property int selectedCount: apps.filter(app => app.selected).length
     showBack: false
-    transitionKey: management ? "management" : "apps"
-    title: management ? qsTr("Your Kindle apps") : qsTr("Apps for your Kindle")
-    description: management ? ""
-        : qsTr("Pick your apps. Oxygen will guide you through setting up your device.")
-    maxContentWidth: 960
+    title: qsTranslate("Sidebar", "Apps")
+    maxContentWidth: Theme.workspaceWidth
 
     Rectangle {
+        id: deviceCard
+        readonly property real summaryWidth: width - 2 * Theme.panelInset - readerIcon.implicitWidth
+            - 2 * deviceInfo.columnSpacing - installActions.implicitWidth
+        readonly property bool compact: summaryWidth < Math.max(200, root.choosingFirmware ? firmwareField.singleLineWidth : 0)
         Layout.fillWidth: true
-        implicitHeight: deviceInfo.implicitHeight + 36
-        radius: 12
-        color: "#f6f6f4"
-        RowLayout {
+        implicitHeight: Math.max(110, deviceInfo.implicitHeight + 36)
+        radius: Theme.panelRadius; color: Theme.paper; border.color: Theme.border
+
+        GridLayout {
             id: deviceInfo
-            anchors.fill: parent; anchors.margins: 18
-            spacing: 18
-            Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.panelInset; anchors.rightMargin: Theme.panelInset
+            anchors.topMargin: 18; anchors.bottomMargin: 18
+            columns: deviceCard.compact ? 2 : 3
+            columnSpacing: 18; rowSpacing: 12
+            KindleIcon {
+                id: readerIcon
+                Layout.row: 0; Layout.column: 0
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 36; implicitHeight: 46
-                radius: 5; color: "transparent"
-                border.width: 1.5; border.color: root.connected ? Theme.ink : "#aaaaa5"
-                Rectangle {
-                    anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-                    anchors.margins: 5; height: 30
-                    radius: 1; color: root.connected ? "#dddfd8" : "#e8e8e4"
-                }
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 39
-                    width: 8; height: 2; radius: 1
-                    color: root.connected ? Theme.ink : "#aaaaa5"
-                }
+                classic: root.hasModel && oxygen.selection.kindle4
             }
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 5
+                Layout.row: 0; Layout.column: 1
+                Layout.fillWidth: true; Layout.minimumWidth: 0
+                spacing: 6
                 Text {
                     Layout.fillWidth: true
                     text: root.hasModel ? oxygen.selection.deviceName
                         : root.connected ? qsTr("Your Kindle")
                         : root.anyConnected ? qsTr("Choose your Kindle") : qsTr("Connect your Kindle")
-                    font.family: Theme.display; font.styleName: "Medium"; font.pixelSize: Theme.sectionSize
-                    color: Theme.ink; wrapMode: Text.WordWrap
+                    font.family: Theme.display; font.weight: Font.DemiBold; font.pixelSize: Theme.sectionSize
+                    color: Theme.ink; wrapMode: Text.Wrap
                     Accessible.role: Accessible.Heading
                 }
+                Flow {
+                    id: firmwareField
+                    readonly property real singleLineWidth: firmwareLabel.implicitWidth + spacing + cardFirmwarePicker.implicitWidth
+                        + (root.hasFirmware ? 0 : spacing + requiredLabel.implicitWidth)
+                    visible: root.choosingFirmware
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    spacing: 9
+                    Text {
+                        id: firmwareLabel
+                        height: cardFirmwarePicker.height
+                        text: qsTranslate("DevicePage", "Firmware")
+                        font.family: Theme.body; font.pixelSize: Theme.captionSize
+                        color: Theme.secondary; verticalAlignment: Text.AlignVCenter
+                    }
+                    Kindle4FirmwarePicker {
+                        id: cardFirmwarePicker
+                        implicitWidth: Math.max(90, contentItem.implicitWidth + leftPadding + rightPadding)
+                        width: Math.min(firmwareField.width, implicitWidth)
+                        height: 34
+                        leftPadding: 11; rightPadding: 31
+                        displayText: currentIndex < 0 ? qsTr("Choose version") : currentText
+                        Accessible.description: root.hasFirmware ? "" : qsTr("Required") + ". " + oxygen.compatibilityDetail
+                    }
+                    Text {
+                        id: requiredLabel
+                        visible: !root.hasFirmware
+                        height: cardFirmwarePicker.height
+                        text: qsTr("Required")
+                        font.family: Theme.body; font.pixelSize: Theme.captionSize; font.weight: Font.Medium
+                        color: Theme.error; verticalAlignment: Text.AlignVCenter
+                    }
+                }
                 Text {
+                    visible: text.length > 0
                     Layout.fillWidth: true
                     text: {
                         if (root.mountError) return root.mountError;
                         if (root.waitingForStorage && oxygen.retainedDevice) return qsTranslate("AppView", "Waiting for your Kindle’s storage…");
                         if (root.mounting) return oxygen.devices.current.mountMessage;
-                        if (root.management) {
-                            return oxygen.jobs.agent.connected
-                                ? qsTr("Connected to Oxygen · Firmware %1").arg(oxygen.selection.firmware)
-                                : qsTr("Open Oxygen in your Kindle library, then connect its USB cable to manage apps.");
-                        }
-                        if (!root.connected) {
-                            return root.anyConnected ? qsTr("Choose the connected device you want to set up.")
-                                : qsTr("Use a USB data cable. Your device will appear here automatically.");
-                        }
+                        if (root.management && !oxygen.jobs.agent.connected)
+                            return qsTr("Open Oxygen in your Kindle library, then connect its USB cable to manage apps.");
+                        if (!root.connected) return root.anyConnected ? qsTr("Choose the connected device you want to set up.")
+                            : qsTr("Use a USB data cable. Your device will appear here automatically.");
+                        if (root.choosingFirmware) return root.hasFirmware ? "" : oxygen.compatibilityDetail;
                         if (root.hasFirmware) return qsTr("Firmware %1").arg(oxygen.selection.firmware);
-                        if (oxygen.firmwareEntryAllowed) return oxygen.compatibilityDetail;
-                        return oxygen.devices.current.status || qsTr("Waiting for firmware. Make your Kindle’s storage available over USB.");
+                        if (root.management) return "";
+                        return qsTr("Waiting for firmware. Make your Kindle’s storage available over USB.");
                     }
-                    font.family: Theme.body; font.pixelSize: Theme.captionSize
+                    font.family: Theme.body; font.pixelSize: Theme.labelSize
                     color: root.mountError ? Theme.error : Theme.secondary
-                    wrapMode: Text.WordWrap; lineHeight: 1.35
+                    wrapMode: Text.WordWrap; lineHeight: 1.12
+                }
+                ActionButton {
+                    visible: !!root.mountError
+                    text: qsTr("Try again"); quiet: true
+                    onClicked: oxygen.devices.refresh(true)
                 }
             }
-            ActivityIndicator {
-                visible: root.mounting || root.waitingForStorage
-                running: visible
-                implicitWidth: 22; implicitHeight: 22
-            }
-            ActionButton {
-                visible: root.mountError.length > 0
-                text: qsTr("Try again")
-                onClicked: oxygen.devices.refresh(true)
-            }
-            ActionButton {
-                visible: root.connected
-                text: qsTr("About device")
-                onClicked: oxygen.surface = App.Surface.Device
-            }
-            ActionButton {
-                visible: root.management && oxygen.jobs.agent.connected
-                enabled: !root.managementBusy
-                text: qsTr("Disconnect")
-                onClicked: oxygen.operation.disconnect()
+            ColumnLayout {
+                id: installActions
+                Layout.row: deviceCard.compact ? 1 : 0; Layout.column: deviceCard.compact ? 1 : 2
+                Layout.alignment: deviceCard.compact ? Qt.AlignLeft : Qt.AlignRight
+                spacing: 7
+                RowLayout {
+                    spacing: 8
+                    ActivityIndicator {
+                        visible: root.mounting || root.waitingForStorage
+                        running: visible
+                        implicitWidth: 18; implicitHeight: 18
+                    }
+                    ActionButton {
+                        id: installButton
+                        objectName: "installAppsButton"
+                        text: root.inProgress ? qsTr("Resume setup")
+                            : root.management ? qsTr("Install selected") : qsTr("Set up and install")
+                        primary: true
+                        Accessible.description: root.inProgress ? qsTr("Continue from where you left off.") : selectionCount.text
+                        enabled: root.inProgress || (root.management ? oxygen.operation.canInstallApps
+                            : oxygen.operation.canStart && (!oxygen.selection.kindle4
+                                || oxygen.devices.current.model === oxygen.selection.modelId))
+                        onClicked: root.management ? oxygen.operation.installSelectedApps() : oxygen.startUnlock()
+                    }
+                }
+                Text {
+                    id: selectionCount
+                    visible: !root.inProgress
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.minimumHeight: countMetrics.height
+                    text: root.selectedCount === 1 ? qsTr("1 app selected")
+                        : root.selectedCount > 1 ? qsTr("%1 apps selected").arg(root.selectedCount) : ""
+                    font.family: Theme.body; font.pixelSize: Theme.captionSize; color: Theme.secondary
+                    Accessible.ignored: !root.selectedCount
+                    FontMetrics { id: countMetrics; font: selectionCount.font }
+                }
             }
         }
     }
@@ -141,214 +189,172 @@ SurfacePage {
             : qsTr("Oxygen needs to identify the model before it can check compatibility.")
         font.family: Theme.body; font.pixelSize: Theme.bodySize
         color: root.invalid ? Theme.error : Theme.secondary
-        wrapMode: Text.WordWrap; lineHeight: 1.4
+        wrapMode: Text.WordWrap; lineHeight: 1.16
     }
 
-    ActionButton {
-        visible: !root.management && !root.inProgress && oxygen.firmwareEntryAllowed && !oxygen.developerMode
-        text: root.hasFirmware ? qsTr("Change firmware version") : qsTr("Choose firmware version")
-        onClicked: oxygen.surface = App.Surface.Details
-    }
-
-    ColumnLayout {
+    RowLayout {
+        visible: !!root.managementError || !!root.downloads.error || !!oxygen.jobs.agent.summary
+            || (!root.inProgress && !!root.downloads.summary)
         Layout.fillWidth: true
         spacing: 12
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 16
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Text {
-                    visible: root.inProgress || root.selectedCount > 0
-                    Layout.fillWidth: true
-                    text: root.inProgress ? qsTr("Your setup is in progress")
-                        : root.selectedCount === 1 ? qsTr("1 app selected") : qsTr("%1 apps selected").arg(root.selectedCount)
-                    font.family: Theme.body; font.styleName: "Medium"; font.pixelSize: Theme.bodySize
-                    color: Theme.ink; wrapMode: Text.WordWrap
-                }
-                Text {
-                    visible: root.inProgress
-                    Layout.fillWidth: true
-                    text: qsTr("Continue from where you left off.")
-                    font.family: Theme.body; font.pixelSize: Theme.captionSize
-                    color: Theme.secondary; wrapMode: Text.WordWrap; lineHeight: 1.35
-                }
-            }
-            ActionButton {
-                objectName: "installAppsButton"
-                text: root.inProgress ? qsTr("Resume setup")
-                    : root.management ? qsTr("Install selected") : qsTr("Set up and install")
-                primary: true
-                enabled: root.inProgress || (root.management ? oxygen.operation.canInstallApps : oxygen.operation.canStart)
-                onClicked: root.management ? oxygen.operation.installSelectedApps() : oxygen.startUnlock()
-            }
+        ActivityIndicator {
+            visible: root.managementBusy || !!root.downloads.busy
+            running: visible
+            implicitWidth: 20; implicitHeight: 20
         }
-        RowLayout {
-            visible: !!root.managementError || !!oxygen.jobs.agent.summary
-                || (!root.inProgress && !!root.downloads.summary)
+        Text {
             Layout.fillWidth: true
-            spacing: 12
-            ActivityIndicator {
-                visible: root.managementBusy || !!root.downloads.busy
-                running: visible
-                implicitWidth: 20; implicitHeight: 20
-            }
-            Text {
-                Layout.fillWidth: true
-                text: root.managementError || root.downloads.error
-                    || (root.managementBusy ? oxygen.jobs.agent.summary : root.downloads.summary)
-                    || oxygen.jobs.agent.summary || ""
-                font.family: Theme.body; font.pixelSize: Theme.captionSize
-                color: root.managementError || root.downloads.error ? Theme.error : Theme.secondary
-                wrapMode: Text.WordWrap; lineHeight: 1.35
-            }
-            ActionButton {
-                visible: oxygen.operation.management.canRetry
-                enabled: !root.managementBusy && !root.downloads.busy
-                text: qsTr("Try again")
-                onClicked: oxygen.operation.retryManagement()
-            }
+            text: root.managementError || root.downloads.error
+                || (root.managementBusy ? oxygen.jobs.agent.summary : root.downloads.summary)
+                || oxygen.jobs.agent.summary || ""
+            font.family: Theme.body; font.pixelSize: Theme.captionSize
+            color: root.managementError || root.downloads.error ? Theme.error : Theme.secondary
+            wrapMode: Text.WordWrap; lineHeight: 1.16
+        }
+        ActionButton {
+            visible: oxygen.operation.management.canRetry
+            enabled: !root.managementBusy && !root.downloads.busy
+            text: qsTr("Try again")
+            onClicked: oxygen.operation.retryManagement()
         }
     }
 
-    GridLayout {
-        id: appGrid
+    Pane {
+        id: catalog
+        visible: root.visibleApps.length > 0
         Layout.fillWidth: true
-        columns: width >= 820 ? 3 : width >= 500 ? 2 : 1
-        columnSpacing: 16; rowSpacing: 16
-        uniformCellWidths: true
-        uniformCellHeights: true
-        Repeater {
-            // The catalogue order is fixed. Keep delegates alive across status updates.
-            model: root.apps.length
-            delegate: AbstractButton {
-                id: tile
-                required property int index
-                readonly property var modelData: root.apps[index]
-                readonly property bool installed: !!modelData.installed
-                readonly property bool selected: modelData.selected
-                readonly property bool available: !!modelData.available
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.fillHeight: true
-                implicitHeight: Math.max(226, tileContent.implicitHeight + 40)
-                padding: 20
-                hoverEnabled: true
-                visible: available || installed
-                enabled: !root.inProgress && !root.managementBusy
-                focusPolicy: installed ? Qt.NoFocus : Qt.StrongFocus
-                Accessible.role: installed ? Accessible.Grouping : Accessible.CheckBox
-                Accessible.name: modelData.name
-                Accessible.description: modelData.description + (installed ? ". " + qsTr("Installed") : available ? "" : ". " + modelData.reason)
-                Accessible.checkable: !installed
-                Accessible.checked: selected || installed
-                onClicked: if (!installed && available) oxygen.operation.setToolSelected(modelData.id, !modelData.selected)
-                background: Rectangle {
-                    radius: 12
-                    color: tile.down ? "#eaece6" : tile.selected ? "#f1f3ed" : tile.hovered && tile.enabled ? "#f7f7f4" : Theme.paper
-                    border.width: tile.visualFocus || tile.selected ? 2 : 1
-                    border.color: tile.visualFocus || tile.selected ? Theme.ink : Theme.border
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                }
-                contentItem: ColumnLayout {
-                    id: tileContent
-                    spacing: 12
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
+        padding: 1
+        background: Rectangle {
+            radius: Theme.panelRadius; color: Theme.paper; border.color: Theme.border
+        }
+        contentItem: ColumnLayout {
+            spacing: 0
+            Repeater {
+                // Keeping the delegates alive preserves keyboard focus when a selection changes.
+                model: root.visibleApps.length
+                delegate: CheckDelegate {
+                    id: appRow
+                    required property int index
+                    readonly property var app: root.visibleApps[index]
+                    readonly property bool installed: !!app.installed
+                    Layout.fillWidth: true
+                    implicitHeight: Math.max(68, rowContents.implicitHeight + topPadding + bottomPadding)
+                    horizontalPadding: Theme.panelInset; verticalPadding: 10
+                    enabled: !root.inProgress && !root.managementBusy
+                    checkable: !installed
+                    checked: !!app.selected
+                    indicator: null
+                    focusPolicy: installed ? Qt.NoFocus : Qt.StrongFocus
+                    hoverEnabled: !installed
+                    Accessible.role: installed ? Accessible.Grouping : Accessible.CheckBox
+                    Accessible.name: app.name
+                    Accessible.description: installed ? qsTr("Installed") + ". " + app.description : app.description
+                    Accessible.checkable: checkable; Accessible.checked: checked
+                    onToggled: oxygen.operation.setToolSelected(app.id, checked)
+                    Keys.onReturnPressed: if (checkable && enabled) click()
+                    background: Rectangle {
+                        topLeftRadius: appRow.index === 0 ? Theme.panelRadius - catalog.padding : 0
+                        topRightRadius: topLeftRadius
+                        bottomLeftRadius: appRow.index === root.visibleApps.length - 1 ? Theme.panelRadius - catalog.padding : 0
+                        bottomRightRadius: bottomLeftRadius
+                        color: appRow.down && !appRow.installed ? Theme.pressed : appRow.checked ? Theme.tint
+                            : appRow.hovered && appRow.enabled ? Theme.control : Theme.paper
                         Rectangle {
-                            implicitWidth: 44; implicitHeight: 44
-                            radius: 10
-                            color: tile.selected ? "#dfe5d4" : "#f0f0ec"
+                            visible: appRow.index > 0
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                            height: 1; color: Theme.divider
+                        }
+                        Rectangle {
+                            visible: appRow.visualFocus
+                            anchors.fill: parent; anchors.margins: 2
+                            radius: 6; color: "transparent"; border.width: 2; border.color: Theme.accent
+                        }
+                    }
+                    contentItem: RowLayout {
+                        id: rowContents
+                        spacing: 17
+                        AppIcon {
+                            appId: appRow.app.id
+                            stroke: appRow.checked ? Theme.accent : Theme.secondary
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.minimumWidth: 0
+                            spacing: Theme.textGap
                             Text {
-                                anchors.centerIn: parent
-                                text: tile.modelData.glyph || tile.modelData.name.substring(0, 1)
-                                font.family: Theme.display; font.styleName: "Medium"; font.pixelSize: 21
-                                color: tile.available || tile.installed ? Theme.ink : Theme.secondary
+                                Layout.fillWidth: true; Layout.minimumWidth: 0
+                                text: appRow.app.name; textFormat: Text.PlainText
+                                font.family: Theme.body; font.weight: Font.DemiBold; font.pixelSize: Theme.keySize
+                                color: Theme.ink; wrapMode: Text.Wrap
+                            }
+                            Text {
+                                Layout.fillWidth: true; Layout.minimumWidth: 0
+                                text: appRow.app.description; textFormat: Text.PlainText
+                                font.family: Theme.body; font.pixelSize: Theme.labelSize
+                                color: Theme.secondary; wrapMode: Text.Wrap; lineHeight: 1.14
                             }
                         }
-                        Item { Layout.fillWidth: true }
                         Rectangle {
-                            implicitWidth: 22; implicitHeight: 22
-                            radius: 11
-                            color: tile.selected ? Theme.ink : "transparent"
-                            border.width: tile.installed ? 0 : 1
-                            border.color: tile.available ? "#aaa9a3" : "#ddddd8"
-                            Text {
+                            visible: !appRow.installed
+                            implicitWidth: 18; implicitHeight: 18; radius: 4
+                            color: appRow.checked ? Theme.accent : Theme.paper
+                            border.color: appRow.checked ? Theme.accent : Theme.controlBorder
+                            Accessible.ignored: true
+                            Canvas {
                                 anchors.centerIn: parent
-                                text: tile.selected || tile.installed ? "✓" : ""
-                                font.family: Theme.body; font.pixelSize: 14
-                                color: tile.selected ? Theme.paper : Theme.secondary
+                                width: 12; height: 10; visible: appRow.checked
+                                onPaint: {
+                                    const ctx = getContext("2d");
+                                    ctx.clearRect(0, 0, width, height);
+                                    ctx.strokeStyle = Theme.paper; ctx.lineWidth = 1.7;
+                                    ctx.lineCap = "round"; ctx.lineJoin = "round";
+                                    ctx.beginPath(); ctx.moveTo(1, 5); ctx.lineTo(4.5, 8.5);
+                                    ctx.lineTo(11, 1.3); ctx.stroke();
+                                }
                             }
                         }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: tile.modelData.name
-                        font.family: Theme.display; font.styleName: "Medium"; font.pixelSize: Theme.sectionSize
-                        color: tile.available || tile.installed ? Theme.ink : Theme.secondary
-                        wrapMode: Text.WordWrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        text: tile.modelData.description
-                        font.family: Theme.body; font.pixelSize: Theme.captionSize
-                        color: Theme.secondary
-                        wrapMode: Text.WordWrap; lineHeight: 1.35
-                    }
-                    ActionButton {
-                        visible: tile.installed && root.management
-                        enabled: !!oxygen.jobs.agent.connected && !root.managementBusy
-                        text: qsTr("Uninstall")
-                        Accessible.name: qsTr("Uninstall %1").arg(tile.modelData.name)
-                        onClicked: {
-                            uninstallDialog.app = tile.modelData;
-                            uninstallDialog.open();
+                        GridLayout {
+                            visible: appRow.installed
+                            columns: catalog.width < 630 ? 1 : 2
+                            columnSpacing: 10; rowSpacing: 5
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: qsTr("Installed")
+                                font.family: Theme.body; font.pixelSize: Theme.captionSize; font.weight: Font.Medium
+                                color: Theme.secondary
+                            }
+                            ActionButton {
+                                id: uninstallButton
+                                visible: root.management
+                                enabled: !!oxygen.jobs.agent.connected && !root.managementBusy
+                                text: qsTr("Uninstall")
+                                implicitHeight: 32; horizontalPadding: 11
+                                font.pixelSize: Theme.captionSize
+                                Accessible.name: qsTr("Uninstall %1").arg(appRow.app.name)
+                                onClicked: {
+                                    uninstallDialog.app = appRow.app;
+                                    uninstallDialog.session = oxygen.jobs.agent.session;
+                                    uninstallDialog.openFrom(uninstallButton);
+                                }
+                            }
                         }
-                    }
-                    Text {
-                        visible: !tile.installed || !root.management
-                        Layout.fillWidth: true
-                        text: tile.installed ? qsTr("Installed")
-                            : !tile.available ? tile.modelData.reason
-                            : tile.selected ? qsTr("Selected") : tile.modelData.category || qsTr("Available to install")
-                        font.family: Theme.body; font.pixelSize: 12
-                        color: tile.selected ? Theme.ink : Theme.secondary
-                        wrapMode: Text.WordWrap; lineHeight: 1.25
                     }
                 }
             }
         }
     }
 
-    Dialog {
+    ConfirmDialog {
         id: uninstallDialog
-        parent: Overlay.overlay
         property var app: ({})
-        anchors.centerIn: parent
-        width: Math.min(440, parent.width - 48)
-        modal: true
-        padding: 20
-        background: Rectangle { color: Theme.paper; radius: 12; border.color: Theme.border }
-        header: Label {
-            text: uninstallDialog.title
-            padding: 20; bottomPadding: 4
-            font.family: Theme.body; font.styleName: "Medium"; font.pixelSize: Theme.sectionSize
-            color: Theme.ink; wrapMode: Text.WordWrap
-        }
+        property string session
         title: qsTr("Uninstall %1?").arg(app.name || "")
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        onOpened: standardButton(Dialog.Ok).text = qsTr("Uninstall")
+        message: app.keepsReaderFiles
+            ? qsTr("KOReader will be removed from your library. Its folder is kept in koreader-backup on your Kindle, including settings and reading history.")
+            : qsTr("The app will be removed from your Kindle.")
+        confirmText: qsTr("Uninstall")
+        confirmEnabled: root.management && !root.managementBusy && !!oxygen.jobs.agent.connected
+            && oxygen.jobs.agent.session === session && root.apps.some(item => item.id === app.id && item.installed)
         onAccepted: oxygen.operation.uninstallApp(app.id)
-        contentItem: Text {
-            text: uninstallDialog.app.keepsReaderFiles
-                ? qsTr("KOReader will be removed from your library. Its folder is kept in koreader-backup on your Kindle, including settings and reading history.")
-                : qsTr("The app will be removed from your Kindle.")
-            wrapMode: Text.WordWrap
-            font.family: Theme.body; font.pixelSize: Theme.bodySize; color: Theme.secondary
-        }
     }
 
     RowLayout {

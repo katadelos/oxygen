@@ -444,6 +444,8 @@ QJsonObject SimulatorServer::state() const
             {"progress", progress},
             {"device", jsonValue(QVariant::fromValue(m_app.devices()->current()))},
             {"mountedKindles", QJsonArray::fromVariantList(m_app.devices()->devices())},
+            {"pairedDevices", QJsonArray::fromVariantList(jobs->pairedDevices())},
+            {"pairedDevice", QJsonObject::fromVariantMap(m_app.pairedDevice())},
             {"simulated", m_app.simulated()},
             {"developerMode", m_app.developerMode()},
             {"surface", m_app.surfaceId()},
