@@ -33,7 +33,7 @@
     </message>
     <message>
         <source>Invalid package feed URL.</source>
-        <translation type="unfinished"></translation>
+        <translation>La URL del repositorio de paquetes no es válida.</translation>
     </message>
     <message>
         <source>Could not uninstall KOReader: %1</source>
@@ -49,7 +49,7 @@
     </message>
     <message>
         <source>The shared system has no SDK package downloads.</source>
-        <translation type="unfinished"></translation>
+        <translation>No hay descargas de paquetes del SDK para el sistema compartido.</translation>
     </message>
     <message>
         <source>Preparing app downloads…</source>
@@ -109,19 +109,19 @@
     </message>
     <message>
         <source>The SDK downloads are missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Faltan las descargas del SDK.</translation>
     </message>
     <message>
         <source>The SDK downloads contain an invalid file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las descargas del SDK contienen un archivo no válido.</translation>
     </message>
     <message>
         <source>The SDK downloads conflict with the shared bundle.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las descargas del SDK entran en conflicto con el paquete compartido.</translation>
     </message>
     <message>
         <source>The SDK downloads are incomplete.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las descargas del SDK están incompletas.</translation>
     </message>
     <message>
         <source>The shared system is missing a required file: %1</source>
@@ -129,7 +129,7 @@
     </message>
     <message>
         <source>The unlock files have no cleanup inventory.</source>
-        <translation type="unfinished"></translation>
+        <translation>Los archivos de desbloqueo no incluyen la lista de archivos que se deben eliminar.</translation>
     </message>
     <message>
         <source>Offline inputs must contain regular files and directories.</source>
@@ -233,15 +233,15 @@
     </message>
     <message>
         <source>The Kindle could not complete the command.</source>
-        <translation type="unfinished"></translation>
+        <translation>El Kindle no pudo completar la orden.</translation>
     </message>
     <message>
         <source>Could not list installed packages: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudieron listar los paquetes instalados: %1</translation>
     </message>
     <message>
         <source>Could not inspect KOReader: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo comprobar KOReader: %1</translation>
     </message>
     <message>
         <source>The package installation is missing %1.</source>
@@ -249,11 +249,11 @@
     </message>
     <message>
         <source>Package installation failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Error al instalar el paquete: %1</translation>
     </message>
     <message>
         <source>Package removal failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Error al eliminar el paquete: %1</translation>
     </message>
     <message>
         <source>Restarting your Kindle. Keep the USB cable connected…</source>
@@ -294,6 +294,10 @@
     <message>
         <source>The connected Kindle is not paired with this computer.</source>
         <translation>El Kindle conectado no está vinculado con este ordenador.</translation>
+    </message>
+    <message>
+        <source>Oxygen could not remove the saved pairing from this computer.</source>
+        <translation>Oxygen no pudo eliminar la vinculación guardada en este equipo.</translation>
     </message>
 </context>
 <context>
@@ -366,8 +370,8 @@
         <translation>Esperando el almacenamiento del Kindle…</translation>
     </message>
     <message>
-        <source>Choose the firmware version shown at the bottom of your Kindle’s Settings screen.</source>
-        <translation>Elige la versión del firmware que aparece al final de la pantalla de ajustes del Kindle.</translation>
+        <source>Select the version at the bottom of Kindle Settings.</source>
+        <translation>Elige la versión que aparece al pie de los ajustes del Kindle.</translation>
     </message>
     <message>
         <source>Oxygen cannot identify this Kindle’s exact model yet, so unlock availability cannot be checked.</source>
@@ -409,34 +413,34 @@
     <name>ArtifactService</name>
     <message>
         <source>Could not create a folder for SDK downloads.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo crear una carpeta para las descargas del SDK.</translation>
     </message>
     <message>
         <source>The package feed is missing setup package %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Falta el paquete de configuración %1 en el repositorio.</translation>
     </message>
     <message>
         <source>Downloading the SDK bootstrap…</source>
-        <translation type="unfinished"></translation>
+        <translation>Descargando el paquete inicial del SDK…</translation>
     </message>
     <message>
         <source>Could not save the SDK package list.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo guardar la lista de paquetes del SDK.</translation>
     </message>
     <message>
         <source>Downloading setup package %1…</source>
-        <translation type="unfinished"></translation>
+        <translation>Descargando el paquete de configuración %1…</translation>
     </message>
 </context>
 <context>
     <name>ArtifactService::SdkFile</name>
     <message>
         <source>The SDK bootstrap download is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>El paquete inicial descargado del SDK está vacío.</translation>
     </message>
     <message>
         <source>A setup package did not match the package feed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un paquete de configuración no coincide con el repositorio.</translation>
     </message>
 </context>
 <context>
@@ -482,10 +486,6 @@
     <message>
         <source>Kindle setup and storage tools. Version %1.</source>
         <translation>Herramientas de configuración y almacenamiento para Kindle. Versión %1.</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation>Inicio</translation>
     </message>
     <message>
         <source>Built on open source</source>
@@ -557,10 +557,6 @@
     <message>
         <source>Screen</source>
         <translation>Pantalla</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation>Inicio</translation>
     </message>
     <message>
         <source>Device details</source>
@@ -758,6 +754,61 @@
         <source>Open Oxygen on your Kindle to read its installed Gold and Oxide versions.</source>
         <translation>Abre Oxygen en tu Kindle para consultar las versiones instaladas de Gold y Oxide.</translation>
     </message>
+    <message>
+        <source>Offline</source>
+        <translation>Sin conexión</translation>
+    </message>
+    <message>
+        <source>Pairing ID</source>
+        <translation>ID de vinculación</translation>
+    </message>
+    <message>
+        <source>Setup</source>
+        <translation>Configuración</translation>
+    </message>
+    <message>
+        <source>Incomplete</source>
+        <translation>Incompleta</translation>
+    </message>
+    <message>
+        <source>Kindles you set up with Oxygen appear here.</source>
+        <translation>Los Kindle que configures con Oxygen aparecerán aquí.</translation>
+    </message>
+    <message>
+        <source>Forget device</source>
+        <translation>Olvidar dispositivo</translation>
+    </message>
+    <message>
+        <source>Forget %1?</source>
+        <translation>¿Olvidar %1?</translation>
+    </message>
+    <message>
+        <source>You’ll need to pair this Kindle again to manage its apps from this computer.</source>
+        <translation>Tendrás que volver a vincular este Kindle para gestionar sus aplicaciones desde este equipo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Desconectar</translation>
+    </message>
+</context>
+<context>
+    <name>DevicesPage</name>
+    <message>
+        <source>No paired devices</source>
+        <translation>No hay dispositivos vinculados</translation>
+    </message>
+    <message>
+        <source>Open Apps</source>
+        <translation>Abrir aplicaciones</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
 </context>
 <context>
     <name>FilesystemAccess</name>
@@ -790,8 +841,12 @@
         <translation>No se pudo determinar de forma fiable el espacio disponible.</translation>
     </message>
     <message>
-        <source>Could not create a storage folder.</source>
-        <translation>No se pudo crear una carpeta en el almacenamiento.</translation>
+        <source>Could not create the folder “%1” on your Kindle. %2</source>
+        <translation>No se pudo crear la carpeta «%1» en tu Kindle. %2</translation>
+    </message>
+    <message>
+        <source>In System Settings → Privacy &amp; Security → Files &amp; Folders, check Removable Volumes for Oxygen or the app that launched it.</source>
+        <translation>En Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas, comprueba el acceso a los volúmenes extraíbles para Oxygen o la app desde la que lo abriste.</translation>
     </message>
     <message>
         <source>Only a specific storage entry can be removed.</source>
@@ -998,24 +1053,8 @@
         <translation>Tu Kindle</translation>
     </message>
     <message>
-        <source>Your Kindle apps</source>
-        <translation>Tus aplicaciones de Kindle</translation>
-    </message>
-    <message>
-        <source>Apps for your Kindle</source>
-        <translation>Aplicaciones para tu Kindle</translation>
-    </message>
-    <message>
-        <source>Pick your apps. Oxygen will guide you through setting up your device.</source>
-        <translation>Elige tus aplicaciones. Oxygen te guiará para configurar tu dispositivo.</translation>
-    </message>
-    <message>
         <source>Connect your Kindle</source>
         <translation>Conecta tu Kindle</translation>
-    </message>
-    <message>
-        <source>Connected to Oxygen · Firmware %1</source>
-        <translation>Conectado a Oxygen · Firmware %1</translation>
     </message>
     <message>
         <source>Open Oxygen in your Kindle library, then connect its USB cable to manage apps.</source>
@@ -1042,20 +1081,8 @@
         <translation>Reintentar</translation>
     </message>
     <message>
-        <source>About device</source>
-        <translation>Acerca del dispositivo</translation>
-    </message>
-    <message>
-        <source>Disconnect</source>
-        <translation>Desconectar</translation>
-    </message>
-    <message>
         <source>Kindle</source>
         <translation>Kindle</translation>
-    </message>
-    <message>
-        <source>Your setup is in progress</source>
-        <translation>La configuración está en curso</translation>
     </message>
     <message>
         <source>1 app selected</source>
@@ -1068,6 +1095,14 @@
     <message>
         <source>Continue from where you left off.</source>
         <translation>Continúa donde lo dejaste.</translation>
+    </message>
+    <message>
+        <source>Choose version</source>
+        <translation>Elegir versión</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Obligatorio</translation>
     </message>
     <message>
         <source>Install selected</source>
@@ -1088,14 +1123,6 @@
     <message>
         <source>Uninstall %1</source>
         <translation>Desinstalar %1</translation>
-    </message>
-    <message>
-        <source>Selected</source>
-        <translation>Seleccionada</translation>
-    </message>
-    <message>
-        <source>Available to install</source>
-        <translation>Disponible para instalar</translation>
     </message>
     <message>
         <source>Uninstall %1?</source>
@@ -1136,14 +1163,6 @@
     <message>
         <source>Check the full firmware version in your Kindle’s Device Info.</source>
         <translation>Comprueba la versión completa del firmware en la información del dispositivo del Kindle.</translation>
-    </message>
-    <message>
-        <source>Change firmware version</source>
-        <translation>Cambiar versión del firmware</translation>
-    </message>
-    <message>
-        <source>Choose firmware version</source>
-        <translation>Elegir versión del firmware</translation>
     </message>
     <message>
         <source>Manage storage</source>
@@ -1221,10 +1240,6 @@
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
-    <message>
-        <source>Done</source>
-        <translation>Hecho</translation>
-    </message>
 </context>
 <context>
     <name>LogsPage</name>
@@ -1256,56 +1271,24 @@
 <context>
     <name>Main</name>
     <message>
-        <source>Preview · connected</source>
-        <translation>Vista previa · conectado</translation>
-    </message>
-    <message>
-        <source>Preview · disconnected</source>
-        <translation>Vista previa · desconectado</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Vista previa</translation>
-    </message>
-    <message>
         <source>Kindle connected</source>
         <translation>Kindle conectado</translation>
+    </message>
+    <message>
+        <source>%1 connected</source>
+        <translation>%1 conectado</translation>
+    </message>
+    <message>
+        <source>Preview · %1</source>
+        <translation>Vista previa · %1</translation>
     </message>
     <message>
         <source>No Kindle connected</source>
         <translation>Ningún Kindle conectado</translation>
     </message>
     <message>
-        <source>Menu</source>
-        <translation>Menú</translation>
-    </message>
-    <message>
-        <source>Apps</source>
-        <translation>Aplicaciones</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Configuración</translation>
-    </message>
-    <message>
-        <source>Logs</source>
-        <translation>Registros</translation>
-    </message>
-    <message>
-        <source>About Oxygen</source>
-        <translation>Acerca de Oxygen</translation>
-    </message>
-    <message>
-        <source>Language · %1</source>
-        <translation>Idioma · %1</translation>
-    </message>
-    <message>
         <source>Back to setup</source>
         <translation>Volver a la configuración</translation>
-    </message>
-    <message>
-        <source>Developer Mode</source>
-        <translation>Modo de desarrollador</translation>
     </message>
     <message>
         <source>Developer controls</source>
@@ -1601,7 +1584,7 @@
     </message>
     <message>
         <source>Could not prepare the Supernet public keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudieron preparar las claves públicas de Supernet.</translation>
     </message>
     <message>
         <source>Preparing release files…</source>
@@ -1699,7 +1682,7 @@
     </message>
     <message>
         <source>Use the five-way controller to open Gold Setup K4 from Home. Wait until setup asks you to connect USB.</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa el botón de navegación de cinco direcciones para abrir Gold Setup K4 desde Inicio. Espera a que se te pida conectar el cable USB.</translation>
     </message>
     <message>
         <source>Connecting to your Kindle</source>
@@ -1869,14 +1852,6 @@
         <translation>Idioma</translation>
     </message>
     <message>
-        <source>Advanced ⌃</source>
-        <translation>Avanzado ⌃</translation>
-    </message>
-    <message>
-        <source>Advanced ⌄</source>
-        <translation>Avanzado ⌄</translation>
-    </message>
-    <message>
         <source>Advanced settings</source>
         <translation>Configuración avanzada</translation>
     </message>
@@ -1919,6 +1894,17 @@
     <message>
         <source>For networks that block automatic updates, or advanced workflows. Downloaded updates are still removed.</source>
         <translation>Para redes que bloquean las actualizaciones automáticas o procedimientos avanzados. Se siguen eliminando las actualizaciones descargadas.</translation>
+    </message>
+</context>
+<context>
+    <name>Sidebar</name>
+    <message>
+        <source>Apps</source>
+        <translation>Aplicaciones</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Dispositivos</translation>
     </message>
 </context>
 <context>
@@ -2041,12 +2027,88 @@
         <translation>Conecta el Kindle para detectar sus datos o introdúcelos abajo.</translation>
     </message>
     <message>
+        <source>Selected for setup</source>
+        <translation>Seleccionado para la configuración</translation>
+    </message>
+    <message>
+        <source>Connected by USB</source>
+        <translation>Conectado por USB</translation>
+    </message>
+    <message>
+        <source>At the last check</source>
+        <translation>En la última comprobación</translation>
+    </message>
+    <message>
+        <source>Check connection</source>
+        <translation>Comprobar conexión</translation>
+    </message>
+    <message>
+        <source>Review firmware</source>
+        <translation>Revisar firmware</translation>
+    </message>
+    <message>
         <source>Your apps are in the Kindle library. Open Oxygen there whenever you want to connect to this computer and install more.</source>
         <translation>Tus aplicaciones están en la biblioteca del Kindle. Abre Oxygen allí cuando quieras conectarte a este ordenador e instalar más.</translation>
     </message>
     <message>
         <source>Connected Kindle</source>
         <translation>Kindle conectado</translation>
+    </message>
+    <message>
+        <source>Reconnect the selected Kindle</source>
+        <translation>Vuelve a conectar el Kindle seleccionado</translation>
+    </message>
+    <message>
+        <source>The firmware version is different</source>
+        <translation>La versión del firmware es diferente</translation>
+    </message>
+    <message>
+        <source>A different Kindle is connected</source>
+        <translation>Hay otro Kindle conectado</translation>
+    </message>
+    <message>
+        <source>The model and firmware match</source>
+        <translation>El modelo y el firmware coinciden</translation>
+    </message>
+    <message>
+        <source>Waiting for Kindle storage</source>
+        <translation>Esperando el almacenamiento del Kindle</translation>
+    </message>
+    <message>
+        <source>The firmware version is missing</source>
+        <translation>Falta la versión del firmware</translation>
+    </message>
+    <message>
+        <source>Check the connection to continue setup.</source>
+        <translation>Comprueba la conexión para continuar con la configuración.</translation>
+    </message>
+    <message>
+        <source>Make the Kindle’s storage available, then check the connection.</source>
+        <translation>Permite el acceso al almacenamiento del Kindle y comprueba la conexión.</translation>
+    </message>
+    <message>
+        <source>Review the firmware version before continuing setup.</source>
+        <translation>Revisa la versión del firmware antes de continuar con la configuración.</translation>
+    </message>
+    <message>
+        <source>Reconnect the Kindle selected for setup, then check the connection.</source>
+        <translation>Vuelve a conectar el Kindle seleccionado para la configuración y comprueba la conexión.</translation>
+    </message>
+    <message>
+        <source>%1 stays selected.</source>
+        <translation>%1 sigue en la selección.</translation>
+    </message>
+    <message>
+        <source>Your apps stay selected.</source>
+        <translation>Tus aplicaciones siguen seleccionadas.</translation>
+    </message>
+    <message>
+        <source>Firmware not reported</source>
+        <translation>Firmware no indicado</translation>
+    </message>
+    <message>
+        <source>Firmware %1 (entered)</source>
+        <translation>Firmware %1 (introducido manualmente)</translation>
     </message>
     <message>
         <source>Kindle model</source>
@@ -2057,20 +2119,12 @@
         <translation>Modelo no identificado</translation>
     </message>
     <message>
-        <source>Detected Kindle model</source>
-        <translation>Modelo de Kindle detectado</translation>
-    </message>
-    <message>
         <source>Firmware version</source>
         <translation>Versión del firmware</translation>
     </message>
     <message>
         <source>Choose your firmware version</source>
         <translation>Elige tu versión del firmware</translation>
-    </message>
-    <message>
-        <source>Waiting for mounted storage</source>
-        <translation>Esperando el almacenamiento montado</translation>
     </message>
     <message>
         <source>For example, 5.12.2.2</source>
@@ -2083,10 +2137,6 @@
     <message>
         <source>On your Kindle: %1</source>
         <translation>En tu Kindle: %1</translation>
-    </message>
-    <message>
-        <source>Connect your Kindle to continue.</source>
-        <translation>Conecta el Kindle para continuar.</translation>
     </message>
     <message>
         <source>Find the firmware version at the bottom of your Kindle’s Settings screen. Setup requires 4.1.4.</source>
