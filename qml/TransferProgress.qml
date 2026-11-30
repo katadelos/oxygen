@@ -8,6 +8,7 @@ ColumnLayout {
     readonly property var progress: oxygen.jobs.progress
     readonly property bool creatingFiller: oxygen.jobs.filler.busy && oxygen.jobs.filler.action === App.Filler.Create
     property bool uploading: false
+    property string taskName: qsTranslate("FillerProgress", "Filler file progress")
     visible: creatingFiller
     spacing: 10
 
@@ -28,21 +29,24 @@ ColumnLayout {
         Layout.fillWidth: true
         from: 0; to: Math.max(1, root.progress.total); value: root.progress.completed
         indeterminate: root.progress.total <= 0
-        background: Rectangle { implicitHeight: 4; color: Theme.control }
+        background: Rectangle { implicitHeight: 6; radius: 3; color: Theme.border }
         contentItem: Item {
-            implicitHeight: 4; clip: true
+            implicitHeight: 6; clip: true
             Rectangle {
                 property real phase: 0
                 width: bar.indeterminate ? parent.width / 4 : bar.visualPosition * parent.width
-                x: bar.indeterminate ? phase * (parent.width + width) - width : 0
-                height: parent.height; color: Theme.ink
-                NumberAnimation on phase {
-                    from: 0; to: 1; duration: 1400; loops: Animation.Infinite
-                    running: root.visible && bar.indeterminate && !oxygen.jobs.filler.cancelling
+                x: bar.indeterminate ? phase * (parent.width - width) : 0
+                height: parent.height; radius: height / 2; color: Theme.accent
+                SequentialAnimation on phase {
+                    loops: Animation.Infinite
+                    running: Theme.animate && root.visible && bar.indeterminate && !oxygen.jobs.filler.cancelling
+                    NumberAnimation { from: 0; to: 1; duration: 950; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 1; to: 0; duration: 950; easing.type: Easing.InOutSine }
                 }
             }
         }
-        Accessible.name: root.creatingFiller ? qsTranslate("FillerProgress", "Filler file progress") : transferLabel.text
+        Accessible.name: root.taskName
+        Accessible.description: transferLabel.text
     }
     RowLayout {
         visible: root.progress.total > 0
@@ -50,7 +54,7 @@ ColumnLayout {
         spacing: 16
         Text {
             id: transferLabel
-            text: (root.creatingFiller ? qsTranslate("FillerProgress", "%1 of %2")
+            text: root.progress.total <= 0 ? "" : (root.creatingFiller ? qsTranslate("FillerProgress", "%1 of %2")
                   : root.uploading ? qsTranslate("WizardPage", "%1 of %2 transferred")
                   : qsTranslate("WizardPage", "%1 of %2 downloaded"))
                 .arg(root.size(root.progress.completed)).arg(root.size(root.progress.total))

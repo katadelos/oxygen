@@ -6,24 +6,21 @@ CheckBox {
     property string detail: ""
     implicitHeight: Math.max(Theme.controlHeight, contentItem.implicitHeight + topPadding + bottomPadding)
     implicitWidth: Math.max(labelText.implicitWidth, detailText.implicitWidth) + indicator.width + spacing + leftPadding + rightPadding
-    spacing: 12
-    topPadding: 8
-    bottomPadding: 8
-    leftPadding: 12
-    rightPadding: 12
-    font.family: Theme.body; font.styleName: "Regular"
-    font.pixelSize: Theme.bodySize
-    font.weight: Font.Normal
+    spacing: 10
+    padding: 10
+    font.family: Theme.body
+    font.pixelSize: detail.length ? Theme.keySize : Theme.bodySize
+    font.weight: detail.length ? Font.DemiBold : Font.Normal
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     indicator: Rectangle {
         x: control.leftPadding
-        y: control.topPadding + Math.max(0, (control.font.pixelSize * 1.4 - height) / 2)
-        width: 20; height: 20
-        radius: 2
-        color: control.checked ? (control.enabled ? Theme.ink : Theme.secondary)
+        y: control.topPadding + Math.max(0, Math.round((control.font.pixelSize * 1.25 - height) / 2))
+        width: 18; height: 18
+        radius: 4
+        color: control.checked ? (control.enabled ? Theme.accent : Theme.secondary)
              : control.down ? Theme.pressed : Theme.paper
-        border.color: control.enabled ? Theme.ink : Theme.secondary
+        border.color: control.checked ? color : control.enabled ? Theme.controlBorder : Theme.border
         Canvas {
             id: checkMark
             anchors.fill: parent
@@ -31,9 +28,9 @@ CheckBox {
             onVisibleChanged: if (visible) requestPaint()
             onPaint: {
                 const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height);
-                ctx.strokeStyle = "white"; ctx.lineWidth = 1.8;
+                ctx.strokeStyle = Theme.paper; ctx.lineWidth = 1.6;
                 ctx.lineCap = "round"; ctx.lineJoin = "round";
-                ctx.beginPath(); ctx.moveTo(5, 10); ctx.lineTo(9, 14); ctx.lineTo(16, 6); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(4, 9); ctx.lineTo(7.5, 12.5); ctx.lineTo(14, 6); ctx.stroke();
             }
         }
     }
@@ -43,26 +40,28 @@ CheckBox {
             id: labels
             x: control.indicator.width + control.spacing
             width: Math.max(0, parent.width - x)
-            spacing: 4
+            spacing: Theme.textGap
             Text {
                 id: labelText
                 width: parent.width
                 text: control.text
+                textFormat: Text.PlainText
                 font: control.font
                 color: control.enabled ? Theme.ink : Theme.secondary
                 wrapMode: Text.WordWrap
-                lineHeight: 1.4
+                lineHeightMode: Text.FixedHeight; lineHeight: 22
             }
             Text {
                 id: detailText
                 width: parent.width
                 visible: text.length > 0
                 text: control.detail
-                font.family: Theme.body; font.styleName: "Regular"
-                font.pixelSize: Theme.captionSize
+                textFormat: Text.PlainText
+                font.family: Theme.body; font.weight: Font.Normal
+                font.pixelSize: Theme.labelSize
                 color: Theme.secondary
                 wrapMode: Text.WordWrap
-                lineHeight: 1.4
+                lineHeightMode: Text.FixedHeight; lineHeight: 20
             }
         }
     }

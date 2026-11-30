@@ -39,7 +39,7 @@ bool configureRendering(int argc, char **argv)
         qputenv("QT_QPA_PLATFORM", "offscreen");
         qputenv("QT_QUICK_BACKEND", "software");
     }
-    QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     qputenv("QML_DISABLE_DISK_CACHE", "1");
 
     return headless;
@@ -71,17 +71,13 @@ void configureParser(QCommandLineParser &parser)
 
 void loadFonts()
 {
-    for (const auto &font : {"Inter-Regular.ttf", "Inter-Medium.ttf"}) {
+    for (const auto &font : {"Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf"}) {
         if (QFontDatabase::addApplicationFont(":/qt/qml/Oxygen/assets/fonts/" +
                                               QString::fromLatin1(font)) < 0) {
             diagnostic("Could not load bundled font: " + QString::fromLatin1(font));
         }
     }
-    QFont defaultFont(QStringLiteral("Inter"));
-    defaultFont.setWeight(QFont::Normal);
-    defaultFont.setStyleName(QStringLiteral("Regular"));
-    defaultFont.setHintingPreference(QFont::PreferNoHinting);
-    QGuiApplication::setFont(defaultFont);
+    QGuiApplication::setFont(QFont(QStringLiteral("Inter")));
 }
 
 struct LaunchOptions {

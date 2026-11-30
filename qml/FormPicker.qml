@@ -4,75 +4,91 @@ import QtQuick.Controls
 ComboBox {
     id: control
     property string placeholderText: ""
-    implicitHeight: Theme.controlHeight
-    implicitWidth: 240
-    leftPadding: 14
-    rightPadding: 42
-    topPadding: 0
-    bottomPadding: 0
+    implicitHeight: Math.max(Theme.controlHeight, fieldText.implicitHeight + topPadding + bottomPadding)
+    implicitWidth: Math.max(180, fieldText.implicitWidth + leftPadding + rightPadding)
+    leftPadding: 13; rightPadding: 36
+    verticalPadding: 7
     font.family: Theme.body
-    font.styleName: "Regular"
-    font.weight: Font.Normal
-    font.pixelSize: Theme.bodySize
+    font.weight: Font.Medium
+    font.pixelSize: Theme.labelSize
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
 
     contentItem: Text {
+        id: fieldText
         text: control.displayText.length ? control.displayText : control.placeholderText
+        textFormat: Text.PlainText
         font: control.font
         color: control.enabled ? Theme.ink : Theme.secondary
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
     indicator: Canvas {
-        x: control.width - width - 14
-        y: (control.height - height) / 2
-        width: 16; height: 16
-        property color strokeColor: control.enabled ? Theme.secondary : Theme.secondary
-        onStrokeColorChanged: requestPaint()
+        x: control.width - width - 12
+        y: Math.round((control.height - height) / 2)
+        width: 14; height: 14
+        rotation: control.popup.visible ? 180 : 0
         onPaint: {
             const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height);
-            ctx.strokeStyle = strokeColor; ctx.lineWidth = 1.5;
+            ctx.strokeStyle = Theme.secondary; ctx.lineWidth = 1.5;
             ctx.lineCap = "round"; ctx.lineJoin = "round";
-            ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(8, 10); ctx.lineTo(12, 6); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(3, 5); ctx.lineTo(7, 9); ctx.lineTo(11, 5); ctx.stroke();
         }
     }
     background: ControlBackground {
         targetControl: control
-        baseColor: Theme.control
-        hoverColor: Theme.pressed
+        baseColor: control.enabled ? Theme.paper : Theme.disabled
+        hoverColor: Theme.canvas
+        border.width: 1
+        border.color: !control.enabled ? Theme.border
+            : control.popup.visible || control.hovered ? Theme.accent : Theme.controlBorder
     }
+    ToolTip.visible: hovered && fieldText.truncated && !popup.visible
+    ToolTip.text: fieldText.text
+    ToolTip.delay: 500
     delegate: ItemDelegate {
         id: option
         required property int index
         width: control.popup.width - control.popup.leftPadding - control.popup.rightPadding
-        implicitHeight: Math.max(Theme.controlHeight, optionText.implicitHeight + 16)
-        leftPadding: 12; rightPadding: 12
-        topPadding: 8; bottomPadding: 8
+        implicitHeight: Math.max(34, optionText.implicitHeight + topPadding + bottomPadding)
+        leftPadding: 10; rightPadding: 30
+        verticalPadding: 7
         text: control.textAt(index)
-        font: control.font
         highlighted: control.highlightedIndex === index
         hoverEnabled: true
+        Accessible.selected: control.currentIndex === index
+        indicator: Text {
+            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            visible: control.currentIndex === option.index
+            text: "✓"; color: Theme.accent
+            font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
+            Accessible.ignored: true
+        }
         contentItem: Text {
             id: optionText
             text: option.text
-            font: option.font
+            textFormat: Text.PlainText
+            font.family: control.font.family; font.pixelSize: control.font.pixelSize
+            font.weight: option.index === control.currentIndex ? Font.Medium : Font.Normal
             color: Theme.ink
             wrapMode: Text.WordWrap
+            lineHeightMode: Text.FixedHeight; lineHeight: 20
             verticalAlignment: Text.AlignVCenter
-            lineHeight: 1.4
         }
         background: ControlBackground {
             targetControl: option
-            hoverColor: Theme.pressed
+            radius: 5
+            baseColor: option.highlighted ? Theme.tint : "transparent"
+            hoverColor: Theme.tint
         }
     }
     popup: Popup {
-        y: control.height + 6
+        y: control.height + 4
         width: control.width
         implicitHeight: Math.min(360, contentItem.implicitHeight + topPadding + bottomPadding)
-        padding: 6
-        margins: 12
+        padding: 5; margins: 8
+        popupType: Popup.Item
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight
@@ -81,9 +97,15 @@ ComboBox {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         }
-        background: Rectangle {
-            radius: Theme.radius
-            color: Theme.control
+        background: Item {
+            Rectangle {
+                y: 2; width: parent.width; height: parent.height
+                radius: 9; color: Qt.alpha(Theme.ink, 0.09)
+            }
+            Rectangle {
+                anchors.fill: parent; radius: 9
+                color: Theme.paper; border.color: Theme.border
+            }
         }
     }
 }

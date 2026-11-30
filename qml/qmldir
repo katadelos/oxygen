@@ -1,7 +1,12 @@
 module Oxygen
 singleton Theme 1.0 Theme.qml
+Kindle4FirmwarePicker 1.0 Kindle4FirmwarePicker.qml
+ConfirmDialog 1.0 ConfirmDialog.qml
 
 HomePage 1.0 HomePage.qml
+DeviceFacts 1.0 DeviceFacts.qml
+KindleIcon 1.0 KindleIcon.qml
+AppIcon 1.0 AppIcon.qml
 FillerPage 1.0 FillerPage.qml
 DeveloperPanel 1.0 DeveloperPanel.qml
 SettingsPage 1.0 SettingsPage.qml
