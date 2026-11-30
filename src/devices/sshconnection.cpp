@@ -7,10 +7,14 @@
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QNetworkInterface>
+#include <QNetworkProxy>
 #include <QSaveFile>
 #include <QTcpSocket>
+#include <QThread>
+#include <QUdpSocket>
 
 #include <algorithm>
+#include <chrono>
 #include <libssh/libssh.h>
 #include <utility>
 #include <vector>
@@ -38,6 +42,58 @@ struct Control {
         }
     }
 };
+
+QHostAddress usbSourceAddress()
+{
+    const QHostAddress kindle{QLatin1StringView(KindleSsh::Host)};
+    QList<QHostAddress> candidates;
+    for (const auto &interface : QNetworkInterface::allInterfaces()) {
+        const auto flags = interface.flags();
+        if (!flags.testFlags(QNetworkInterface::IsUp | QNetworkInterface::IsRunning) ||
+            flags.testFlag(QNetworkInterface::IsLoopBack) ||
+            interface.type() == QNetworkInterface::Wifi) {
+            continue;
+        }
+        const bool foundOtherAdapter = !candidates.isEmpty();
+        for (const auto &entry : interface.addressEntries()) {
+            const auto ip = entry.ip();
+            if (ip != kindle && ip.isInSubnet(kindle, KindleSsh::UsbPrefixLength)) {
+                if (foundOtherAdapter) {
+                    return {};
+                }
+                candidates.append(ip);
+            }
+        }
+    }
+    if (candidates.isEmpty()) {
+        return {};
+    }
+    // The address and the route can appear separately during USB enumeration.
+    // A UDP connect reports the route's source address without sending a packet.
+    QUdpSocket route;
+    route.setProxy(QNetworkProxy::NoProxy);
+    route.connectToHost(kindle, KindleSsh::Port);
+    const auto source = route.localAddress();
+    return candidates.contains(source) ? source : QHostAddress{};
+}
+
+QString waitForUsbAddress(const Control &control)
+{
+    QElapsedTimer timer;
+    timer.start();
+    for (;;) {
+        control.check();
+        const auto source = usbSourceAddress();
+        if (!source.isNull()) {
+            return source.toString();
+        }
+        if (timer.durationElapsed() >= std::chrono::minutes(3)) {
+            throw StorageFailure{"Timed out waiting for a USB network route to the Kindle. "
+                                 "Check the USB connection and try again."};
+        }
+        QThread::msleep(100);
+    }
+}
 
 using Key = std::unique_ptr<ssh_key_struct, decltype(&ssh_key_free)>;
 using Channel = std::unique_ptr<ssh_channel_struct, decltype(&ssh_channel_free)>;
@@ -75,7 +131,10 @@ class SessionEvents
     SshEvent m_event;
 };
 
-int runSetup(ssh_session session, const Control &control, const std::function<int()> &operation)
+int runSetup(ssh_session session,
+             const Control &control,
+             const QString &timeoutMessage,
+             const std::function<int()> &operation)
 {
     control.check();
     int result = operation();
@@ -87,7 +146,7 @@ int runSetup(ssh_session session, const Control &control, const std::function<in
     deadline.start();
     while (result == SSH_AGAIN) {
         control.check();
-        require(deadline.elapsed() < operationTimeoutMs, "The Kindle SSH handshake timed out");
+        require(deadline.elapsed() < operationTimeoutMs, timeoutMessage);
         const int polled = events.poll();
         result = operation();
         require(polled != SSH_ERROR || result != SSH_AGAIN,
@@ -109,6 +168,9 @@ class Session
         option(SSH_OPTIONS_PROCESS_CONFIG, &noConfig);
         option(SSH_OPTIONS_HOST, endpoint.host.toUtf8().constData());
         option(SSH_OPTIONS_PORT, &port);
+        // A socket opened during USB enumeration can stay on the default route.
+        const auto source = waitForUsbAddress(control);
+        option(SSH_OPTIONS_BINDADDR, source.toLatin1().constData());
         option(SSH_OPTIONS_USER, endpoint.user.toUtf8().constData());
         option(SSH_OPTIONS_TIMEOUT, &operationTimeoutSeconds);
         option(SSH_OPTIONS_HOSTKEYS, KindleSsh::HostKeyType);
@@ -119,8 +181,11 @@ class Session
             option(SSH_OPTIONS_KNOWNHOSTS, QFile::encodeName(endpoint.knownHostsFile).constData());
         }
         ssh_set_blocking(get(), 0);
-        require(runSetup(get(), control, [this] { return ssh_connect(get()); }) == SSH_OK,
-                sshError(get(), "Could not connect to the Kindle"));
+        const int result = runSetup(get(),
+                                    control,
+                                    "The Kindle SSH connection over USB timed out",
+                                    [this] { return ssh_connect(get()); });
+        require(result == SSH_OK, sshError(get(), "Could not connect to the Kindle"));
     }
 
     ~Session()
@@ -142,10 +207,12 @@ class Session
             QFile::encodeName(endpoint.identityFile).constData(), nullptr, nullptr, nullptr, &raw);
         const Key key(raw, ssh_key_free);
         require(imported == SSH_OK, "The pairing private key could not be read");
-        const int authenticated = runSetup(get(), control, [this, &key] {
+        const auto authenticate = [this, &key] {
             const int result = ssh_userauth_publickey(get(), nullptr, key.get());
             return result == SSH_AUTH_AGAIN ? SSH_AGAIN : result;
-        });
+        };
+        const int authenticated =
+            runSetup(get(), control, "Authenticating the Kindle pairing key timed out", authenticate);
         require(authenticated == SSH_AUTH_SUCCESS,
                 sshError(get(), "The Kindle rejected the pairing key"));
     }
@@ -155,8 +222,8 @@ class Session
 
     void option(ssh_options_e name, const void *value)
     {
-        require(ssh_options_set(get(), name, value) == SSH_OK,
-                sshError(get(), "Could not configure SSH"));
+        const int result = ssh_options_set(get(), name, value);
+        require(result == SSH_OK, sshError(get(), "Could not configure SSH"));
     }
 };
 
@@ -483,19 +550,7 @@ bool SshConnection::poll()
 
 bool SshConnection::available() const
 {
-    for (const auto &interface : QNetworkInterface::allInterfaces()) {
-        if (!(interface.flags() & QNetworkInterface::IsUp) ||
-            (interface.flags() & QNetworkInterface::IsLoopBack)) {
-            continue;
-        }
-        for (const auto &address : interface.addressEntries()) {
-            if (address.ip().protocol() == QAbstractSocket::IPv4Protocol &&
-                address.ip().toString().startsWith(QLatin1StringView(KindleSsh::UsbSubnetPrefix))) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return !usbSourceAddress().isNull();
 }
 
 void SshConnection::connect(const Endpoint &endpoint, quint16 httpPort)

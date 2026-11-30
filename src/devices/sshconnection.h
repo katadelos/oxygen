@@ -12,7 +12,7 @@
 namespace KindleSsh
 {
 inline constexpr char Host[] = "192.168.15.244";
-inline constexpr char UsbSubnetPrefix[] = "192.168.15.";
+inline constexpr int UsbPrefixLength = 24;
 inline constexpr quint16 Port = 22;
 inline constexpr char User[] = "root";
 inline constexpr char HostKeyType[] = "ssh-ed25519";
