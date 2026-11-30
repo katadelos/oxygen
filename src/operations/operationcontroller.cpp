@@ -2,6 +2,7 @@
 
 #include "app/preferences.h"
 #include "gold/agentclient.h"
+#include "support/diagnosticlog.h"
 
 #include <chrono>
 #include <utility>
@@ -44,6 +45,7 @@ OperationController::OperationController(Preferences &preferences,
             &OperationController::resumePairedSetup,
             Qt::QueuedConnection);
     connect(&m_devices, &DeviceSession::changed, this, &OperationController::deviceChanged);
+    connect(&m_devices, &DeviceSession::changed, this, &OperationController::changed);
     connect(&m_devices, &DeviceSession::selected, this, [this](const DeviceInfo &device) {
         if (!m_reconnectTimer.isActive()) {
             m_reconnectTimer.start();
@@ -110,6 +112,8 @@ bool OperationController::start()
     m_status = {};
     m_status.plan = std::move(plan);
     m_status.position = 0;
+    m_status.firmwareEntered =
+        m_devices.current().attributes.value("firmwareFromSettings").toBool();
     enter();
     return true;
 }
@@ -120,6 +124,7 @@ void OperationController::enter()
     m_advanceTimer.stop();
     m_status.stepState = StepState::Idle;
     m_status.error.clear();
+    m_status.mismatch = {};
     if (m_status.complete()) {
         emit changed();
         return;
@@ -133,6 +138,12 @@ void OperationController::enter()
             return;
         }
         if (device.model != m_request.model || device.firmware != m_request.firmware) {
+            m_status.mismatch = {m_request.model,
+                                 m_request.firmware,
+                                 m_status.firmwareEntered,
+                                 device.model,
+                                 device.firmware,
+                                 device.attributes.value("firmwareFromSettings").toBool()};
             fail(tr("The connected Kindle does not match the selected model and firmware."));
             return;
         }
@@ -210,6 +221,18 @@ void OperationController::fail(const QString &error)
 {
     m_status.stepState = StepState::Failed;
     m_status.error = error;
+    const auto title = m_status.currentTask().instruction.displayTitle();
+    QString message = title.isEmpty() ? error : title + " — " + error;
+    const auto &mismatch = m_status.mismatch;
+    if (!mismatch.selectedModel.isEmpty()) {
+        message +=
+            QStringLiteral(" (selected model=%1 firmware=%2, connected model=%3 firmware=%4)")
+                .arg(mismatch.selectedModel,
+                     mismatch.selectedFirmware,
+                     mismatch.connectedModel,
+                     mismatch.connectedFirmware);
+    }
+    DiagnosticLog::instance().record("ERROR", "setup", message);
     emit changed();
 }
 
@@ -294,6 +317,27 @@ void OperationController::retry()
     if (!m_jobs.busy() && m_status.running()) {
         enter();
     }
+}
+
+bool OperationController::canReviewFirmware() const
+{
+    const auto &device = m_devices.current();
+    const auto &mismatch = m_status.mismatch;
+    return m_status.stage() == OperationStage::Prepare && m_status.stepState == StepState::Failed &&
+           !m_jobs.busy() && device.storageReady() && mismatch.selectedModel == device.model &&
+           mismatch.selectedFirmware != device.firmware &&
+           (mismatch.selectedFirmwareEntered || m_devices.firmwareEntryAllowed());
+}
+
+bool OperationController::reviewFirmware()
+{
+    if (!canReviewFirmware()) {
+        return false;
+    }
+    const auto device = m_devices.current();
+    reset();
+    m_selection.setDevice(device.model, device.firmware);
+    return true;
 }
 
 void OperationController::stop()
@@ -440,6 +484,8 @@ bool OperationController::preview(int stage, int index)
     }
     reset();
     m_request = request();
+    m_status.firmwareEntered =
+        m_devices.current().attributes.value("firmwareFromSettings").toBool();
     QString error;
     m_status.plan = bootstrapPlan(m_selection, m_devices.transport(), &error);
     if (!error.isEmpty()) {

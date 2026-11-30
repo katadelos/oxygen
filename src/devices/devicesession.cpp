@@ -74,6 +74,7 @@ void DeviceSession::setPhysical(bool enabled)
     m_mounter.setEnabled(enabled);
     m_detector.setScanMountedVolumes(enabled);
     m_selected.clear();
+    m_confirmedFirmware = {};
     setCurrent({});
     m_boundIdentity.clear();
     m_boundSession.clear();
@@ -205,6 +206,40 @@ void DeviceSession::setCurrent(const DeviceInfo &device)
     }
 }
 
+void DeviceSession::applyConfirmedFirmware(QVariantList &devices)
+{
+    if (m_confirmedFirmware.id.isEmpty()) {
+        return;
+    }
+    for (auto &entry : devices) {
+        auto fields = entry.toMap();
+        if (fields.value("id") != m_confirmedFirmware.id) {
+            continue;
+        }
+        const auto model = fields.value("modelId").toString();
+        if (!fields.value("firmware").toString().isEmpty() ||
+            (!model.isEmpty() && model != m_confirmedFirmware.model)) {
+            m_confirmedFirmware = {};
+            return;
+        }
+        if (fields.value("path").toString().isEmpty()) {
+            return;
+        }
+        if (model == m_confirmedFirmware.model && fields.value("status") == "missing-version") {
+            fields.insert("firmware", m_confirmedFirmware.version);
+            fields.insert("firmwareFromSettings", true);
+            entry = fields;
+        } else {
+            m_confirmedFirmware = {};
+        }
+        return;
+    }
+    // Only a serial-derived identity identifies the same reader after disconnection.
+    if (!m_confirmedFirmware.id.startsWith("usb:")) {
+        m_confirmedFirmware = {};
+    }
+}
+
 void DeviceSession::update()
 {
     auto devices = m_fixtureDevices ? *m_fixtureDevices : m_detector.devices();
@@ -220,6 +255,7 @@ void DeviceSession::update()
             entry = device;
         }
     }
+    applyConfirmedFirmware(devices);
     const bool different = devices != m_devices;
     m_devices = devices;
     const auto before = m_selected;
@@ -277,7 +313,28 @@ bool DeviceSession::firmwareEntryAllowed() const
 {
     const auto &device = m_current;
     return (device.model == "K4" || device.model == "K4B") && !device.root.isEmpty() &&
-           device.status == "missing-version" && device.firmware.isEmpty();
+           device.status == "missing-version" &&
+           (device.firmware.isEmpty() || device.attributes.value("firmwareFromSettings").toBool());
+}
+
+QStringList DeviceSession::firmwareVersions(const QString &model)
+{
+    if (model != "K4" && model != "K4B") {
+        return {};
+    }
+    QStringList versions{"4.1.4", "4.1.3", "4.1.2", "4.1.1", "4.1.0"};
+    if (model == "K4") {
+        versions.append({"4.0.1", "4.0"});
+    }
+    return versions;
+}
+
+void DeviceSession::confirmFirmware(const QString &version)
+{
+    if (firmwareEntryAllowed() && firmwareVersions(m_current.model).contains(version)) {
+        m_confirmedFirmware = {m_current.id, m_current.model, version};
+        update();
+    }
 }
 
 bool DeviceSession::pairedStorage(const QString &session, const QString &identity) const

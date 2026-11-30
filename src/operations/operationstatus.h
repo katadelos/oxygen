@@ -126,6 +126,21 @@ struct OperationStage {
     static QString id(int index);
 };
 
+struct DeviceMismatch {
+    Q_GADGET
+    Q_PROPERTY(QString selectedModel MEMBER selectedModel)
+    Q_PROPERTY(QString selectedFirmware MEMBER selectedFirmware)
+    Q_PROPERTY(bool selectedFirmwareEntered MEMBER selectedFirmwareEntered)
+    Q_PROPERTY(QString connectedModel MEMBER connectedModel)
+    Q_PROPERTY(QString connectedFirmware MEMBER connectedFirmware)
+    Q_PROPERTY(bool connectedFirmwareEntered MEMBER connectedFirmwareEntered)
+  public:
+    QString selectedModel, selectedFirmware;
+    bool selectedFirmwareEntered = false;
+    QString connectedModel, connectedFirmware;
+    bool connectedFirmwareEntered = false;
+};
+
 struct OperationStatus {
     Q_GADGET
     Q_PROPERTY(int stage READ stage)
@@ -145,12 +160,17 @@ struct OperationStatus {
     Q_PROPERTY(bool passed READ passed)
     Q_PROPERTY(bool canRetry READ canRetry)
     Q_PROPERTY(bool canStop READ canStop)
+    Q_PROPERTY(DeviceMismatch mismatch READ deviceMismatch)
   public:
     QList<OperationStep> plan;
     // Before the first instruction is configuration. One past the last is completion.
     qsizetype position = -1;
     StepState stepState = StepState::Idle;
     QString error;
+    DeviceMismatch mismatch;
+    bool firmwareEntered = false;
+
+    const DeviceMismatch &deviceMismatch() const { return mismatch; }
 
     bool started() const { return position >= 0; }
 

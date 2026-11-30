@@ -143,9 +143,12 @@ void Application::setDevice(const QString &model, const QString &firmware)
     if (settingsLocked()) {
         return;
     }
-    const auto device = m_devices.current();
-    if (physical() && device.present() &&
-        (!m_devices.firmwareEntryAllowed() || model != device.model)) {
+    const auto &device = m_devices.current();
+    if (m_devices.firmwareEntryAllowed() && model == device.model) {
+        m_devices.confirmFirmware(firmware);
+        return;
+    }
+    if (physical() && device.present()) {
         return;
     }
     selection()->setDevice(model, firmware);
@@ -263,6 +266,9 @@ bool Application::firmwareEntryAllowed() const
 
 QString Application::compatibilityDetail() const
 {
+    if (firmwareEntryAllowed() && selection()->firmware().isEmpty()) {
+        return translated("Select the version at the bottom of Kindle Settings.");
+    }
     if (m_developer || !m_devices.current().present()) {
         return selection()->compatibilityDetail();
     }
@@ -271,10 +277,8 @@ QString Application::compatibilityDetail() const
                           "availability cannot be checked.");
     }
     if (selection()->firmware().isEmpty()) {
-        return firmwareEntryAllowed() ? translated("Choose the firmware version shown at the "
-                                                   "bottom of your Kindle’s Settings screen.")
-                                      : translated("Make your Kindle’s storage available over USB "
-                                                   "so Oxygen can read its firmware.");
+        return translated("Make your Kindle’s storage available over USB so Oxygen can read its "
+                          "firmware.");
     }
     return selection()->compatibilityDetail();
 }

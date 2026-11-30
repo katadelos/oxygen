@@ -5,6 +5,8 @@
 #include "kindledetector.h"
 #include "storage/mtpstorage.h"
 
+#include <QStringList>
+
 #include <optional>
 
 enum class StorageTransport : quint8 {
@@ -62,6 +64,7 @@ class DeviceSession : public QObject
     void setFixtureDevice(const DeviceInfo &device);
     Q_INVOKABLE void refresh(bool retryMount = false);
     Q_INVOKABLE bool select(const QString &id);
+    Q_INVOKABLE static QStringList firmwareVersions(const QString &model);
 
     const QString &boundIdentity() const { return m_boundIdentity; }
 
@@ -77,6 +80,7 @@ class DeviceSession : public QObject
 
     bool identityPending() const;
     bool firmwareEntryAllowed() const;
+    void confirmFirmware(const QString &version);
     bool pairedStorage(const QString &session, const QString &identity) const;
     bool holdMount(const DeviceInfo &expected);
 
@@ -94,12 +98,16 @@ class DeviceSession : public QObject
     void updateSelection();
     void setCurrent(const DeviceInfo &device);
     bool matchesBinding(const DeviceInfo &device) const;
+    void applyConfirmedFirmware(QVariantList &devices);
     KindleDetector m_detector;
     DeviceMounter m_mounter;
     MtpStorage m_mtp;
     QTimer m_updateTimer;
     QVariantList m_devices;
     DeviceInfo m_current;
+    struct {
+        QString id, model, version;
+    } m_confirmedFirmware;
     QString m_selected, m_boundIdentity, m_boundSession;
     StorageTransport m_transport = StorageTransport::None;
     bool m_physical = false, m_locked = false;

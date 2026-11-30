@@ -14,6 +14,7 @@ class OperationController : public QObject
     Q_PROPERTY(bool canStart READ canStart NOTIFY changed)
     Q_PROPERTY(bool canInstallApps READ canInstallApps NOTIFY changed)
     Q_PROPERTY(bool canForgetDevice READ canForgetDevice NOTIFY changed)
+    Q_PROPERTY(bool canReviewFirmware READ canReviewFirmware NOTIFY changed)
     Q_PROPERTY(QString pairingError READ pairingError NOTIFY changed)
     Q_PROPERTY(ManagementStatus management READ management NOTIFY changed)
   public:
@@ -31,6 +32,7 @@ class OperationController : public QObject
     bool canStart() const;
     bool canInstallApps() const;
     bool canForgetDevice() const;
+    bool canReviewFirmware() const;
     QString pairingError() const { return m_pairingError; }
 
     const ManagementStatus &management() const { return m_management; }
@@ -42,6 +44,7 @@ class OperationController : public QObject
     bool back();
     Q_INVOKABLE void reset();
     Q_INVOKABLE void retry();
+    Q_INVOKABLE bool reviewFirmware();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void retryManagement();
 
