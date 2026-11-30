@@ -316,6 +316,7 @@ void OperationController::reset()
     m_status = {};
     m_request = {};
     m_management = {};
+    m_pairingError.clear();
     m_managementWork = {};
     m_devices.bind({}, {}, false);
     m_devices.refresh();
@@ -341,6 +342,38 @@ void OperationController::uninstallApp(const QString &app)
             agent.removeApp(app);
         }
     });
+}
+
+bool OperationController::canForgetDevice() const
+{
+    return (!m_status.running() || m_status.canRetry()) &&
+           (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering);
+}
+
+void OperationController::forgetDevice(const QString &id)
+{
+    if (id.isEmpty() || !canForgetDevice()) {
+        return;
+    }
+    if (m_jobs.busy()) {
+        m_jobs.cancel();
+        m_management = {};
+    }
+    m_pairingError.clear();
+    const bool wasPaired = m_jobs.agentStatus().paired;
+    const bool forgetsInterruptedSetup = m_status.canRetry() && m_devices.boundIdentity() == id;
+    m_jobs.runAgent([id](AgentClient &agent) { agent.forgetDevice(id); },
+                    [this, wasPaired, forgetsInterruptedSetup](const StorageOutcome &outcome) {
+                        if ((wasPaired && !m_jobs.agentStatus().paired) ||
+                            (forgetsInterruptedSetup && outcome.succeeded())) {
+                            reset();
+                            const auto &device = m_devices.current();
+                            m_selection.setDevice(device.model, device.firmware);
+                            m_jobs.identify(device.id, device.session);
+                        }
+                        m_pairingError = outcome.error;
+                        emit changed();
+                    });
 }
 
 bool OperationController::setToolSelected(const QString &id, bool selected)

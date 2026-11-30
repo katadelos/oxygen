@@ -4,6 +4,8 @@
 #include "agentstatus.h"
 #include "devices/sshconnection.h"
 
+#include <QVariantList>
+
 #include <functional>
 #include <memory>
 
@@ -44,6 +46,7 @@ struct AgentServices {
         prepareApps;
     std::function<void(const QString &session)> servePackages;
     std::function<void()> stopServing;
+    std::function<void()> pairingsChanged;
 };
 
 // Owned and called by the device worker. Each command completes synchronously;
@@ -67,6 +70,8 @@ class AgentClient
     void disconnect();
     void storageReturned();
     void identify(const QString &deviceIdentity, const QString &session = {});
+    QVariantList pairedDevices() const;
+    void forgetDevice(const QString &id);
     void cancel();
     void reset();
     void poll();

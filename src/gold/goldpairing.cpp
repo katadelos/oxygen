@@ -7,13 +7,24 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
-#include <QRegularExpression>
+#include <QSet>
+#include <QTemporaryDir>
 #include <QUuid>
 
 #include <algorithm>
 
 namespace
 {
+QString pairedDeviceId(const QJsonObject &record)
+{
+    const auto session = record.value("session").toString();
+    if (record.value("schema").toInt() != 1 || !GoldFiles::validSession(session)) {
+        return {};
+    }
+    const auto identity = record.value("deviceIdentity").toString();
+    return identity.isEmpty() ? session : identity;
+}
+
 QByteArray hostKeyLine(const QByteArray &key)
 {
     return QByteArray(KindleSsh::Host) + ' ' + KindleSsh::HostKeyType + ' ' + key;
@@ -42,13 +53,76 @@ QByteArray hostKey(const QByteArray &scan)
 }
 } // namespace
 
+QVariantList AgentClient::pairedDevices() const
+{
+    QVariantList devices;
+    QSet<QString> seen;
+    for (const auto &directory : pairingDirectories()) {
+        const auto record = GoldFiles::readObject(directory + '/' + GoldFiles::DesktopRecord);
+        const auto id = pairedDeviceId(record);
+        if (id.isEmpty() || seen.contains(id)) {
+            continue;
+        }
+        seen.insert(id);
+        const auto model = record.value("model").toString();
+        const auto label = kindleModelLabel(model);
+        devices.append(QVariantMap{{"id", id},
+                                   {"model", model},
+                                   {"session", record.value("session").toString()},
+                                   {"label", label.isEmpty() ? model : label},
+                                   {"firmware", record.value("firmware").toString()},
+                                   {"setupComplete", record.value("setupComplete").toBool()}});
+    }
+    return devices;
+}
+
+void AgentClient::forgetDevice(const QString &id)
+{
+    check();
+    if (id.isEmpty()) {
+        return;
+    }
+    // Retire whole records on the same volume before removing their keys. A reset
+    // Kindle can then reuse its normal setup directory, even after an interruption.
+    const QDir root(m_services.dataRoot);
+    QTemporaryDir removed(root.filePath(".forget-XXXXXX"));
+    bool success = removed.isValid() && !QFileInfo(root.filePath("setup")).isSymLink();
+    bool forgotCurrent = false;
+    for (const auto &directory : pairingDirectories()) {
+        const auto record = GoldFiles::readObject(directory + '/' + GoldFiles::DesktopRecord);
+        if (pairedDeviceId(record) != id) {
+            continue;
+        }
+        const auto destination = removed.filePath(QFileInfo(directory).fileName());
+        if (!success || !QDir().rename(directory, destination)) {
+            success = false;
+            break;
+        }
+        if (directory == m_directory) {
+            forgotCurrent = true;
+        }
+    }
+    if (removed.isValid() && !removed.remove()) {
+        success = false;
+    }
+    if (forgotCurrent) {
+        reset();
+    } else {
+        publish();
+    }
+    m_services.pairingsChanged();
+    if (!success) {
+        throw StorageFailure{tr("Oxygen could not remove the saved pairing from this computer.")};
+    }
+}
+
 void AgentClient::preparePairingKey()
 {
     const auto saved = GoldFiles::readObject(path(GoldFiles::PairingRecord));
     if (QFileInfo::exists(path(GoldFiles::PairingRecord))) {
         m_status.session = saved.value("session").toString();
         if (saved.value("schema").toInt() != 1 ||
-            !QRegularExpression("^[0-9a-f]{32}$").match(m_status.session).hasMatch() ||
+            !GoldFiles::validSession(m_status.session) ||
             !QFileInfo::exists(path(GoldFiles::PrivateKey))) {
             fail(tr("The saved setup key is incomplete. Restore Oxygen’s setup files before "
                     "reconnecting."));

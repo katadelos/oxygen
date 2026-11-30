@@ -55,6 +55,7 @@ struct DeviceJobs::Private {
     std::shared_ptr<std::atomic_bool> cancellation = std::make_shared<std::atomic_bool>(false);
     std::shared_ptr<std::atomic_bool> jobCancellation = cancellation;
     AgentStatus agentState;
+    QVariantList pairedDevices;
     DownloadStatus downloadState;
     StorageProgress progressState;
     FillerStatus fillerState;
@@ -148,6 +149,17 @@ struct DeviceJobs::Private {
         });
     }
 
+    void publishPairedDevices()
+    {
+        const auto list = agent->pairedDevices();
+        QMetaObject::invokeMethod(owner, [this, list] {
+            if (pairedDevices != list) {
+                pairedDevices = list;
+                emit owner->pairedDevicesChanged();
+            }
+        });
+    }
+
     void initialize()
     {
         std::unique_ptr<AgentTransport> transport;
@@ -165,6 +177,7 @@ struct DeviceJobs::Private {
         }
         AgentServices services;
         services.dataRoot = dataRoot;
+        services.pairingsChanged = [this] { publishPairedDevices(); };
         services.listen = [this] {
             return listen();
         };
@@ -225,6 +238,7 @@ struct DeviceJobs::Private {
                     emit owner->changed();
                 });
             });
+        publishPairedDevices();
         poller = new QTimer(worker);
         poller->setInterval(250);
         QObject::connect(poller, &QTimer::timeout, worker, [this] {
@@ -522,6 +536,11 @@ AgentStatus DeviceJobs::agentStatus() const
     return m_private->agentState;
 }
 
+const QVariantList &DeviceJobs::pairedDevices() const
+{
+    return m_private->pairedDevices;
+}
+
 DownloadStatus DeviceJobs::downloads() const
 {
     return m_private->downloadState;
@@ -663,9 +682,11 @@ void DeviceJobs::reset()
     d->interrupt();
     d->completion.reset();
     d->releaseJob();
-    QMetaObject::invokeMethod(d->worker, [d] {
+    QMetaObject::invokeMethod(d->worker, [d, token = d->cancellation] {
         if (d->agent) {
             d->agent->reset();
+            d->jobCancellation = token;
+            d->agent->setCancellation(token);
         }
     });
     d->agentState = {};
@@ -697,6 +718,9 @@ void DeviceJobs::setFixture(const DeviceFixture &fixture)
         if (d->simulation) {
             try {
                 d->simulation->setFixture(fixture);
+                if (fixture.agent.paired) {
+                    d->publishPairedDevices();
+                }
                 d->simulationError.clear();
             } catch (const StorageFailure &failure) {
                 d->simulationError = failure.message;
@@ -712,6 +736,9 @@ void DeviceJobs::setFixture(const DeviceFixture &fixture)
     });
     const bool wasBusy = busy();
     d->agentState = fixture.agent;
+    if (!d->agentState.connected) {
+        d->agentState.installedApps.clear();
+    }
     d->downloadState = fixture.downloads;
     if (!d->completion) {
         d->fillerState = fixture.filler;

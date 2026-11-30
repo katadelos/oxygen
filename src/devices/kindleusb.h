@@ -43,6 +43,7 @@ struct KindleModelOption {
 
 // Pure catalog lookups; full serial numbers are never exposed or persisted.
 QList<KindleModelOption> knownKindleModels();
+QString kindleModelLabel(const QString &id);
 QString modelFromSerial(const QString &serial, QString *modelCode = nullptr);
 
 QString usbKindleIdForSerial(const QString &value);

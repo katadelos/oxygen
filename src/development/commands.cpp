@@ -101,6 +101,9 @@ QJsonObject applyFixture(Application &app, const QJsonObject &action)
     fixture.connected = !device.id.isEmpty();
     fixture.commandError = value.value("commandError").toString();
     fixture.agent = fixtureProperties<AgentStatus>(value.value("agent").toObject());
+    if (fixture.agent.deviceIdentity.isEmpty()) {
+        fixture.agent.deviceIdentity = device.id;
+    }
     fixture.downloads = fixtureProperties<DownloadStatus>(value.value("downloads").toObject());
     fixture.progress = fixtureProperties<StorageProgress>(value.value("progress").toObject());
     auto filler = value.value("filler").toObject();

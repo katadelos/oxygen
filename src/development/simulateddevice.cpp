@@ -199,13 +199,13 @@ AgentTransport::Result SimulatedDevice::runSdk(const QStringList &args,
 
 void SimulatedDevice::savePairing()
 {
-    if (m_agent.session.size() != 32) {
+    if (!GoldFiles::validSession(m_agent.session)) {
         m_agent.session = QUuid::createUuid().toString(QUuid::Id128);
     }
     if (m_agent.platform.isEmpty()) {
         m_agent.platform = AppCatalog::platformForDevice(m_agent.model, m_agent.firmware);
     }
-    const QDir directory(QDir(m_dataRoot).filePath("setup/simulated-device"));
+    const QDir directory(QDir(m_dataRoot).filePath("setup/" + m_agent.session));
     const QJsonObject desktop{{"schema", 1},
                               {"session", m_agent.session},
                               {"deviceIdentity", m_agent.deviceIdentity},
@@ -215,8 +215,7 @@ void SimulatedDevice::savePairing()
                               {"platform", m_agent.platform},
                               {"upstreamUrl", "https://katadelos.github.io/eink-opkg-beta/"},
                               {"setupComplete", m_agent.setupComplete},
-                              {"requestedApps", QJsonArray::fromStringList(m_agent.requestedApps)},
-                              {"installedApps", QJsonArray::fromStringList(m_agent.installedApps)}};
+                              {"requestedApps", QJsonArray::fromStringList(m_agent.requestedApps)}};
     writeFile(directory.filePath(GoldFiles::DesktopRecord), QJsonDocument(desktop).toJson());
     writeFile(
         directory.filePath(GoldFiles::PairingRecord),
@@ -226,7 +225,7 @@ void SimulatedDevice::savePairing()
     writeFile(directory.filePath(GoldFiles::PrivateKey), privateKey);
     writeFile(directory.filePath(GoldFiles::PublicKey), QByteArray(publicKey) + '\n');
     writeFile(directory.filePath(GoldFiles::KnownHosts),
-              QByteArray(KindleSsh::Host) + ' ' + publicKey + '\n');
+              QByteArray(KindleSsh::Host) + ' ' + m_hostKey + '\n');
     writeFile(
         directory.filePath(GoldFiles::Manifest),
         QJsonDocument(
@@ -239,7 +238,7 @@ void SimulatedDevice::savePairing()
 SimulatedDevice::SimulatedDevice(const QString &dataRoot)
     : m_storage(
           std::make_unique<Storage>(QFileInfo(m_userstore.path()).canonicalFilePath(), m_context)),
-      m_dataRoot(dataRoot)
+      m_dataRoot(dataRoot), m_hostKey(publicKey)
 {
     if (dataRoot.isEmpty()) {
         throw StorageFailure{"Cannot create the simulator workspace."};
@@ -261,6 +260,10 @@ StorageAccess &SimulatedDevice::storage()
 void SimulatedDevice::setFixture(const DeviceFixture &fixture)
 {
     m_agent = fixture.agent;
+    if (!m_agent.deviceIdentity.isEmpty()) {
+        m_hostKey = QByteArray("ssh-ed25519 ") +
+                    ("simulated host " + m_agent.deviceIdentity.toUtf8()).toBase64();
+    }
     m_commandError = fixture.commandError;
     m_available = fixture.connected;
     m_connected = false;
@@ -336,7 +339,7 @@ void SimulatedDevice::generateKey(const QString &path)
 QByteArray SimulatedDevice::scanHost(const QString &host)
 {
     check();
-    return available() ? host.toUtf8() + ' ' + publicKey + '\n' : QByteArray();
+    return available() ? host.toUtf8() + ' ' + m_hostKey + '\n' : QByteArray();
 }
 
 void SimulatedDevice::connect(const Endpoint &endpoint, quint16)

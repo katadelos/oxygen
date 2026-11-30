@@ -13,6 +13,8 @@ class OperationController : public QObject
     Q_PROPERTY(OperationStatus status READ status NOTIFY changed)
     Q_PROPERTY(bool canStart READ canStart NOTIFY changed)
     Q_PROPERTY(bool canInstallApps READ canInstallApps NOTIFY changed)
+    Q_PROPERTY(bool canForgetDevice READ canForgetDevice NOTIFY changed)
+    Q_PROPERTY(QString pairingError READ pairingError NOTIFY changed)
     Q_PROPERTY(ManagementStatus management READ management NOTIFY changed)
   public:
     OperationController(Preferences &preferences,
@@ -28,6 +30,8 @@ class OperationController : public QObject
 
     bool canStart() const;
     bool canInstallApps() const;
+    bool canForgetDevice() const;
+    QString pairingError() const { return m_pairingError; }
 
     const ManagementStatus &management() const { return m_management; }
 
@@ -43,6 +47,7 @@ class OperationController : public QObject
 
     Q_INVOKABLE void disconnect();
     Q_INVOKABLE void uninstallApp(const QString &app);
+    Q_INVOKABLE void forgetDevice(const QString &id);
     Q_INVOKABLE bool runFiller(Filler::Action action = Filler::Action::None);
     // Fake backends may choose a starting instruction; real backends reject it.
     Q_INVOKABLE bool preview(int stage = OperationStage::Device, int index = 0);
@@ -69,6 +74,7 @@ class OperationController : public QObject
     SetupRequest m_request;
     bool m_reserveStorage = false;
     ManagementStatus m_management;
+    QString m_pairingError;
     DeviceJobs::AgentAction m_managementWork;
     QTimer m_storageTimeout;
 };

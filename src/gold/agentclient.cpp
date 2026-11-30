@@ -190,9 +190,9 @@ void AgentClient::savePairing()
         {"platform", m_status.platform},
         {"upstreamUrl", m_upstream},
         {"setupComplete", m_status.setupComplete},
-        {"requestedApps", QJsonArray::fromStringList(m_status.requestedApps)},
-        {"installedApps", QJsonArray::fromStringList(m_status.installedApps)}};
+        {"requestedApps", QJsonArray::fromStringList(m_status.requestedApps)}};
     write(GoldFiles::DesktopRecord, QJsonDocument(pairing).toJson());
+    m_services.pairingsChanged();
 }
 
 bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
@@ -207,7 +207,7 @@ bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
     const auto platform = saved.value("platform").toString();
     const QUrl upstream(saved.value("upstreamUrl").toString());
     if (saved.value("schema").toInt() != 1 || pairing.value("schema").toInt() != 1 ||
-        !QRegularExpression("\\A[0-9a-f]{32}\\z").match(session).hasMatch() ||
+        !GoldFiles::validSession(session) ||
         pairing.value("session").toString() != session ||
         !AppCatalog::isSupportedPlatform(platform) || !upstream.isValid() ||
         (upstream.scheme() != "https" && upstream.scheme() != "http") ||
@@ -257,7 +257,7 @@ bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
                                                .toObject()
                                                .value("packages")
                                                .toArray());
-    m_status.installedApps = stringList(saved.value("installedApps").toArray());
+    m_status.installedApps.clear();
     m_status.requestedApps = stringList(saved.value("requestedApps").toArray());
     m_status.summary = tr("Open Oxygen in your Kindle library to connect for device management.");
     return true;
@@ -277,9 +277,8 @@ void AgentClient::identify(const QString &identity, const QString &session)
         m_status.deviceIdentity = identity;
     }
     static const QRegularExpression usb(R"(\Ausb:[0-9a-f]{32}\z)");
-    static const QRegularExpression marker(R"(\A[0-9a-f]{32}\z)");
     bool findIdentity = newIdentity && usb.match(identity).hasMatch();
-    const bool hasMarker = marker.match(session).hasMatch();
+    const bool hasMarker = GoldFiles::validSession(session);
     if (!findIdentity && (!hasMarker || session == m_status.session)) {
         return;
     }
@@ -372,7 +371,10 @@ AgentStatus AgentClient::state() const
 {
     auto result = m_status;
     result.connected = m_transport->connected();
-    result.appsInstalled = requestedAppsInstalled();
+    if (!result.connected) {
+        result.installedApps.clear();
+    }
+    result.appsInstalled = result.connected && requestedAppsInstalled();
     result.finished = m_status.setupComplete && !m_status.restoringStorage;
     result.paired = !m_status.session.isEmpty();
     return result;

@@ -51,6 +51,7 @@ class SimulatedDevice final : public AgentTransport
     StorageJobContext m_context;
     std::unique_ptr<Storage> m_storage;
     QString m_dataRoot;
+    QByteArray m_hostKey;
     AgentStatus m_agent;
     QString m_commandError;
     bool m_available = true;

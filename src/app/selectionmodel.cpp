@@ -88,12 +88,9 @@ void SelectionModel::reset()
 
 QString SelectionModel::deviceName() const
 {
-    for (const auto &device : knownKindleModels()) {
-        if (device.id == m_modelId) {
-            return translated(device.label.toUtf8().constData());
-        }
-    }
-    return translated("No Kindle selected");
+    const auto label = kindleModelLabel(m_modelId);
+    return label.isEmpty() ? translated("No Kindle selected")
+                           : translated(label.toUtf8().constData());
 }
 
 bool SelectionModel::firmwareValid() const

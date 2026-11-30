@@ -96,6 +96,16 @@ QList<KindleModelOption> knownKindleModels()
     return serialCatalog().models;
 }
 
+QString kindleModelLabel(const QString &id)
+{
+    for (const auto &model : serialCatalog().models) {
+        if (model.id == id) {
+            return model.label;
+        }
+    }
+    return {};
+}
+
 QString modelFromSerial(const QString &serial, QString *modelCode)
 {
     if (modelCode) {
