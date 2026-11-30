@@ -7,6 +7,8 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QStorageInfo>
+
+#include <filesystem>
 #ifdef Q_OS_WIN
 #include <QRegularExpression>
 #else
@@ -163,8 +165,28 @@ QByteArray FilesystemAccess::read(const QString &path, qint64 maximumBytes)
 
 void FilesystemAccess::mkdir(const QString &path)
 {
-    require(QDir().mkpath(resolve(path)),
-            QT_TRANSLATE_NOOP("FilesystemAccess", "Could not create a storage folder."));
+    const QFileInfo folder(resolve(path));
+    std::error_code error;
+    std::filesystem::create_directories(folder.filesystemFilePath(), error);
+    if (!error) {
+        return;
+    }
+
+    const auto reason = QString::fromLocal8Bit(error.message().c_str());
+    auto message =
+        QCoreApplication::translate("FilesystemAccess", "Could not create the folder “%1” on your Kindle. %2")
+            .arg(path, reason);
+#ifdef Q_OS_MACOS
+    if (!m_binding.volume.isEmpty() &&
+        (error == std::errc::operation_not_permitted || error == std::errc::permission_denied)) {
+        message += '\n';
+        message += QCoreApplication::translate(
+            "FilesystemAccess",
+            "In System Settings → Privacy & Security → Files & Folders, check Removable Volumes "
+            "for Oxygen or the app that launched it.");
+    }
+#endif
+    throw StorageFailure{message};
 }
 
 void FilesystemAccess::write(const QString &path,

@@ -117,17 +117,56 @@ if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 if(APPLE)
     target_link_libraries(oxygen PRIVATE "-framework IOKit" "-framework CoreFoundation" "-framework DiskArbitration")
+    set(OXYGEN_MACOS_DEV_SIGN_IDENTITY "-" CACHE STRING "Signing identity for the Debug app (use - for ad hoc)")
+    set(oxygen_bundle_id org.katadelos.oxygen)
+    set(oxygen_bundle_name Oxygen)
+    set(oxygen_debug_id "${oxygen_bundle_id}.dev")
+    set(oxygen_debug_name "Oxygen Development")
+    string(TOLOWER "${CMAKE_BUILD_TYPE}" oxygen_build_type)
+    if(XCODE)
+        # Xcode expands its per-configuration settings when it processes the plist.
+        set_target_properties(oxygen PROPERTIES
+            XCODE_ATTRIBUTE_OXYGEN_BUNDLE_ID "$<IF:$<CONFIG:Debug>,${oxygen_debug_id},${oxygen_bundle_id}>"
+            XCODE_ATTRIBUTE_OXYGEN_BUNDLE_NAME "$<IF:$<CONFIG:Debug>,${oxygen_debug_name},${oxygen_bundle_name}>"
+            "XCODE_ATTRIBUTE_CODE_SIGN_STYLE[variant=Debug]" Manual
+            "XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY[variant=Debug]" "${OXYGEN_MACOS_DEV_SIGN_IDENTITY}"
+        )
+        set(oxygen_bundle_id "$(OXYGEN_BUNDLE_ID)")
+        set(oxygen_bundle_name "$(OXYGEN_BUNDLE_NAME)")
+    elseif(NOT CMAKE_CONFIGURATION_TYPES AND oxygen_build_type STREQUAL "debug")
+        set(oxygen_bundle_id "${oxygen_debug_id}")
+        set(oxygen_bundle_name "${oxygen_debug_name}")
+    endif()
     set_target_properties(oxygen PROPERTIES
         MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Info.plist.in"
         OUTPUT_NAME Oxygen
-        MACOSX_BUNDLE_BUNDLE_NAME Oxygen
-        MACOSX_BUNDLE_GUI_IDENTIFIER org.katadelos.oxygen
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_BINARY_DIR}"
+        MACOSX_BUNDLE_BUNDLE_NAME "${oxygen_bundle_name}"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${oxygen_bundle_id}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE oxygen.icns
     )
     set_source_files_properties(packaging/macos/oxygen.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_sources(oxygen PRIVATE packaging/macos/oxygen.icns)
+    if(NOT XCODE)
+        set(oxygen_plist "$<TARGET_BUNDLE_CONTENT_DIR:oxygen>/Info.plist")
+        if(CMAKE_CONFIGURATION_TYPES)
+            # Ninja Multi-Config receives the same CMake-generated plist in each bundle.
+            add_custom_command(TARGET oxygen POST_BUILD
+                COMMAND "$<$<CONFIG:Debug>:/usr/bin/plutil;-replace;CFBundleIdentifier;-string;${oxygen_debug_id};${oxygen_plist}>"
+                COMMAND "$<$<CONFIG:Debug>:/usr/bin/plutil;-replace;CFBundleName;-string;${oxygen_debug_name};${oxygen_plist}>"
+                COMMAND "$<$<CONFIG:Debug>:/usr/bin/plutil;-replace;CFBundleDisplayName;-string;${oxygen_debug_name};${oxygen_plist}>"
+                COMMAND_EXPAND_LISTS VERBATIM)
+        endif()
+        set_property(TARGET oxygen APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Info.plist.in"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/oxygen.icns")
+        add_custom_command(TARGET oxygen POST_BUILD
+            COMMAND "$<$<CONFIG:Debug>:/usr/bin/codesign;--force;--sign;${OXYGEN_MACOS_DEV_SIGN_IDENTITY};--timestamp=none;$<TARGET_BUNDLE_DIR:oxygen>>"
+            COMMAND_EXPAND_LISTS VERBATIM)
+    endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(oxygen PRIVATE Qt6::DBus)
     qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)

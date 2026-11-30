@@ -4,6 +4,14 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 "$root/scripts/build"
 build_dir=${OXYGEN_BUILD_DIR:-$root/build}
 if [[ $(uname -s) == Darwin ]]; then
-    exec "$build_dir/Oxygen.app/Contents/MacOS/Oxygen" "$@"
+    bundle="$build_dir/Oxygen.app"
+    for option in "$@"; do
+        case "${option%%=*}" in
+            --headless|--simulator|--watch|--port|--scenario|--page|--userstore|--screenshot|-h|--help|--help-all|-v|--version)
+                exec "$bundle/Contents/MacOS/Oxygen" "$@"
+                ;;
+        esac
+    done
+    exec /usr/bin/open -n -W "$bundle" --args "$@"
 fi
 exec "$build_dir/oxygen" "$@"
