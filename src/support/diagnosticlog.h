@@ -16,6 +16,7 @@ class DiagnosticLog : public QObject
     void initialize(bool persistent);
     void record(const QString &level, const QString &component, const QString &message);
     QString text() const;
+    Q_INVOKABLE void copyToClipboard() const;
   signals:
     void changed();
 

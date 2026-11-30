@@ -1,10 +1,12 @@
 #include "diagnosticlog.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QMutexLocker>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -150,6 +152,11 @@ QString DiagnosticLog::text() const
 {
     const QMutexLocker lock(&m_mutex);
     return m_lines.join('\n');
+}
+
+void DiagnosticLog::copyToClipboard() const
+{
+    QGuiApplication::clipboard()->setText(text());
 }
 
 void DiagnosticLog::flush()
