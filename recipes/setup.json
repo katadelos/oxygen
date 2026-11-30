@@ -1,0 +1,28 @@
+{
+  "id": "setup",
+  "name": "Install apps",
+  "steps": [
+    {
+      "id": "verify-native",
+      "title": "Connecting to your Kindle",
+      "body": "Connect your Kindle to this computer with its USB cable.",
+      "operation": "verify-gold",
+      "verification": {
+        "type": "gold-ready"
+      },
+      "autoAdvance": true,
+      "tooling": "opkg"
+    },
+    {
+      "id": "install-apps",
+      "title": "Installing your apps",
+      "body": "Keep your Kindle connected until installation finishes.",
+      "operation": "install-gold-apps",
+      "verification": {
+        "type": "gold-apps"
+      },
+      "autoAdvance": true,
+      "tooling": "opkg"
+    }
+  ]
+}

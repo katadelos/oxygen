@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $(uname -s) != Darwin ]]; then
+    echo 'Build the macOS app on macOS.' >&2
+    exit 1
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+build_dir=${OXYGEN_MACOS_BUILD_DIR:-"$root/build/macos"}
+output_dir=${OXYGEN_MACOS_OUTPUT_DIR:-"$root/dist"}
+for tool in cmake qmake macdeployqt; do
+    command -v "$tool" >/dev/null || { echo "Required build tool not found: $tool" >&2; exit 1; }
+done
+qt_libraries=$(qmake -query QT_INSTALL_LIBS)
+qt_plugins=$(qmake -query QT_INSTALL_PLUGINS)
+
+OXYGEN_BUILD_DIR="$build_dir" "$root/scripts/build" \
+    -DCMAKE_BUILD_TYPE=Release "$@"
+
+mkdir -p "$output_dir"
+stage_dir=$(mktemp -d "$build_dir/package.XXXXXX")
+trap 'rm -rf -- "$stage_dir"' EXIT
+cmake --install "$build_dir" --prefix "$stage_dir"
+macdeployqt "$stage_dir/Oxygen.app" "-qmldir=$root/qml" -no-strip "-libpath=$qt_libraries"
+ditto "$qt_plugins/platforms/libqoffscreen.dylib" \
+    "$stage_dir/Oxygen.app/Contents/PlugIns/platforms/libqoffscreen.dylib"
+codesign --force --sign - "$stage_dir/Oxygen.app"
+codesign --verify --deep --strict "$stage_dir/Oxygen.app"
+rm -rf -- "$output_dir/Oxygen.app"
+mv "$stage_dir/Oxygen.app" "$output_dir/Oxygen.app"
+echo "Packaged $output_dir/Oxygen.app"

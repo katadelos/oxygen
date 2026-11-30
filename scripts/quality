@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Format and lint desktop C++ with LLVM 22."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def llvm_tool(name):
+    variable = name.upper().replace("-", "_")
+    executable = shutil.which(os.environ.get(variable, name))
+    if not executable:
+        raise ValueError(f"Install LLVM 22 and put {name} on PATH, or set {variable}.")
+    version = subprocess.check_output([executable, "--version"], text=True)
+    if not re.search(r"version 22\.", version):
+        raise ValueError(f"{name} must be LLVM 22; found {version.strip()}")
+    return executable
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("format", "format-check", "lint"))
+    parser.add_argument("files", nargs="*", help="Optional paths under src/ (relative to cwd)")
+    parser.add_argument("--build-dir", type=Path,
+                        default=Path(os.environ.get("OXYGEN_BUILD_DIR", ROOT / "build")))
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    sources = sorted(path.resolve() for path in (ROOT / "src").rglob("*")
+                     if path.suffix in (".cpp", ".h") and path.is_file())
+    files = sorted(set(Path(path).resolve() for path in args.files)) if args.files else sources
+    if not files or any(path not in sources for path in files):
+        parser.error("Select existing .cpp or .h files under src/ only")
+
+    if args.action != "lint":
+        tool = llvm_tool("clang-format")
+        flags = ["-i"] if args.action == "format" else ["--dry-run", "--Werror"]
+        return subprocess.call([tool, "--style=file", *flags, *map(str, files)], cwd=ROOT)
+
+    tool = llvm_tool("clang-tidy")
+    subprocess.run([tool, f"--config-file={ROOT / '.clang-tidy'}", "--verify-config"],
+                   check=True, cwd=ROOT)
+    build = args.build_dir.resolve()
+    database = build / "compile_commands.json"
+    if not database.is_file():
+        parser.error(f"Missing {database}; configure with CMake's Ninja or Makefiles generator and build first")
+    entries = json.loads(database.read_text())
+    compiled = {(Path(entry["directory"]) / entry["file"]).resolve() for entry in entries}
+    # Headers are checked through their owning translation units, with real Qt flags.
+    if any(path.suffix == ".h" for path in files):
+        files = sources
+    files = [path for path in files if path.suffix == ".cpp"]
+    missing = set(files) - compiled
+    if missing:
+        parser.error("Reconfigure CMake; sources missing from compilation database: " +
+                     ", ".join(str(path.relative_to(ROOT)) for path in sorted(missing)))
+
+    extra_args = []
+    if sys.platform == "darwin":
+        # Homebrew LLVM does not discover Apple's SDK or libc++ like Apple Clang.
+        sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
+        extra_args = [f"--extra-arg=-isysroot{sdk}",
+                      f"--extra-arg=-isystem{sdk}/usr/include/c++/v1"]
+
+    def lint(path):
+        result = subprocess.run([tool, "--quiet", "-p", str(build), *extra_args, str(path)],
+                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True)
+        return path, result
+
+    failed = False
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for path, result in pool.map(lint, files):
+            print(f"[{path.relative_to(ROOT)}]", flush=True)
+            if result.stdout:
+                print(result.stdout, end="", flush=True)
+            failed |= result.returncode != 0
+    return int(failed)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

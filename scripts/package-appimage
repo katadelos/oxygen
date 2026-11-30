@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $(uname -s) != Linux ]]; then
+    echo 'Build AppImages on Linux. Use the same architecture as the target system.' >&2
+    exit 1
+fi
+case $(uname -m) in
+    x86_64) arch=x86_64 ;;
+    aarch64|arm64) arch=aarch64 ;;
+    *) echo 'AppImage packaging supports x86_64 and aarch64.' >&2; exit 1 ;;
+esac
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+build_dir=${OXYGEN_APPIMAGE_BUILD_DIR:-"$root/build/appimage-$arch"}
+output_dir=${OXYGEN_APPIMAGE_OUTPUT_DIR:-"$root/dist"}
+linuxdeploy_release=1-alpha-20251107-1
+qt_plugin_release=1-alpha-20250213-1
+tools_dir=${OXYGEN_APPIMAGE_TOOLS_DIR:-"$root/build/appimage-tools/$linuxdeploy_release-$qt_plugin_release-$arch"}
+
+for tool in cmake curl; do
+    command -v "$tool" >/dev/null || { echo "Required build tool not found: $tool" >&2; exit 1; }
+done
+if [[ -z ${QMAKE:-} ]]; then
+    for candidate in qmake6 qmake; do
+        if command -v "$candidate" >/dev/null; then
+            QMAKE=$(command -v "$candidate")
+            break
+        fi
+    done
+fi
+if [[ -z ${QMAKE:-} || $("$QMAKE" -query QT_VERSION) != 6.* ]]; then
+    echo 'Set QMAKE to the qmake executable from your Qt 6.8+ installation.' >&2
+    exit 1
+fi
+export QMAKE
+qt_prefix=$("$QMAKE" -query QT_INSTALL_PREFIX)
+qt_libraries=$("$QMAKE" -query QT_INSTALL_LIBS)
+qt_plugins=$("$QMAKE" -query QT_INSTALL_PLUGINS)
+qt_version=$("$QMAKE" -query QT_VERSION)
+
+mkdir -p "$build_dir" "$output_dir" "$tools_dir"
+build_dir=$(cd "$build_dir" && pwd)
+output_dir=$(cd "$output_dir" && pwd)
+tools_dir=$(cd "$tools_dir" && pwd)
+
+download_tool() {
+    local repository=$1 release=$2 filename=$3
+    if [[ ! -x $tools_dir/$filename ]]; then
+        curl --fail --location --retry 3 --output "$tools_dir/$filename.part" \
+            "https://github.com/linuxdeploy/$repository/releases/download/$release/$filename"
+        chmod +x "$tools_dir/$filename.part"
+        mv "$tools_dir/$filename.part" "$tools_dir/$filename"
+    fi
+}
+download_tool linuxdeploy "$linuxdeploy_release" "linuxdeploy-$arch.AppImage"
+download_tool linuxdeploy-plugin-qt "$qt_plugin_release" "linuxdeploy-plugin-qt-$arch.AppImage"
+
+OXYGEN_BUILD_DIR="$build_dir" "$root/scripts/build" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    "-DCMAKE_PREFIX_PATH=$qt_prefix${CMAKE_PREFIX_PATH:+;$CMAKE_PREFIX_PATH}" "$@"
+
+stage_dir=$(mktemp -d "$build_dir/package.XXXXXX")
+trap 'rm -rf -- "$stage_dir"' EXIT
+app_dir="$stage_dir/Oxygen.AppDir"
+DESTDIR="$app_dir" cmake --install "$build_dir" --prefix /usr
+desktop="$app_dir/usr/share/applications/oxygen.desktop"
+version=$(sed -n 's/^X-AppImage-Version=//p' "$desktop")
+
+# Qt loads OpenSSL at runtime. linuxdeploy also excludes libusb and libgpg-error
+# by default, although a desktop installation need not provide either library.
+compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[^=]*=//p' "$build_dir/CMakeCache.txt")
+library_args=()
+for library in libssl.so.3 libcrypto.so.3 libusb-1.0.so.0 libgpg-error.so.0; do
+    library_path=$("$compiler" -print-file-name="$library")
+    if [[ $library_path != /* || ! -f $library_path ]]; then
+        echo "Required runtime library not found on the build system: $library" >&2
+        exit 1
+    fi
+    library_args+=(--library "$library_path")
+done
+
+# Debian/Ubuntu copyright notices refer to these shared license texts.
+if [[ -d /usr/share/common-licenses ]]; then
+    mkdir -p "$app_dir/usr/share/common-licenses"
+    cp -RL /usr/share/common-licenses/. "$app_dir/usr/share/common-licenses/"
+fi
+
+# linuxdeploy copies distribution copyright notices. The Qt SDK installed by
+# aqt has no license directory, so include Qt's version-matched license texts.
+qt_notices="$app_dir/usr/share/doc/oxygen/qt"
+qt_license_cache="$tools_dir/qt-$qt_version-licenses"
+mkdir -p "$qt_notices" "$qt_license_cache"
+for license in LGPL-3.0-only.txt GPL-3.0-only.txt Qt-GPL-exception-1.0.txt; do
+    if [[ ! -s $qt_license_cache/$license ]]; then
+        curl --fail --location --retry 3 --output "$qt_license_cache/$license.part" \
+            "https://raw.githubusercontent.com/qt/qtbase/v$qt_version/LICENSES/$license"
+        mv "$qt_license_cache/$license.part" "$qt_license_cache/$license"
+    fi
+    cp "$qt_license_cache/$license" "$qt_notices/"
+done
+cat > "$qt_notices/NOTICE" <<EOF
+Oxygen uses Qt $qt_version shared libraries and plugins.
+Copyright The Qt Company Ltd. and other Qt contributors.
+Qt HTTP Server is used under the GNU General Public License, version 3.
+Other Qt modules are available under the GNU Lesser General Public License,
+version 3, and licenses described in their source. License texts accompany this file.
+Source for this version: https://download.qt.io/archive/qt/${qt_version%.*}/$qt_version/single/
+Modules: qtbase, qtdeclarative, qtsvg, qtwayland, qtimageformats, qthttpserver, qtwebsockets.
+The AppImage can be extracted with --appimage-extract. Its shared libraries
+are in squashfs-root/usr/lib and can be replaced with compatible builds.
+EOF
+
+# Embedded QML imports and the offscreen simulator need explicit deployment.
+# linuxdeploy scans the installed executable before it invokes its Qt plugin.
+export LD_LIBRARY_PATH="$qt_libraries${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QML_SOURCES_PATHS="$root/qml"
+export EXTRA_QT_MODULES=svg
+export EXTRA_PLATFORM_PLUGINS=libqoffscreen.so
+for plugin in libqwayland.so libqwayland-egl.so libqwayland-generic.so; do
+    if [[ -f $qt_plugins/platforms/$plugin ]]; then
+        EXTRA_PLATFORM_PLUGINS+=";$plugin"
+        EXTRA_QT_MODULES="svg;waylandcompositor"
+    fi
+done
+export PATH="$tools_dir:$PATH"
+export APPIMAGE_EXTRACT_AND_RUN=1
+export LDAI_OUTPUT="$output_dir/Oxygen-$version-$arch.AppImage"
+export LINUXDEPLOY_OUTPUT_VERSION="$version"
+export LDAI_NO_APPSTREAM=1
+
+"$tools_dir/linuxdeploy-$arch.AppImage" \
+    --appdir "$app_dir" \
+    --executable "$app_dir/usr/bin/oxygen" \
+    --desktop-file "$desktop" \
+    --icon-file "$app_dir/usr/share/icons/hicolor/scalable/apps/oxygen.svg" \
+    "${library_args[@]}" \
+    --plugin qt --output appimage
+
+echo "AppImage: $LDAI_OUTPUT"

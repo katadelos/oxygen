@@ -1,0 +1,98 @@
+{
+  "checkedAt": "2026-10-28",
+  "models": {
+    "K4": {
+      "status": "retired"
+    },
+    "KT": {
+      "status": "retired"
+    },
+    "K4B": {
+      "status": "retired"
+    },
+    "PW": {
+      "status": "retired"
+    },
+    "PW2": {
+      "status": "retired"
+    },
+    "KT2": {
+      "status": "retired"
+    },
+    "KV": {
+      "status": "retired"
+    },
+    "PW3": {
+      "status": "retired"
+    },
+    "KOA": {
+      "status": "retired"
+    },
+    "KT3": {
+      "status": "retired"
+    },
+    "KOA2": {
+      "status": "retired"
+    },
+    "PW4": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2026-12-31"
+    },
+    "KT4": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2026-12-31"
+    },
+    "KOA3": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2028-12-31"
+    },
+    "PW5": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2028-12-31"
+    },
+    "KT5": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2028-12-31"
+    },
+    "KS": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2029-12-31"
+    },
+    "KT6": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "PW6": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "CS": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "KS2": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2029-12-31"
+    },
+    "KS3": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "KSC": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "KS3NFL": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "KT7": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    },
+    "KT7A": {
+      "status": "supported",
+      "securitySupportAtLeastThrough": "2030-12-31"
+    }
+  }
+}

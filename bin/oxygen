@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+"$root/scripts/build"
+build_dir=${OXYGEN_BUILD_DIR:-$root/build}
+if [[ $(uname -s) == Darwin ]]; then
+    exec "$build_dir/Oxygen.app/Contents/MacOS/Oxygen" "$@"
+fi
+exec "$build_dir/oxygen" "$@"

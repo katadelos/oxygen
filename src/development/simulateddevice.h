@@ -1,0 +1,59 @@
+#ifndef OXYGEN_SIMULATEDDEVICE_H
+#define OXYGEN_SIMULATEDDEVICE_H
+
+#include "devices/sshconnection.h"
+#include "operations/devicejobs.h"
+
+#include <QTemporaryDir>
+
+class QFile;
+struct PreparedApps;
+
+class SimulatedDevice final : public AgentTransport
+{
+  public:
+    explicit SimulatedDevice(const QString &dataRoot);
+    ~SimulatedDevice() override;
+    StorageAccess &storage();
+    QString storageRoot() const;
+    static void acquirePayload(const Payload &payload, QFile &target, StorageJobContext &context);
+    void setFixture(const DeviceFixture &fixture);
+    PreparedApps prepareApps(const QStringList &apps,
+                             const QString &platform,
+                             const QString &directory,
+                             const QStringList &sdkPackages) const;
+    void setSetup(const SetupRequest &setup);
+    bool available() const override;
+    void setConnected(bool connected);
+    void setCancellation(std::shared_ptr<std::atomic_bool> cancelled) override;
+    void generateKey(const QString &privatePath) override;
+    QByteArray scanHost(const QString &host) override;
+    void connect(const Endpoint &endpoint, quint16 httpPort) override;
+    Result run(const QStringList &arguments,
+               const QByteArray &input = {},
+               const QString &inputFile = {},
+               int timeout = commandTimeoutMs,
+               const Event &event = {},
+               bool acknowledge = false) override;
+    void disconnect() override;
+    bool connected() const override;
+    bool poll() override;
+
+  private:
+    void check() const;
+    QJsonObject status() const;
+    Result runReader(const QString &action);
+    Result runSdk(const QStringList &args, const Event &event);
+    void savePairing();
+
+    class Storage;
+    QTemporaryDir m_userstore;
+    StorageJobContext m_context;
+    std::unique_ptr<Storage> m_storage;
+    QString m_dataRoot;
+    AgentStatus m_agent;
+    QString m_commandError;
+    bool m_available = true;
+    bool m_connected = false;
+};
+#endif

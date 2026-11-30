@@ -1,0 +1,76 @@
+#ifndef OXYGEN_OPERATIONCONTROLLER_H
+#define OXYGEN_OPERATIONCONTROLLER_H
+
+#include "bootstrapplan.h"
+#include "devicejobs.h"
+
+#include <QTimer>
+
+// Sole owner of journey position, retries, cancellation and completion.
+class OperationController : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(OperationStatus status READ status NOTIFY changed)
+    Q_PROPERTY(bool canStart READ canStart NOTIFY changed)
+    Q_PROPERTY(bool canInstallApps READ canInstallApps NOTIFY changed)
+    Q_PROPERTY(ManagementStatus management READ management NOTIFY changed)
+  public:
+    OperationController(Preferences &preferences,
+                        DeviceSession &devices,
+                        bool physical,
+                        QObject *parent = nullptr);
+
+    DeviceJobs &jobs() { return m_jobs; }
+
+    SelectionModel *selection() { return &m_selection; }
+
+    const OperationStatus &status() const { return m_status; }
+
+    bool canStart() const;
+    bool canInstallApps() const;
+
+    const ManagementStatus &management() const { return m_management; }
+
+    Q_INVOKABLE bool setToolSelected(const QString &id, bool selected);
+    Q_INVOKABLE bool installSelectedApps();
+    Q_INVOKABLE bool start();
+    Q_INVOKABLE bool next();
+    bool back();
+    Q_INVOKABLE void reset();
+    Q_INVOKABLE void retry();
+    Q_INVOKABLE void stop();
+    Q_INVOKABLE void retryManagement();
+
+    Q_INVOKABLE void disconnect();
+    Q_INVOKABLE void uninstallApp(const QString &app);
+    Q_INVOKABLE bool runFiller(Filler::Action action = Filler::Action::None);
+    // Fake backends may choose a starting instruction; real backends reject it.
+    Q_INVOKABLE bool preview(int stage = OperationStage::Device, int index = 0);
+  signals:
+    void changed();
+
+  private:
+    void runManagement(DeviceJobs::AgentAction action = {});
+    void waitForStorage();
+    void enter();
+    void agentChanged();
+    void deviceChanged();
+    void finishStep();
+    void fail(const QString &error);
+    void stepFinished(const StorageOutcome &outcome);
+    SetupRequest request() const;
+    void resumePairedSetup();
+    Preferences &m_preferences;
+    DeviceSession &m_devices;
+    DeviceJobs m_jobs;
+    SelectionModel m_selection;
+    OperationStatus m_status;
+    QTimer m_reconnectTimer, m_advanceTimer;
+    SetupRequest m_request;
+    bool m_reserveStorage = false;
+    ManagementStatus m_management;
+    DeviceJobs::AgentAction m_managementWork;
+    QTimer m_storageTimeout;
+};
+
+#endif // OXYGEN_OPERATIONCONTROLLER_H

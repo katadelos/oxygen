@@ -1,0 +1,19 @@
+{
+  "profiles": [
+    {
+      "id": "heisenberg-usb-storage",
+      "match": {
+        "usbVendorId": "1949",
+        "usbProductId": "0004",
+        "usbRevision": "0310",
+        "scsiVendor": "Kindle",
+        "scsiModel": "Internal Storage",
+        "scsiRevision": "0310",
+        "filesystems": ["vfat", "msdos", "exfat"],
+        "minimumStorageBytes": 2800000000,
+        "maximumStorageBytes": 3700000000
+      },
+      "modelId": "KT3"
+    }
+  ]
+}

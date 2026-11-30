@@ -1,0 +1,31 @@
+{
+  "id": "pw1",
+  "name": "kittykat",
+  "offline": true,
+  "steps": [
+    {
+      "id": "prepare",
+      "title": "Copying setup files",
+      "body": "Keep the USB cable connected.",
+      "operation": "stage-gold",
+      "verification": {"type": "gold-staged"},
+      "autoAdvance": true,
+      "browserState": {"url": "file:///mnt/us/prime.html"}
+    },
+    {
+      "id": "eject",
+      "title": "Disconnect your Kindle",
+      "body": "Unplug the USB cable when Oxygen says it’s safe.",
+      "operation": "eject-device",
+      "verification": {"type": "disconnected"},
+      "autoAdvance": true
+    },
+    {
+      "id": "browser",
+      "title": "Open Experimental Browser",
+      "body": "Open Experimental Browser from the Kindle menu. Wait until setup asks you to connect USB.",
+      "buttonLabel": "Ready to reconnect",
+      "help": "Keep USB disconnected while setup runs. The browser may pause before the setup screen appears. If setup does not start, close and reopen Experimental Browser."
+    }
+  ]
+}

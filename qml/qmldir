@@ -1,0 +1,9 @@
+module Oxygen
+singleton Theme 1.0 Theme.qml
+
+HomePage 1.0 HomePage.qml
+FillerPage 1.0 FillerPage.qml
+DeveloperPanel 1.0 DeveloperPanel.qml
+SettingsPage 1.0 SettingsPage.qml
+TransferProgress 1.0 TransferProgress.qml
+ActivityIndicator 1.0 ActivityIndicator.qml

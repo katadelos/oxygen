@@ -1,0 +1,17 @@
+{
+  "id": "tools",
+  "name": "Finish setup",
+  "steps": [
+    {
+      "id": "finish-native",
+      "title": "Finishing setup",
+      "body": "Your Kindle will restart to load your apps into the library. Keep the USB cable connected until it returns and setup finishes.",
+      "operation": "finish-gold",
+      "verification": {
+        "type": "gold-finished"
+      },
+      "autoAdvance": true,
+      "tooling": "opkg"
+    }
+  ]
+}

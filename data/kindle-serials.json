@@ -1,0 +1,397 @@
+{
+  "checkedAt": "2026-10-28",
+  "serialFormats": {
+    "length": 16,
+    "hex": {
+      "prefixes": [
+        "B",
+        "9"
+      ],
+      "offset": 2,
+      "length": 2
+    },
+    "base32": {
+      "prefixes": [
+        "G"
+      ],
+      "offset": 3,
+      "length": 3,
+      "alphabet": "0123456789ABCDEFGHJKLMNPQRSTUVWX"
+    }
+  },
+  "models": [
+    {
+      "id": "K4",
+      "label": "Kindle 4 (2011)",
+      "hexCodes": [
+        "0E"
+      ]
+    },
+    {
+      "id": "K4B",
+      "label": "Kindle 4 Black (2012)",
+      "hexCodes": [
+        "23"
+      ]
+    },
+    {
+      "id": "KT",
+      "label": "Kindle Touch (2011)",
+      "hexCodes": [
+        "0F",
+        "10",
+        "11",
+        "12"
+      ]
+    },
+    {
+      "id": "PW",
+      "label": "Kindle Paperwhite (2012)",
+      "hexCodes": [
+        "1B",
+        "1C",
+        "1D",
+        "1F",
+        "20",
+        "24"
+      ]
+    },
+    {
+      "id": "PW2",
+      "label": "Kindle Paperwhite 2 (2013)",
+      "hexCodes": [
+        "17",
+        "5A",
+        "5F",
+        "60",
+        "61",
+        "62",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "D8",
+        "F2",
+        "F4",
+        "F9"
+      ]
+    },
+    {
+      "id": "KT2",
+      "label": "Kindle (2014)",
+      "hexCodes": [
+        "C6",
+        "DD"
+      ]
+    },
+    {
+      "id": "KV",
+      "label": "Kindle Voyage (2014)",
+      "hexCodes": [
+        "13",
+        "2A",
+        "4F",
+        "52",
+        "53",
+        "54"
+      ]
+    },
+    {
+      "id": "PW3",
+      "label": "Kindle Paperwhite 3 (2015)",
+      "base32Codes": [
+        "0G1",
+        "0G2",
+        "0G4",
+        "0G5",
+        "0G6",
+        "0G7",
+        "0KB",
+        "0KC",
+        "0KD",
+        "0KE",
+        "0KF",
+        "0KG",
+        "0LK",
+        "0LL",
+        "TTT"
+      ]
+    },
+    {
+      "id": "KOA",
+      "label": "Kindle Oasis (2016)",
+      "base32Codes": [
+        "0GC",
+        "0GD",
+        "0GR",
+        "0GS",
+        "0GT",
+        "0GU"
+      ]
+    },
+    {
+      "id": "KT3",
+      "label": "Kindle (2016)",
+      "base32Codes": [
+        "0DU",
+        "0K9",
+        "0KA"
+      ]
+    },
+    {
+      "id": "KOA2",
+      "label": "Kindle Oasis 2 (2017)",
+      "base32Codes": [
+        "0LM",
+        "0LN",
+        "0LP",
+        "0LQ",
+        "0P1",
+        "0P2",
+        "0P6",
+        "0P7",
+        "0P8",
+        "0S1",
+        "0S2",
+        "0S3",
+        "0S4",
+        "0S7",
+        "0SA"
+      ]
+    },
+    {
+      "id": "PW4",
+      "label": "Kindle Paperwhite 4 (2018)",
+      "base32Codes": [
+        "0PL",
+        "0PP",
+        "0T1",
+        "0T2",
+        "0T3",
+        "0T4",
+        "0T5",
+        "0T6",
+        "0T7",
+        "0TJ",
+        "0TK",
+        "0TL",
+        "0TM",
+        "0TN",
+        "102",
+        "103",
+        "16Q",
+        "16R",
+        "16S",
+        "16T",
+        "16U",
+        "16V"
+      ]
+    },
+    {
+      "id": "KT4",
+      "label": "Kindle (2019)",
+      "base32Codes": [
+        "0VB",
+        "0WF",
+        "0WG",
+        "0WH",
+        "0WJ",
+        "10L"
+      ]
+    },
+    {
+      "id": "KOA3",
+      "label": "Kindle Oasis 3 (2019)",
+      "base32Codes": [
+        "0WL",
+        "0WM",
+        "0WN",
+        "0WP",
+        "0WQ",
+        "11L"
+      ]
+    },
+    {
+      "id": "PW5",
+      "label": "Kindle Paperwhite 5 (2021)",
+      "base32Codes": [
+        "1LG",
+        "1PX",
+        "1Q0",
+        "1VD",
+        "219",
+        "21A",
+        "2BH",
+        "2BJ",
+        "2DK"
+      ]
+    },
+    {
+      "id": "KT5",
+      "label": "Kindle (2022)",
+      "base32Codes": [
+        "1XH",
+        "22C",
+        "22D",
+        "23A",
+        "25T",
+        "2AP",
+        "2AQ"
+      ]
+    },
+    {
+      "id": "KS",
+      "label": "Kindle Scribe (2022)",
+      "base32Codes": [
+        "227",
+        "23L",
+        "23M",
+        "263",
+        "270",
+        "27J",
+        "2BL",
+        "2BM"
+      ]
+    },
+    {
+      "id": "KT6",
+      "label": "Kindle (2024)",
+      "base32Codes": [
+        "3KM",
+        "3L2",
+        "3L3",
+        "3L4",
+        "3L5",
+        "3L6",
+        "A89"
+      ]
+    },
+    {
+      "id": "PW6",
+      "label": "Kindle Paperwhite 6 (2024)",
+      "base32Codes": [
+        "33W",
+        "33X",
+        "346",
+        "349",
+        "3H3",
+        "3H5",
+        "3H8",
+        "3HA",
+        "3J5",
+        "3JS"
+      ]
+    },
+    {
+      "id": "KS2",
+      "label": "Kindle Scribe (2024)",
+      "base32Codes": [
+        "3UV",
+        "3V0",
+        "3V1",
+        "3X3",
+        "3X4",
+        "3X5",
+        "41D",
+        "41E"
+      ]
+    },
+    {
+      "id": "CS",
+      "label": "Kindle Colorsoft (2024/2025)",
+      "base32Codes": [
+        "34X",
+        "3H2",
+        "3H4",
+        "3H6",
+        "3H7",
+        "3H9",
+        "3HB",
+        "3J6",
+        "3JT",
+        "455",
+        "456",
+        "4EP"
+      ]
+    },
+    {
+      "id": "KS3",
+      "label": "Kindle Scribe (2025)",
+      "base32Codes": [
+        "454",
+        "4F8",
+        "4FA",
+        "4PE",
+        "4PG"
+      ]
+    },
+    {
+      "id": "KSC",
+      "label": "Kindle Scribe Colorsoft (2025)",
+      "base32Codes": [
+        "46P",
+        "4F9",
+        "4FB",
+        "4PF",
+        "4PH",
+        "4VX"
+      ]
+    },
+    {
+      "id": "KS3NFL",
+      "label": "Kindle Scribe without front light (2026)",
+      "base32Codes": [
+        "4PL"
+      ]
+    },
+    {
+      "id": "KT7",
+      "label": "Kindle (2026)",
+      "base32Codes": [
+        "56U",
+        "56V",
+        "6HN",
+        "6HP"
+      ]
+    },
+    {
+      "id": "KT7A",
+      "label": "Kindle Aluminum (2026)",
+      "base32Codes": [
+        "56S",
+        "56T",
+        "5W5",
+        "5W6",
+        "6HQ",
+        "6HR"
+      ]
+    },
+    {
+      "id": "UNKNOWN",
+      "label": "Kindle (unidentified model)",
+      "hexCodes": [
+        "07",
+        "0B",
+        "0C",
+        "0D",
+        "16",
+        "21",
+        "99"
+      ],
+      "base32Codes": [
+        "53C",
+        "KVR"
+      ]
+    }
+  ],
+  "unmappedModels": [
+    {
+      "id": "PW7",
+      "label": "Kindle Paperwhite (2026)"
+    },
+    {
+      "id": "CS2",
+      "label": "Kindle Colorsoft (2026)"
+    }
+  ]
+}

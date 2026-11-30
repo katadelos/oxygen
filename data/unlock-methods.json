@@ -1,0 +1,173 @@
+{
+  "methods": [
+    {
+      "id": "doggystyle",
+      "name": "Doggystyle",
+      "preview": {"model": "K4", "firmware": "4.1.4"},
+      "offline": true,
+      "resetsDevice": false,
+      "tooling": "opkg",
+      "detail": "Open a prepared book to install gold and oxide on Kindle 4.",
+      "matches": [
+        {
+          "models": [
+            "K4",
+            "K4B"
+          ],
+          "versions": [
+            "4.1.4"
+          ]
+        }
+      ],
+      "automaticPriority": 100
+    },
+    {
+      "id": "pw1",
+      "name": "kittykat",
+      "preview": {"model": "PW", "firmware": "5.6.1.1"},
+      "offline": true,
+      "resetsDevice": false,
+      "tooling": "opkg",
+      "detail": "Offline browser setup for Paperwhite 1 on firmware 5.6.1.1. Oxygen prepares the browser and installs gold and oxide.",
+      "matches": [
+        {
+          "models": ["PW"],
+          "versions": ["5.6.1.1"]
+        }
+      ],
+      "automaticPriority": 100
+    },
+    {
+      "id": "k5",
+      "name": "K5 jailbreak",
+      "offline": true,
+      "resetsDevice": false,
+      "tooling": "none",
+      "detail": "This route does not yet have a complete native installation bundle.",
+      "matches": [
+        {
+          "models": [
+            "PW"
+          ],
+          "minimum": "5.2.0",
+          "maximum": "5.4.4.2"
+        },
+        {
+          "models": [
+            "PW2"
+          ],
+          "minimum": "5.4.0",
+          "maximum": "5.4.4.2"
+        }
+      ],
+      "automaticPriority": 90,
+      "enabled": false
+    },
+    {
+      "id": "kindlebreak",
+      "name": "KindleBreak",
+      "preview": {"model": "PW2", "firmware": "5.10.3"},
+      "offline": true,
+      "resetsDevice": false,
+      "tooling": "opkg",
+      "detail": "Offline unlock. Oxygen prepares the browser so opening it starts the unlock.",
+      "matches": [
+        {
+          "models": [
+            "PW2",
+            "KT2",
+            "PW3",
+            "KV",
+            "KOA",
+            "KT3",
+            "KOA2",
+            "PW4",
+            "KT4",
+            "KOA3"
+          ],
+          "versions": [
+            "5.10.3",
+            "5.11.1",
+            "5.11.1.1",
+            "5.11.2",
+            "5.12.1",
+            "5.12.1.1",
+            "5.12.2",
+            "5.12.2.1",
+            "5.12.2.1.1",
+            "5.12.3",
+            "5.12.4",
+            "5.12.5",
+            "5.13.1",
+            "5.13.2",
+            "5.13.3"
+          ]
+        }
+      ],
+      "automaticPriority": 100
+    },
+    {
+      "id": "winterbreak2",
+      "name": "WinterBreak2",
+      "preview": {"model": "PW2", "firmware": "5.12.2.2"},
+      "offline": false,
+      "resetsDevice": false,
+      "tooling": "opkg",
+      "detail": "Browser unlock with Wi-Fi. Keeps your existing files.",
+      "matches": [
+        {
+          "models": [
+            "PW",
+            "PW2",
+            "KV",
+            "KT2",
+            "PW3",
+            "KOA",
+            "KT3",
+            "KOA2",
+            "PW4",
+            "KT4",
+            "KOA3",
+            "PW5",
+            "KT5",
+            "KS"
+          ],
+          "minimum": "5.6.1.1",
+          "maximum": "5.16.3",
+          "accepted": [
+            "5.16.5"
+          ]
+        }
+      ],
+      "automaticPriority": 80
+    },
+    {
+      "id": "spidercat",
+      "name": "SpiderCat",
+      "preview": {"model": "PW4", "firmware": "5.16.3"},
+      "offline": true,
+      "resetsDevice": false,
+      "tooling": "opkg",
+      "detail": "Open a prepared book to unlock and install the local bundle.",
+      "matches": [
+        {
+          "models": [
+            "PW4",
+            "KT4",
+            "KOA3",
+            "PW5",
+            "KT5",
+            "KT6",
+            "PW6",
+            "CS",
+            "KS",
+            "KS2"
+          ],
+          "minimum": "5.16.3",
+          "maximum": "5.19.5"
+        }
+      ],
+      "automaticPriority": 70
+    }
+  ]
+}

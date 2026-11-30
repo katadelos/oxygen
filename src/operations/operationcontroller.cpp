@@ -1,0 +1,461 @@
+#include "operationcontroller.h"
+
+#include "app/preferences.h"
+#include "gold/agentclient.h"
+
+#include <chrono>
+#include <utility>
+
+using namespace std::chrono_literals;
+
+OperationController::OperationController(Preferences &preferences,
+                                         DeviceSession &devices,
+                                         bool physical,
+                                         QObject *parent)
+    : QObject(parent), m_preferences(preferences), m_devices(devices), m_jobs(physical, devices),
+      m_selection(preferences, m_jobs)
+{
+    m_advanceTimer.setSingleShot(true);
+    m_reconnectTimer.setInterval(2s);
+    connect(&m_advanceTimer, &QTimer::timeout, this, &OperationController::next);
+    connect(&m_reconnectTimer, &QTimer::timeout, this, [this] {
+        const auto agent = m_jobs.agentStatus();
+        if (!m_jobs.busy() && !m_status.running() && !agent.connected && agent.error.isEmpty() &&
+            !m_management.canRetry()) {
+            runManagement();
+        }
+    });
+    m_storageTimeout.setSingleShot(true);
+    m_storageTimeout.setInterval(3min);
+    connect(&m_storageTimeout, &QTimer::timeout, this, [this] {
+        fail(tr("The Kindle has not reconnected after restarting. Check its screen, then reconnect "
+                "the USB cable."));
+    });
+    connect(&m_jobs, &DeviceJobs::busyChanged, this, &OperationController::changed);
+    connect(&m_jobs, &DeviceJobs::agentChanged, this, &OperationController::agentChanged);
+    connect(&m_jobs,
+            &DeviceJobs::busyChanged,
+            this,
+            &OperationController::resumePairedSetup,
+            Qt::QueuedConnection);
+    connect(&m_jobs,
+            &DeviceJobs::agentChanged,
+            this,
+            &OperationController::resumePairedSetup,
+            Qt::QueuedConnection);
+    connect(&m_devices, &DeviceSession::changed, this, &OperationController::deviceChanged);
+    connect(&m_devices, &DeviceSession::selected, this, [this](const DeviceInfo &device) {
+        if (!m_reconnectTimer.isActive()) {
+            m_reconnectTimer.start();
+        }
+        if (!m_status.started() && device.identified()) {
+            m_selection.setDevice(device.model, device.firmware);
+        }
+        if (!m_jobs.busy()) {
+            m_jobs.identify(device.id, device.session);
+        }
+    });
+    connect(&m_selection, &SelectionModel::changed, this, &OperationController::changed);
+    m_reconnectTimer.start();
+}
+
+SetupRequest OperationController::request() const
+{
+    return {m_selection.methodId(),
+            m_selection.modelId(),
+            m_selection.firmware(),
+            m_selection.selectedTools(),
+            m_preferences.bundleUrl()};
+}
+
+bool OperationController::canStart() const
+{
+    const auto agent = m_jobs.agentStatus();
+    return (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering) &&
+           !m_status.running() && !agent.setupComplete && m_selection.selectionReady();
+}
+
+bool OperationController::canInstallApps() const
+{
+    const auto agent = m_jobs.agentStatus();
+    return (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering) &&
+           !m_status.running() && agent.setupComplete && agent.verified &&
+           m_selection.selectionReady();
+}
+
+bool OperationController::start()
+{
+    if (!canStart()) {
+        return false;
+    }
+    if (m_jobs.busy()) {
+        stop();
+        m_management = {};
+        m_managementWork = {};
+    }
+    QString error;
+    auto plan = bootstrapPlan(m_selection, m_devices.transport(), &error);
+    if (!error.isEmpty()) {
+        fail(error);
+        return false;
+    }
+    if (plan.isEmpty()) {
+        return false;
+    }
+    m_request = request();
+    m_reserveStorage = m_selection.fillerEnabled();
+    const auto agent = m_jobs.agentStatus();
+    m_devices.bind(
+        agent.verified ? agent.deviceIdentity : m_devices.selectedId(), agent.session, true);
+    m_status = {};
+    m_status.plan = std::move(plan);
+    m_status.position = 0;
+    enter();
+    return true;
+}
+
+void OperationController::enter()
+{
+    m_storageTimeout.stop();
+    m_advanceTimer.stop();
+    m_status.stepState = StepState::Idle;
+    m_status.error.clear();
+    if (m_status.complete()) {
+        emit changed();
+        return;
+    }
+    const auto &step = m_status.currentTask();
+    const auto device = m_devices.current();
+    if (step.needsStorage()) {
+        if (!device.storageReady()) {
+            m_status.stepState = StepState::Waiting;
+            emit changed();
+            return;
+        }
+        if (device.model != m_request.model || device.firmware != m_request.firmware) {
+            fail(tr("The connected Kindle does not match the selected model and firmware."));
+            return;
+        }
+        if (m_devices.boundIdentity().isEmpty()) {
+            m_devices.bind(device.id, device.session, true);
+        }
+    }
+    if (step.action == StepAction::FinishSetup && m_jobs.agentStatus().restoringStorage) {
+        waitForStorage();
+        return;
+    }
+    if (device.present()) {
+        m_jobs.identify(device.id, device.session);
+    }
+    if (step.action == StepAction::Manual || step.action == StepAction::WaitStorage) {
+        finishStep();
+        return;
+    }
+    if (step.action == StepAction::Eject && !device.present()) {
+        finishStep();
+        return;
+    }
+    if (step.action == StepAction::ConnectAgent) {
+        m_devices.refresh();
+    }
+    m_status.stepState = StepState::Running;
+    m_jobs.runStep(step,
+                   m_request,
+                   device,
+                   m_reserveStorage,
+                   m_selection.nativeSetup(),
+                   [this](const StorageOutcome &outcome) { stepFinished(outcome); });
+}
+
+void OperationController::stepFinished(const StorageOutcome &outcome)
+{
+    if (outcome.cancelled) {
+        if (m_status.stepState == StepState::Failed) {
+            return;
+        }
+        m_status.stepState = StepState::Stopped;
+        emit changed();
+    } else if (!outcome.error.isEmpty()) {
+        fail(outcome.error);
+    } else if (m_status.currentTask().action == StepAction::Eject ||
+               (m_status.currentTask().action == StepAction::FinishSetup &&
+                m_jobs.agentStatus().restoringStorage)) {
+        waitForStorage();
+    } else {
+        finishStep();
+    }
+}
+
+void OperationController::waitForStorage()
+{
+    m_status.stepState = StepState::Waiting;
+    if (m_status.currentTask().action == StepAction::FinishSetup) {
+        m_storageTimeout.start();
+    }
+    m_devices.refresh();
+    emit changed();
+    deviceChanged();
+}
+
+void OperationController::finishStep()
+{
+    m_status.stepState = StepState::Ready;
+    if (m_status.currentTask().automatic) {
+        m_advanceTimer.start(250ms);
+    }
+    emit changed();
+}
+
+void OperationController::fail(const QString &error)
+{
+    m_status.stepState = StepState::Failed;
+    m_status.error = error;
+    emit changed();
+}
+
+void OperationController::agentChanged()
+{
+    const auto agent = m_jobs.agentStatus();
+    if (agent.verified && !agent.deviceIdentity.isEmpty()) {
+        m_devices.bind(agent.deviceIdentity, agent.session, true);
+        if (!m_status.started()) {
+            m_selection.setDevice(agent.model, agent.firmware);
+        }
+    }
+    emit changed();
+}
+
+void OperationController::deviceChanged()
+{
+    const auto device = m_devices.current();
+    const auto target = m_jobs.writingDevice();
+    if (m_jobs.busy() && !target.isEmpty() && device.id != target) {
+        stop();
+        if (m_status.running()) {
+            fail(tr("The selected Kindle was disconnected or replaced. Reconnect it and retry."));
+        }
+    }
+    if (m_jobs.busy() || !m_status.running() || m_status.stepState != StepState::Waiting) {
+        return;
+    }
+    switch (m_status.currentTask().action) {
+    case StepAction::Eject:
+        if (!device.present()) {
+            finishStep();
+        }
+        return;
+    case StepAction::FinishSetup: {
+        const auto agent = m_jobs.agentStatus();
+        if (!m_devices.pairedStorage(agent.session, agent.deviceIdentity)) {
+            return;
+        }
+        m_storageTimeout.stop();
+        m_status.stepState = StepState::Running;
+        m_jobs.runAgent(&AgentClient::storageReturned,
+                        [this](const StorageOutcome &outcome) { stepFinished(outcome); });
+        return;
+    }
+    default:
+        if (device.storageReady()) {
+            enter();
+        }
+    }
+}
+
+bool OperationController::next()
+{
+    if (!m_status.started()) {
+        return start();
+    }
+    if (!m_status.passed()) {
+        return false;
+    }
+    ++m_status.position;
+    enter();
+    return true;
+}
+
+bool OperationController::back()
+{
+    // Completed mutations cannot be undone by moving an instruction cursor.
+    if (m_jobs.busy() || !m_status.running() || m_status.position <= 0) {
+        return false;
+    }
+    if (m_status.plan[m_status.position - 1].action != StepAction::Manual) {
+        return false;
+    }
+    --m_status.position;
+    enter();
+    return true;
+}
+
+void OperationController::retry()
+{
+    if (!m_jobs.busy() && m_status.running()) {
+        enter();
+    }
+}
+
+void OperationController::stop()
+{
+    m_advanceTimer.stop();
+    m_storageTimeout.stop();
+    if (!m_jobs.busy() && m_status.running()) {
+        m_status.stepState = StepState::Stopped;
+        m_status.error.clear();
+    }
+    m_jobs.cancel();
+    emit changed();
+}
+
+void OperationController::reset()
+{
+    m_advanceTimer.stop();
+    m_storageTimeout.stop();
+    m_jobs.reset();
+    m_status = {};
+    m_request = {};
+    m_management = {};
+    m_managementWork = {};
+    m_devices.bind({}, {}, false);
+    m_devices.refresh();
+    emit changed();
+}
+
+void OperationController::disconnect()
+{
+    if (m_jobs.busy() || m_status.running()) {
+        return;
+    }
+    m_reconnectTimer.stop();
+    runManagement(&AgentClient::disconnect);
+}
+
+void OperationController::uninstallApp(const QString &app)
+{
+    if (m_jobs.busy() || m_status.running() || !m_jobs.agentStatus().setupComplete) {
+        return;
+    }
+    runManagement([app](AgentClient &agent) {
+        if (agent.readyForManagement()) {
+            agent.removeApp(app);
+        }
+    });
+}
+
+bool OperationController::setToolSelected(const QString &id, bool selected)
+{
+    return !m_jobs.busy() && !m_status.running() && m_selection.setToolSelected(id, selected);
+}
+
+bool OperationController::installSelectedApps()
+{
+    if (!canInstallApps()) {
+        return false;
+    }
+    if (m_jobs.busy()) {
+        m_jobs.cancel();
+    }
+    runManagement([apps = m_selection.selectedTools()](AgentClient &agent) {
+        if (agent.readyForManagement()) {
+            agent.installApps(apps);
+        }
+    });
+    return true;
+}
+
+void OperationController::runManagement(DeviceJobs::AgentAction action)
+{
+    m_managementWork = std::move(action);
+    m_management.error.clear();
+    m_management.phase =
+        m_managementWork ? ManagementStatus::Phase::Running : ManagementStatus::Phase::Discovering;
+    m_jobs.runAgent(m_managementWork ? m_managementWork : &AgentClient::connectPaired,
+                    [this](const StorageOutcome &outcome) {
+                        if (outcome.succeeded()) {
+                            m_management = {};
+                            m_managementWork = {};
+                        } else {
+                            m_management.phase = ManagementStatus::Phase::NeedsRetry;
+                            m_management.error = outcome.error;
+                        }
+                        emit changed();
+                    });
+}
+
+bool OperationController::runFiller(Filler::Action action)
+{
+    const auto device = m_devices.current();
+    if (m_status.running() || !device.storageReady()) {
+        return false;
+    }
+    if (action == Filler::Action::None) {
+        const auto previous = m_jobs.fillerStatus().action;
+        action = Filler::writesStorage(previous) ? previous : Filler::Action::Inspect;
+    }
+    if (action == Filler::Action::Create &&
+        (!m_selection.fillerEnabled() || m_devices.identityPending())) {
+        return false;
+    }
+    return m_jobs.filler(action, device);
+}
+
+bool OperationController::preview(int stage, int index)
+{
+    if (!m_jobs.simulated()) {
+        return false;
+    }
+    reset();
+    m_request = request();
+    QString error;
+    m_status.plan = bootstrapPlan(m_selection, m_devices.transport(), &error);
+    if (!error.isEmpty()) {
+        fail(error);
+        return false;
+    }
+    if (stage == OperationStage::Done) {
+        m_status.position = m_status.plan.size();
+        emit changed();
+        return true;
+    }
+    int found = 0;
+    for (int i = 0; i < m_status.plan.size(); ++i) {
+        if (m_status.plan[i].stage == stage && found++ == index) {
+            m_status.position = i;
+            m_status.stepState = StepState::Ready;
+            emit changed();
+            return true;
+        }
+    }
+    return stage == OperationStage::Device;
+}
+
+void OperationController::resumePairedSetup()
+{
+    const auto agent = m_jobs.agentStatus();
+    if (m_jobs.busy() || m_status.running() || !agent.verified || agent.setupComplete) {
+        return;
+    }
+    m_request = {{}, agent.model, agent.firmware, agent.requestedApps, m_preferences.bundleUrl()};
+    QString error;
+    auto plan = agentSetupPlan(!agent.appsInstalled, &error);
+    if (!error.isEmpty()) {
+        fail(error);
+        return;
+    }
+    m_status = {};
+    m_status.plan = std::move(plan);
+    m_status.position = 0;
+    enter();
+}
+
+void OperationController::retryManagement()
+{
+    if (m_jobs.busy() || m_status.running()) {
+        return;
+    }
+    if (!m_managementWork && !m_reconnectTimer.isActive()) {
+        m_reconnectTimer.start();
+    }
+    runManagement(m_managementWork);
+}

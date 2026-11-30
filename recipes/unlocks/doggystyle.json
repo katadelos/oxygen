@@ -1,0 +1,30 @@
+{
+  "id": "doggystyle",
+  "name": "Doggystyle",
+  "offline": true,
+  "steps": [
+    {
+      "id": "prepare",
+      "title": "Copying setup files",
+      "body": "Keep the USB cable connected.",
+      "operation": "stage-gold",
+      "verification": {"type": "gold-staged"},
+      "autoAdvance": true
+    },
+    {
+      "id": "eject",
+      "title": "Disconnect your Kindle",
+      "body": "Unplug the USB cable when Oxygen says it’s safe.",
+      "operation": "eject-device",
+      "verification": {"type": "disconnected"},
+      "autoAdvance": true
+    },
+    {
+      "id": "open",
+      "title": "Open the setup book",
+      "body": "Use the five-way controller to open Gold Setup K4 from Home. Wait until setup asks you to connect USB.",
+      "buttonLabel": "Ready to reconnect",
+      "help": "Keep USB disconnected while setup runs. If the book is missing, return to Home and wait for the library to refresh."
+    }
+  ]
+}

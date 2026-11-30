@@ -1,0 +1,114 @@
+{
+  "id": "k5",
+  "name": "K5 jailbreak",
+  "offline": true,
+  "steps": [
+    {
+      "id": "prepare",
+      "title": "Preparing the unlock",
+      "body": "Keep your Kindle connected while Oxygen prepares the unlock files.",
+      "downloads": [
+        {
+          "url": "https://kindlemodding.org/jailbreaking/Legacy/K5-Jailbreak/kindle-5.4-jailbreak.zip",
+          "entries": [
+            {
+              "member": "Update_jb_$(cd mnt && cd us && sh jb.sh).bin",
+              "destination": "Update_jb_$(cd mnt && cd us && sh jb.sh).bin"
+            },
+            {
+              "member": "bridge.conf",
+              "destination": "bridge.conf"
+            },
+            {
+              "member": "bridge.sh",
+              "destination": "bridge.sh"
+            },
+            {
+              "member": "developer.keystore",
+              "destination": "developer.keystore"
+            },
+            {
+              "member": "gandalf",
+              "destination": "gandalf"
+            },
+            {
+              "member": "jb.sh",
+              "destination": "jb.sh"
+            },
+            {
+              "member": "json_simple-1.1.jar",
+              "destination": "json_simple-1.1.jar"
+            }
+          ]
+        }
+      ],
+      "verification": {
+        "type": "files",
+        "root": "kindle",
+        "files": [
+          {
+            "path": "Update_jb_$(cd mnt && cd us && sh jb.sh).bin",
+            "minimumBytes": 1
+          },
+          {
+            "path": "bridge.conf",
+            "minimumBytes": 1
+          },
+          {
+            "path": "bridge.sh",
+            "minimumBytes": 1
+          },
+          {
+            "path": "developer.keystore",
+            "minimumBytes": 1
+          },
+          {
+            "path": "gandalf",
+            "minimumBytes": 1
+          },
+          {
+            "path": "jb.sh",
+            "minimumBytes": 1
+          },
+          {
+            "path": "json_simple-1.1.jar",
+            "minimumBytes": 1
+          }
+        ]
+      },
+      "autoAdvance": true
+    },
+    {
+      "id": "eject",
+      "title": "Disconnect your Kindle",
+      "body": "Unplug the USB cable when Oxygen says it’s safe.",
+      "operation": "eject-device",
+      "verification": {
+        "type": "disconnected"
+      },
+      "autoAdvance": true
+    },
+    {
+      "id": "install",
+      "title": "Install the unlock",
+      "body": "On your Kindle, open Menu → Settings → Menu → Update Your Kindle. Wait for **** JAILBREAK **** at the bottom of the screen.",
+      "buttonLabel": "JAILBREAK appeared",
+      "help": "The message appears briefly, and this step does not restart the Kindle. If Update Your Kindle is unavailable or an error appears, reconnect to Oxygen and restart this unlock to prepare the files again."
+    },
+    {
+      "id": "restart",
+      "title": "Restart your Kindle",
+      "body": "Open Menu → Settings → Menu → Restart. Wait for the library to return.",
+      "buttonLabel": "Kindle restarted"
+    },
+    {
+      "id": "reconnect",
+      "title": "Reconnect your Kindle",
+      "body": "Connect your Kindle to the computer with its USB cable.",
+      "verification": {
+        "type": "connected"
+      },
+      "autoAdvance": true
+    }
+  ]
+}

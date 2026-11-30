@@ -1,0 +1,77 @@
+{
+  "apps": [
+    {
+      "id": "koreader",
+      "name": "KOReader",
+      "description": "Read EPUB, PDF and more with a reader made for e-ink.",
+      "category": "Reading",
+      "glyph": "KO",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "kindle-epub",
+      "name": "Native EPUB",
+      "description": "Open DRM-free EPUB books in the Kindle’s own reader.",
+      "category": "Reading",
+      "glyph": "eP",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "k2",
+      "name": "K2",
+      "description": "Browse packages, install apps and manage your Kindle on the device.",
+      "category": "Device tools",
+      "glyph": "K2",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "kppmods",
+      "name": "KPP Mods",
+      "description": "Customise the Kindle interface with extensions and shortcuts.",
+      "category": "Customisation",
+      "glyph": "K+",
+      "minFirmware": "5.13.7",
+      "platforms": ["kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "kuala",
+      "name": "KUALA",
+      "description": "Launch your KUAL extensions from a touch-friendly menu.",
+      "category": "Customisation",
+      "glyph": "KA",
+      "platforms": ["kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "kterm",
+      "name": "kTerm",
+      "description": "Use a terminal on your Kindle with an on-screen keyboard.",
+      "category": "Terminal tools",
+      "glyph": ">_",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "nano",
+      "name": "Nano",
+      "description": "Edit text files in a terminal. Open it through kTerm or SSH.",
+      "category": "Terminal tools",
+      "glyph": "N_",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "htop",
+      "name": "htop",
+      "description": "Inspect running processes and memory use through kTerm or SSH.",
+      "category": "Terminal tools",
+      "glyph": "|||",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    },
+    {
+      "id": "tmux",
+      "name": "tmux",
+      "description": "Keep terminal sessions running and return to them through SSH.",
+      "category": "Terminal tools",
+      "glyph": "[ ]",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"]
+    }
+  ]
+}

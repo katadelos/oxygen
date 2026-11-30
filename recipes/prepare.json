@@ -1,0 +1,51 @@
+{
+  "id": "prepare",
+  "name": "Prepare",
+  "steps": [
+    {
+      "id": "airplane",
+      "title": "Turn on Airplane Mode",
+      "body": "Eject and unplug your Kindle, turn on Airplane Mode, then reconnect USB.",
+      "buttonLabel": "Airplane Mode is on",
+      "otaProtection": true,
+      "verification": {
+        "type": "connected"
+      },
+      "exceptMethodIds": [
+        "kindlebreak",
+        "pw1",
+        "spidercat",
+        "doggystyle"
+      ]
+    },
+    {
+      "id": "reconnect",
+      "title": "Reconnect your Kindle",
+      "body": "Plug your Kindle into this computer with its USB cable. Oxygen continues when its storage is available.",
+      "verification": {
+        "type": "connected"
+      },
+      "autoAdvance": true,
+      "exceptMethodIds": [
+        "kindlebreak",
+        "pw1",
+        "spidercat",
+        "doggystyle"
+      ],
+      "offline": false,
+      "otaProtection": false
+    },
+    {
+      "id": "storage",
+      "title": "Preparing your Kindle",
+      "body": "Keep the USB cable connected.",
+      "operation": "prepare-device",
+      "verification": {
+        "type": "free-space",
+        "minimum": 50000000,
+        "maximum": 90000000
+      },
+      "autoAdvance": true
+    }
+  ]
+}

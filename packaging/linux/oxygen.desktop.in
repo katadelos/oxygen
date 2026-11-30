@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Oxygen
+GenericName=Kindle manager
+GenericName[de]=Kindle-Verwaltung
+GenericName[fr]=Gestionnaire de Kindle
+GenericName[es]=Gestor de Kindle
+Comment=Unlock and manage your Kindle
+Comment[de]=Kindle entsperren und verwalten
+Comment[fr]=Déverrouiller et gérer votre Kindle
+Comment[es]=Desbloquea y gestiona tu Kindle
+Exec=oxygen
+Icon=oxygen
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+X-AppImage-Version=@PROJECT_VERSION@
