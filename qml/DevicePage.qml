@@ -87,6 +87,44 @@ SurfacePage {
         Layout.fillWidth: true
         facts: page.details
     }
+    ItemDelegate {
+        id: wifiLink
+        objectName: "wifiNetworksButton"
+        visible: page.saved || page.agentConnected || page.pairedForManagement
+        enabled: page.agentConnected && oxygen.jobs.agent.verified && !!oxygen.jobs.agent.session
+        Layout.fillWidth: true
+        implicitHeight: Math.max(Theme.rowHeight, contentItem.implicitHeight + 24)
+        horizontalPadding: Theme.panelInset; verticalPadding: 12
+        hoverEnabled: true; focusPolicy: Qt.StrongFocus
+        text: qsTr("Wi-Fi networks")
+        Accessible.description: enabled ? "" : wifiHint.text
+        background: ControlBackground {
+            targetControl: wifiLink; radius: Theme.panelRadius
+            baseColor: Theme.paper; hoverColor: Theme.control; border.width: 1; border.color: Theme.border
+        }
+        contentItem: RowLayout {
+            spacing: 12
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: Theme.textGap
+                Text {
+                    text: wifiLink.text; color: Theme.ink; font.family: Theme.body
+                    font.pixelSize: Theme.keySize; font.weight: Font.Medium
+                }
+                Text {
+                    id: wifiHint
+                    Layout.fillWidth: true; visible: !wifiLink.enabled
+                    text: qsTr("Connect this Kindle over SSH to manage its networks.")
+                    color: Theme.secondary; font.family: Theme.body; font.pixelSize: Theme.labelSize
+                    wrapMode: Text.Wrap
+                }
+            }
+            Text {
+                visible: wifiLink.enabled; text: "›"; color: Theme.secondary
+                font.family: Theme.body; font.pixelSize: Theme.sectionSize; Accessible.ignored: true
+            }
+        }
+        onClicked: oxygen.surface = App.Surface.Wifi
+    }
     Text {
         visible: page.storageConnected && !page.agentConnected && page.pairedForManagement
         Layout.fillWidth: true

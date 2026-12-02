@@ -113,6 +113,17 @@ Surface::Id Application::sidebarSection() const
 
 void Application::setSurface(Surface::Id destination)
 {
+    if (destination == Surface::Wifi) {
+        const auto agent = jobs()->agentStatus();
+        const auto saved = pairedDevice();
+        const bool selected = surface() == Surface::Device ||
+                              (surface() == Surface::PairedDevice &&
+                               (saved.value("session").toString() == agent.session ||
+                                saved.value("id").toString() == agent.deviceIdentity));
+        if (!selected || !agent.connected || !agent.verified || agent.session.isEmpty())
+            return;
+        m_wifiPeer = agent.session;
+    }
     if (destination == Surface::PairedDevice && pairedDevice().isEmpty()) {
         destination = Surface::Devices;
     }
@@ -121,6 +132,7 @@ void Application::setSurface(Surface::Id destination)
     }
     const bool keepOrigin = destination == Surface::Logs || destination == Surface::Credits ||
                             destination == Surface::Developer || destination == Surface::Device ||
+                            destination == Surface::Wifi ||
                             (destination == Surface::Filler && surface() == Surface::Wizard);
     if (destination == Surface::PairedDevice) {
         m_surfaces = {Surface::Home, Surface::Devices};

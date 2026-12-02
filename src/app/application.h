@@ -26,7 +26,8 @@ enum Id : quint8 {
     Device,
     Devices,
     PairedDevice,
-    Shell
+    Shell,
+    Wifi
 };
 Q_ENUM_NS(Id)
 } // namespace Surface
@@ -47,6 +48,7 @@ class Application : public QObject
     Q_PROPERTY(OperationController *operation READ operation NOTIFY modeChanged)
     Q_PROPERTY(DeviceJobs *jobs READ jobs NOTIFY modeChanged)
     Q_PROPERTY(QVariantMap pairedDevice READ pairedDevice NOTIFY pairedDeviceChanged)
+    Q_PROPERTY(QString wifiPeer READ wifiPeer NOTIFY surfaceChanged)
     Q_PROPERTY(bool retainedDevice READ retainedDevice NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
     Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY changed)
@@ -70,6 +72,8 @@ class Application : public QObject
     Surface::Id backSurface() const { return previousSurface(); }
 
     Surface::Id sidebarSection() const;
+
+    QString wifiPeer() const { return m_wifiPeer; }
 
     Surface::Id previousSurface() const
     {
@@ -133,6 +137,7 @@ class Application : public QObject
     bool m_simulated = false, m_developer = false;
     QList<Surface::Id> m_surfaces{Surface::Home};
     QString m_pairedDeviceId;
+    QString m_wifiPeer;
     Preferences m_preferences;
     DeviceSession m_devices;
     std::unique_ptr<OperationController> m_controller;
