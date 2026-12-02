@@ -14,4 +14,4 @@ Icon=oxygen
 Terminal=false
 Categories=Utility;
 StartupNotify=true
-X-AppImage-Version=@PROJECT_VERSION@
+X-AppImage-Version=@OXYGEN_VERSION@

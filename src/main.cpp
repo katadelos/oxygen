@@ -249,7 +249,7 @@ int main(int argc, char **argv)
     const bool headless = configureRendering(argc, argv);
     QGuiApplication application(argc, argv);
     QCoreApplication::setApplicationName("Oxygen");
-    QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setApplicationVersion(QStringLiteral(OXYGEN_VERSION));
     QCoreApplication::setOrganizationName("Oxygen");
 #ifdef Q_OS_LINUX
     QGuiApplication::setDesktopFileName("oxygen");

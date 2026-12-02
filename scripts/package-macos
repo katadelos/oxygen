@@ -22,9 +22,11 @@ mkdir -p "$output_dir"
 stage_dir=$(mktemp -d "$build_dir/package.XXXXXX")
 trap 'rm -rf -- "$stage_dir"' EXIT
 cmake --install "$build_dir" --prefix "$stage_dir"
-macdeployqt "$stage_dir/Oxygen.app" "-qmldir=$root/qml" -no-strip "-libpath=$qt_libraries"
-ditto "$qt_plugins/platforms/libqoffscreen.dylib" \
-    "$stage_dir/Oxygen.app/Contents/PlugIns/platforms/libqoffscreen.dylib"
+offscreen="$stage_dir/Oxygen.app/Contents/PlugIns/platforms/libqoffscreen.dylib"
+mkdir -p "$(dirname "$offscreen")"
+ditto "$qt_plugins/platforms/libqoffscreen.dylib" "$offscreen"
+macdeployqt "$stage_dir/Oxygen.app" "-qmldir=$root/qml" -no-strip "-libpath=$qt_libraries" "-executable=$offscreen"
+install -m 644 "$root/packaging/macos/qt.conf" "$stage_dir/Oxygen.app/Contents/Resources/qt.conf"
 codesign --force --sign - "$stage_dir/Oxygen.app"
 codesign --verify --deep --strict "$stage_dir/Oxygen.app"
 rm -rf -- "$output_dir/Oxygen.app"

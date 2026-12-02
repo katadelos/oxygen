@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
 project(Oxygen VERSION 0.1.0 LANGUAGES CXX)
 
+set(OXYGEN_VERSION "${PROJECT_VERSION}")
+if(NOT "$ENV{OXYGEN_RELEASE_VERSION}" STREQUAL "")
+    set(OXYGEN_VERSION "$ENV{OXYGEN_RELEASE_VERSION}")
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -19,7 +24,7 @@ if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(LIBMTP REQUIRED IMPORTED_TARGET libmtp)
 endif()
-find_package(Qt6 6.11 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent LinguistTools HttpServer)
+find_package(Qt6 6.11 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent LinguistTools HttpServer Svg)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Qt6 6.11 REQUIRED COMPONENTS DBus)
 endif()
@@ -74,7 +79,7 @@ target_include_directories(oxygen PRIVATE
     ${VTERM_INCLUDE_DIR}
 )
 set(OXYGEN_BUNDLE_URL "" CACHE STRING "Base URL for the static unlock ZIP server")
-target_compile_definitions(oxygen PRIVATE OXYGEN_DEFAULT_BUNDLE_URL="${OXYGEN_BUNDLE_URL}")
+target_compile_definitions(oxygen PRIVATE OXYGEN_DEFAULT_BUNDLE_URL="${OXYGEN_BUNDLE_URL}" OXYGEN_VERSION="${OXYGEN_VERSION}")
 option(OXYGEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(oxygen PRIVATE
@@ -118,7 +123,7 @@ qt_add_qml_module(oxygen
         assets/fonts/Inter-SemiBold.ttf
         assets/fonts/LICENSE.txt
 )
-target_link_libraries(oxygen PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::HttpServer ssh LibArchive::LibArchive SQLite::SQLite3 ${VTERM_LIBRARY})
+target_link_libraries(oxygen PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::HttpServer Qt6::Svg ssh LibArchive::LibArchive SQLite::SQLite3 ${VTERM_LIBRARY})
 if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(oxygen PRIVATE PkgConfig::LIBMTP)
     target_compile_definitions(oxygen PRIVATE OXYGEN_HAS_LIBMTP=1)
