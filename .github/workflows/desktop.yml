@@ -1,0 +1,111 @@
+name: Desktop packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    if: github.event.deleted != true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS arm64
+            runner: macos-15
+            artifact: desktop-macos
+            package: dist/*.zip
+          - platform: Linux x86_64 AppImage
+            runner: ubuntu-24.04
+            artifact: desktop-linux
+            package: dist/*.AppImage
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Extract the desktop source for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" | tar -xzf - --strip-components=1
+        shell: bash
+
+      - name: Use the release tag as the package version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          if [[ $GITHUB_REF_NAME =~ ^v?([0-9]+\.[0-9]+\.[0-9]+([-+][[:alnum:].+-]+)?)$ ]]; then
+            echo "OXYGEN_RELEASE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: brew install qtbase qtdeclarative qthttpserver qttools qtsvg libarchive libmtp libssh libvterm pkgconf
+
+      - name: Package and launch the macOS app
+        if: runner.os == 'macOS'
+        env:
+          OXYGEN_MACOS_OUTPUT_DIR: ${{ runner.temp }}/oxygen-macos
+        run: |
+          scripts/package-macos
+          app="$OXYGEN_MACOS_OUTPUT_DIR/Oxygen.app"
+          reported=$("$app/Contents/MacOS/Oxygen" --headless --version)
+          version=${reported#Oxygen }
+          test "$reported" = "Oxygen ${OXYGEN_RELEASE_VERSION:-$version}"
+          "$app/Contents/MacOS/Oxygen" --headless --simulator --scenario empty --language en --screenshot "$RUNNER_TEMP/desktop.png"
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" "dist/Oxygen-$version-macOS-arm64.zip"
+
+      - name: Package and launch the Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          docker build --tag oxygen-appimage-builder packaging/linux
+          docker run --rm -e OXYGEN_RELEASE_VERSION -v "$GITHUB_WORKSPACE:/source" oxygen-appimage-builder
+          image=(dist/*.AppImage)
+          reported=$(APPIMAGE_EXTRACT_AND_RUN=1 "${image[0]}" --headless --version)
+          version=${reported#Oxygen }
+          test "$reported" = "Oxygen ${OXYGEN_RELEASE_VERSION:-$version}"
+          test "${image[0]}" = "dist/Oxygen-$version-x86_64.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 "${image[0]}" --headless --simulator --scenario empty --language en --screenshot "$RUNNER_TEMP/desktop.png"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.package }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: desktop-release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: packages
+          merge-multiple: true
+
+      - name: Publish both packages with an empty release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null) || draft=missing
+          case "$draft" in
+            false) exit 0 ;;
+            missing) gh release create "$tag" --verify-tag --draft --title "$tag" --notes-file /dev/null ;;
+          esac
+          prerelease=false
+          if [[ $tag =~ ^v?[0-9]+\.[0-9]+\.[0-9]+- ]]; then prerelease=true; fi
+          gh release upload "$tag" packages/*.zip packages/*.AppImage --clobber
+          gh release edit "$tag" --draft=false --prerelease="$prerelease" --notes-file /dev/null
