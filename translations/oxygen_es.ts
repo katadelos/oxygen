@@ -494,6 +494,36 @@
     </message>
 </context>
 <context>
+    <name>CatalogData</name>
+    <message>
+        <source>The Oxygen catalog archive is damaged or incomplete.</source>
+        <translation>El archivo comprimido de los catálogos de Oxygen está dañado o incompleto.</translation>
+    </message>
+    <message>
+        <source>The catalog file %1 contains invalid data.</source>
+        <translation>El archivo de catálogo %1 contiene datos no válidos.</translation>
+    </message>
+    <message>
+        <source>The Oxygen catalog download exceeds its size limit.</source>
+        <translation>La descarga de los catálogos de Oxygen supera el tamaño máximo permitido.</translation>
+    </message>
+    <message>
+        <source>Could not download the catalogs. Check your internet connection and try again.</source>
+        <translation>No se pudieron descargar los catálogos. Comprueba tu conexión a Internet y vuelve a intentarlo.</translation>
+    </message>
+</context>
+<context>
+    <name>CatalogWindow</name>
+    <message>
+        <source>Loading catalogs…</source>
+        <translation>Cargando los catálogos…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+</context>
+<context>
     <name>ConfirmDialog</name>
     <message>
         <source>Cancel</source>

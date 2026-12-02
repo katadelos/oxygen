@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh Qt translation sources, including recipe JSON and worker helpers."""
+"""Refresh Qt translation sources from Oxygen and its external catalogs."""
 import argparse
 import json
 import os
@@ -8,10 +8,14 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 
+root = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--check', action='store_true', help='Fail if a current translation is missing or has mismatched placeholders.')
+parser.add_argument('--data-dir', type=Path, default=root.parent / 'oxygen-data',
+                    help='Path to the oxygen-data checkout. Defaults to the sibling oxygen-data directory.')
 args = parser.parse_args()
-root = Path(__file__).resolve().parent.parent
+if not args.data_dir.is_dir():
+    parser.error(f'Could not find {args.data_dir}. Use --data-dir to specify the oxygen-data checkout.')
 messages = set()
 fields = {'title', 'body', 'help', 'buttonLabel', 'preparedBody', 'preparedHelp'}
 
@@ -32,11 +36,11 @@ def visit(value):
 
 for path in sorted((root / 'recipes').rglob('*.json')):
     visit(json.loads(path.read_text()))
-for method in json.loads((root / 'data/unlock-methods.json').read_text())['methods']:
+for method in json.loads((args.data_dir / 'unlock-methods.json').read_text())['methods']:
     messages.add(('UnlockMethod', method['detail']))
-for model in json.loads((root / 'data/kindle-serials.json').read_text())['models']:
+for model in json.loads((args.data_dir / 'kindle-serials.json').read_text())['models']:
     messages.add(('Workflow', model['label']))
-for app in json.loads((root / 'data/app-catalog.json').read_text())['apps']:
+for app in json.loads((args.data_dir / 'app-catalog.json').read_text())['apps']:
     for field in ('description', 'category'):
         messages.add(('AppCatalog', app[field]))
 

@@ -22,8 +22,8 @@ QString translated(const char *text)
 }
 } // namespace
 
-Application::Application(bool simulated, QObject *parent)
-    : QObject(parent), m_simulated(simulated), m_preferences(!simulated), m_devices(!simulated)
+Application::Application(bool simulated, Preferences &preferences, QObject *parent)
+    : QObject(parent), m_simulated(simulated), m_preferences(preferences), m_devices(!simulated)
 {
     createController();
     connect(&m_devices, &DeviceSession::changed, this, &Application::changed);

@@ -1,22 +1,22 @@
 #include "kindleusb.h"
 
+#include "catalog/catalogdata.h"
+
 #include <QCryptographicHash>
 #include <QDebug>
-#include <QFile>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
-#include <QStringList>
-
-#include <limits>
 
 #ifdef Q_OS_LINUX
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 
+#include <limits>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
 #endif
@@ -52,22 +52,11 @@ bool addSerialCodes(SerialCatalog &catalog, const QJsonObject &model, const QStr
     return true;
 }
 
-SerialCatalog loadSerialCatalog()
+SerialCatalog parseSerialCatalog(const QJsonObject &document)
 {
     SerialCatalog result;
-    QFile file(":/data/kindle-serials.json");
-    if (!file.open(QIODevice::ReadOnly)) {
-        qWarning("Could not open the Kindle serial catalog");
-        return result;
-    }
-    QJsonParseError error;
-    const auto document = QJsonDocument::fromJson(file.readAll(), &error);
-    if (error.error != QJsonParseError::NoError || !document.isObject()) {
-        qWarning("Could not parse the Kindle serial catalog");
-        return result;
-    }
     QSet<QString> modelIds;
-    for (const auto &item : document.object().value("models").toArray()) {
+    for (const auto &item : document.value("models").toArray()) {
         const auto model = item.toObject();
         const QString id = model.value("id").toString();
         const QString label = model.value("label").toString();
@@ -86,10 +75,16 @@ SerialCatalog loadSerialCatalog()
 
 const SerialCatalog &serialCatalog()
 {
-    static const SerialCatalog catalog = loadSerialCatalog();
+    static const SerialCatalog catalog =
+        parseSerialCatalog(CatalogData::document(QStringLiteral("kindle-serials.json")));
     return catalog;
 }
 } // namespace
+
+bool validKindleSerialCatalog(const QJsonObject &document)
+{
+    return !parseSerialCatalog(document).models.isEmpty();
+}
 
 QList<KindleModelOption> knownKindleModels()
 {

@@ -1,4 +1,5 @@
 #include "app/application.h"
+#include "catalog/catalogdata.h"
 #include "development/simulator.h"
 #include "diagnosticlog.h"
 
@@ -242,6 +243,55 @@ class DesktopSession : public QObject
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
 };
+
+int runDesktop(const QCommandLineParser &parser, bool simulated, const LaunchOptions &options)
+{
+    Preferences preferences(!simulated);
+    if (parser.isSet("language") && !preferences.setLanguage(parser.value("language"))) {
+        diagnostic("Unknown or unavailable language: " + parser.value("language"));
+        return 2;
+    }
+    loadFonts();
+
+    CatalogData catalogs;
+    std::unique_ptr<QQmlApplicationEngine> startup;
+    if (!options.headless) {
+        startup = std::make_unique<QQmlApplicationEngine>();
+        startup->setInitialProperties({{"catalogs", QVariant::fromValue(&catalogs)}});
+        startup->loadFromModule("Oxygen", "CatalogWindow");
+        if (startup->rootObjects().isEmpty()) {
+            return 1;
+        }
+    }
+
+    std::unique_ptr<Application> app;
+    std::unique_ptr<DesktopSession> desktop;
+    QObject::connect(&catalogs, &CatalogData::errorChanged, &catalogs, [&] {
+        if (!catalogs.error().isEmpty()) {
+            diagnostic(catalogs.error(), "ERROR");
+            if (options.headless) {
+                QCoreApplication::exit(1);
+            }
+        }
+    });
+    QObject::connect(&catalogs, &CatalogData::ready, &catalogs, [&] {
+        app = std::make_unique<Application>(simulated, preferences);
+        const auto error = configurePreview(*app, parser);
+        if (!error.isEmpty()) {
+            diagnostic(error);
+            QCoreApplication::exit(2);
+            return;
+        }
+        desktop = std::make_unique<DesktopSession>(*app, options);
+        if (!desktop->start()) {
+            QCoreApplication::exit(1);
+            return;
+        }
+        startup.reset();
+    });
+    QTimer::singleShot(0, &catalogs, &CatalogData::refresh);
+    return QGuiApplication::exec();
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -285,16 +335,5 @@ int main(int argc, char **argv)
         diagnostic("--port must be an integer between 0 and 65535.");
         return 2;
     }
-    Application app(simulated);
-    const auto error = configurePreview(app, parser);
-    if (!error.isEmpty()) {
-        diagnostic(error);
-        return 2;
-    }
-    loadFonts();
-    DesktopSession desktop(app, {headless, watch, http, quint16(port), capturePath});
-    if (!desktop.start()) {
-        return 1;
-    }
-    return QGuiApplication::exec();
+    return runDesktop(parser, simulated, {headless, watch, http, quint16(port), capturePath});
 }

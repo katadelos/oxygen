@@ -1,8 +1,9 @@
 #include "unlockcatalog.h"
 
+#include "catalogdata.h"
+
 #include <QCoreApplication>
-#include <QFile>
-#include <QJsonDocument>
+#include <QHash>
 #include <QRegularExpression>
 #include <QVersionNumber>
 
@@ -44,14 +45,7 @@ bool UnlockCatalog::firmwareValid(const QString &firmware)
 
 QJsonArray UnlockCatalog::methods()
 {
-    static const QJsonArray catalog = [] {
-        QFile file(":/data/unlock-methods.json");
-        if (!file.open(QIODevice::ReadOnly)) {
-            return QJsonArray();
-        }
-        return QJsonDocument::fromJson(file.readAll()).object().value("methods").toArray();
-    }();
-    return catalog;
+    return CatalogData::document(QStringLiteral("unlock-methods.json")).value("methods").toArray();
 }
 
 bool UnlockCatalog::supportsModel(const QString &model)
@@ -204,13 +198,8 @@ QJsonArray UnlockCatalog::choices(const QString &model, const QString &firmware)
 
 QString UnlockCatalog::otaStatus(const QString &model)
 {
-    static const auto models = [] {
-        QFile file(":/data/ota-support.json");
-        if (!file.open(QIODevice::ReadOnly)) {
-            return QJsonObject();
-        }
-        return QJsonDocument::fromJson(file.readAll()).object().value("models").toObject();
-    }();
+    const auto models =
+        CatalogData::document(QStringLiteral("ota-support.json")).value("models").toObject();
     return models.value(model).toObject().value("status").toString("unknown");
 }
 

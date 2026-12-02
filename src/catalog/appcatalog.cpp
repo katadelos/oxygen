@@ -1,9 +1,9 @@
 #include "appcatalog.h"
 
+#include "catalogdata.h"
+
 #include <QCoreApplication>
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QVersionNumber>
 
@@ -11,11 +11,7 @@ const QList<AppCatalog::App> &AppCatalog::entries()
 {
     static const auto catalogue = [] {
         QList<App> apps;
-        QFile file(":/data/app-catalog.json");
-        if (!file.open(QIODevice::ReadOnly)) {
-            return apps;
-        }
-        const auto data = QJsonDocument::fromJson(file.readAll()).object();
+        const auto data = CatalogData::document(QStringLiteral("app-catalog.json"));
         for (const auto &entry : data.value("apps").toArray()) {
             const auto app = entry.toObject();
             apps.append({app.value("id").toString(),

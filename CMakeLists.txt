@@ -53,6 +53,7 @@ qt_add_executable(oxygen
     src/devices/devicesession.cpp src/devices/devicesession.h
     src/catalog/unlockcatalog.cpp src/catalog/unlockcatalog.h
     src/catalog/appcatalog.cpp src/catalog/appcatalog.h
+    src/catalog/catalogdata.cpp src/catalog/catalogdata.h
     src/catalog/bundlecatalog.cpp src/catalog/bundlecatalog.h
     src/devices/kindledetector.cpp src/devices/kindledetector.h
     src/devices/kindleusb.cpp src/devices/kindleusb.h
@@ -111,7 +112,7 @@ qt_add_qml_module(oxygen
     URI Oxygen
     VERSION 1.0
     QML_FILES
-        qml/Main.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
+        qml/Main.qml qml/CatalogWindow.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
         qml/SettingsPage.qml qml/ShellPage.qml qml/WifiPage.qml qml/TransferProgress.qml
@@ -188,7 +189,6 @@ qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg
 file(GLOB_RECURSE RECIPE_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/recipes/*.json")
 qt_add_resources(oxygen recipes PREFIX "/" FILES ${RECIPE_FILES})
 qt_add_resources(oxygen device_scripts PREFIX "/" FILES scripts/device/koreader.sh)
-qt_add_resources(oxygen ota_support PREFIX "/" FILES data/ota-support.json data/unlock-methods.json data/kindle-serials.json data/app-catalog.json)
 target_compile_definitions(oxygen PRIVATE OXYGEN_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 qt_add_translations(oxygen
     TS_FILES translations/oxygen_de.ts translations/oxygen_fr.ts translations/oxygen_es.ts

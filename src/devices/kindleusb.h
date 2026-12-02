@@ -3,6 +3,8 @@
 #include <QList>
 #include <QString>
 
+class QJsonObject;
+
 namespace KindleStorageMetadata
 {
 inline constexpr char pairingFile[] = "gold/oxygen.json";
@@ -42,6 +44,7 @@ struct KindleModelOption {
 };
 
 // Pure catalog lookups; full serial numbers are never exposed or persisted.
+bool validKindleSerialCatalog(const QJsonObject &document);
 QList<KindleModelOption> knownKindleModels();
 QString kindleModelLabel(const QString &id);
 QString modelFromSerial(const QString &serial, QString *modelCode = nullptr);

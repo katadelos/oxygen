@@ -61,7 +61,7 @@ class Application : public QObject
     Q_PROPERTY(bool simulated READ simulated CONSTANT)
     Q_PROPERTY(DiagnosticLog *logs READ logs CONSTANT)
   public:
-    explicit Application(bool simulated, QObject *parent = nullptr);
+    Application(bool simulated, Preferences &preferences, QObject *parent = nullptr);
     ~Application() override;
 
     Surface::Id surface() const { return m_surfaces.last(); }
@@ -140,7 +140,7 @@ class Application : public QObject
     QList<Surface::Id> m_surfaces{Surface::Home};
     QString m_pairedDeviceId;
     QString m_wifiPeer;
-    Preferences m_preferences;
+    Preferences &m_preferences;
     DeviceSession m_devices;
     std::unique_ptr<OperationController> m_controller;
 };

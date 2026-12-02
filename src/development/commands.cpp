@@ -218,12 +218,7 @@ QString configurePreview(Application &app, const QCommandLineParser &parser)
         app.setSurface(Surface::Wizard);
     }
 
-    const bool explicitLanguage = parser.isSet("language");
-    const QString language = parser.value("language");
-    if (explicitLanguage && !app.preferences()->setLanguage(language)) {
-        return "Unknown or unavailable language: " + language;
-    }
-    if (explicitLanguage || pageStage >= 0) {
+    if (parser.isSet("language") || pageStage >= 0) {
         app.preferences()->acceptLanguage();
     } else if (page == "language") {
         app.preferences()->showLanguageSelection();
