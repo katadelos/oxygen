@@ -47,6 +47,7 @@ struct DeviceJobs::Private {
     DeviceEjector ejector;
     QObject *worker;
     QTimer *poller = nullptr;
+    std::weak_ptr<ShellChannel> shellChannel;
     QTemporaryDir temporary;
     QString dataRoot;
     std::unique_ptr<AgentClient> agent;
@@ -242,6 +243,12 @@ struct DeviceJobs::Private {
         poller = new QTimer(worker);
         poller->setInterval(250);
         QObject::connect(poller, &QTimer::timeout, worker, [this] {
+            if (poller->interval() != 250) {
+                const auto channel = shellChannel.lock();
+                if (!channel || channel->stopped) {
+                    poller->setInterval(250);
+                }
+            }
             if (jobCancellation->load()) {
                 return;
             }
@@ -491,9 +498,31 @@ struct DeviceJobs::Private {
 };
 
 DeviceJobs::DeviceJobs(bool physical, DeviceSession &devices, QObject *parent)
-    : QObject(parent), m_private(std::make_unique<Private>(this, devices, physical))
+    : QObject(parent), m_shell(this), m_private(std::make_unique<Private>(this, devices, physical))
 {
     auto *d = m_private.get();
+    connect(this, &DeviceJobs::agentChanged, this, [this, d] {
+        const auto &agent = d->agentState;
+        m_shell.setPeer(d->physical && agent.connected && agent.paired && agent.verified
+                            ? agent.session
+                            : QString{});
+    });
+    m_shell.startChannel = [d](const QString &peer, std::shared_ptr<ShellChannel> channel) {
+        QMetaObject::invokeMethod(d->worker, [d, peer, channel] {
+            if (channel->stopped) {
+                return;
+            }
+            try {
+                if (!d->agent->pairedTransport(peer).openShell(channel))
+                    throw StorageFailure{tr("Reconnect your paired Kindle to open a shell.")};
+                d->shellChannel = channel;
+                d->poller->setInterval(16);
+            } catch (const StorageFailure &failure) {
+                channel->stopped = true;
+                channel->ended(failure.message);
+            }
+        });
+    };
     connect(&devices, &DeviceSession::storageChanged, this, [this, d] {
         if (d->fillerState.busy() || !d->completion) {
             d->progressState = {};

@@ -140,6 +140,14 @@ void AgentClient::reset()
     publish();
 }
 
+AgentTransport &AgentClient::pairedTransport(const QString &peer)
+{
+    if (peer.isEmpty() || peer != m_status.session || !m_trusted || !m_status.verified ||
+        !m_transport->connected())
+        throw StorageFailure{tr("Reconnect the paired Kindle and try again.")};
+    return *m_transport;
+}
+
 void AgentClient::poll()
 {
     if (!m_transport->poll() && m_status.verified && !m_status.restoringStorage) {

@@ -3,6 +3,7 @@
 
 #include "devices/devicesession.h"
 #include "operationstatus.h"
+#include "terminal/shellsession.h"
 
 #include <QObject>
 
@@ -30,12 +31,16 @@ class DeviceJobs final : public QObject
     Q_PROPERTY(FillerStatus filler READ fillerStatus NOTIFY changed)
     Q_PROPERTY(StorageProgress progress READ progress NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(ShellSession *shell READ shell CONSTANT)
     Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY pairedDevicesChanged)
   public:
     using Completion = std::function<void(const StorageOutcome &)>;
     using AgentAction = std::function<void(AgentClient &)>;
 
     bool busy() const;
+
+    ShellSession *shell() { return &m_shell; }
+
     QString writingDevice() const;
     DeviceJobs(bool physical, DeviceSession &devices, QObject *parent = nullptr);
     ~DeviceJobs() override;
@@ -66,6 +71,7 @@ class DeviceJobs final : public QObject
 
   private:
     struct Private;
+    ShellSession m_shell;
     std::unique_ptr<Private> m_private;
 };
 #endif

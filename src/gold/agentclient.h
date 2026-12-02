@@ -75,6 +75,7 @@ class AgentClient
     void cancel();
     void reset();
     void poll();
+    AgentTransport &pairedTransport(const QString &peer);
     AgentStatus state() const;
 
     const QList<StagedFile> &files() const { return m_files; }
