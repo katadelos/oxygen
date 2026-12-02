@@ -1,5 +1,6 @@
 #include "sshconnection.h"
 
+#include "sshshell.h"
 #include "storage/storageaccess.h"
 
 #include <QElapsedTimer>
@@ -384,10 +385,12 @@ struct SshConnection::Private {
     std::unique_ptr<Session> session;
     SshEvent event{nullptr, ssh_event_free};
     std::vector<std::unique_ptr<ForwardedConnection>> forwarded;
+    std::unique_ptr<SshShell> shell;
     quint16 port = 0;
 
     void disconnect()
     {
+        shell.reset();
         forwarded.clear();
         if (event && session) {
             ssh_event_remove_session(event.get(), session->get());
@@ -419,17 +422,20 @@ struct SshConnection::Private {
         return false;
     }
 
-    bool pump()
+    bool pump(int timeout = pollMilliseconds)
     {
         control.check();
         if (!session || !ssh_is_connected(session->get())) {
             return false;
         }
-        const int result = ssh_event_dopoll(event.get(), pollMilliseconds);
+        const int result = ssh_event_dopoll(event.get(), timeout);
         if (!ssh_is_connected(session->get())) {
             return false;
         }
         require(result != SSH_ERROR, sshError(session->get(), "SSH polling failed"));
+        if (shell && !shell->pump()) {
+            shell.reset();
+        }
         for (auto &connection : forwarded) {
             connection->pump();
         }
@@ -531,13 +537,22 @@ bool SshConnection::connected() const
     return m_private->connected();
 }
 
+bool SshConnection::openShell(const std::shared_ptr<ShellChannel> &channel)
+{
+    if (!connected()) {
+        return false;
+    }
+    m_private->shell = std::make_unique<SshShell>(m_private->session->get(), channel);
+    return true;
+}
+
 bool SshConnection::poll()
 {
     if (!m_private->session) {
         return false;
     }
     try {
-        if (m_private->pump()) {
+        if (m_private->pump(m_private->shell ? 0 : pollMilliseconds)) {
             return true;
         }
     } catch (const StorageFailure &) {

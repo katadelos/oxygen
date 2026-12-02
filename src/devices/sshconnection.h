@@ -9,6 +9,8 @@
 #include <functional>
 #include <memory>
 
+class ShellChannel;
+
 namespace KindleSsh
 {
 inline constexpr char Host[] = "192.168.15.244";
@@ -55,6 +57,8 @@ class AgentTransport
     virtual bool connected() const = 0;
     virtual bool available() const = 0;
     virtual bool poll() = 0;
+
+    virtual bool openShell(const std::shared_ptr<ShellChannel> &) { return false; }
 };
 
 // One authenticated SSH session and loopback tunnel; one channel per command.
@@ -78,6 +82,7 @@ class SshConnection final : public AgentTransport
     bool connected() const override;
     bool available() const override;
     bool poll() override;
+    bool openShell(const std::shared_ptr<ShellChannel> &channel) override;
 
   private:
     struct Private;

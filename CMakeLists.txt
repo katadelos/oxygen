@@ -38,6 +38,7 @@ qt_add_executable(oxygen
     src/development/commands.cpp
     src/development/simulateddevice.cpp src/development/simulateddevice.h
     src/devices/sshconnection.cpp src/devices/sshconnection.h
+    src/devices/sshshell.cpp src/devices/sshshell.h src/devices/shellchannel.h
     src/support/httpserver.cpp src/support/httpserver.h
     src/devices/devicesession.cpp src/devices/devicesession.h
     src/catalog/unlockcatalog.cpp src/catalog/unlockcatalog.h
