@@ -21,6 +21,7 @@ class KindleDetector : public QObject
     explicit KindleDetector(bool scanMountedVolumes = true, QObject *parent = nullptr);
     ~KindleDetector() override;
     QVariantList devices() const;
+    static QVariantMap inspectRoot(const QString &root, const QString &name, bool fixture);
 
     void setScanMountedVolumes(bool enabled);
     void setFixtureRoot(const QString &root);

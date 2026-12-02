@@ -24,7 +24,7 @@ class MtpStorage : public QObject
     QVariantMap status(const QString &id, const QString &connection) const;
     QObject *executor() const;
     void setEnabled(bool enabled);
-    void refresh();
+    void refresh(bool retryFailed = false);
     void pauseDiscovery(bool paused);
     void setInventory(const QList<UsbKindle> &devices);
     void cancel();

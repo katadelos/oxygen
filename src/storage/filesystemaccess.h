@@ -28,11 +28,11 @@ class FilesystemAccess : public StorageAccess
                               QFileDevice &target,
                               qint64 size,
                               const TransferProgress &progress);
+    virtual void requireVolume() const;
     StorageJobContext &m_context;
 
   private:
     StorageBinding m_binding;
-    void requireVolume() const;
     QString resolve(const QString &path) const;
 };
 

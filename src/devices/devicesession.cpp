@@ -130,6 +130,7 @@ void DeviceSession::refresh(bool retryMount)
 {
     if (retryMount) {
         m_mounter.refresh(true);
+        m_mtp.refresh(true);
     }
     m_detector.refresh(); // The completed USB scan feeds both storage backends.
 }
@@ -189,7 +190,8 @@ bool DeviceSession::applySelection(const DeviceInfo &device)
     if (!same || device.transport != StorageTransport::None) {
         m_transport = device.transport;
     }
-    m_mtp.setDevice(m_transport == StorageTransport::Mtp ? device.id : QString());
+    // The USB selection is known before discovery determines its transport.
+    m_mtp.setDevice(device.transport == StorageTransport::Filesystem ? QString() : device.id);
     if (m_current.attributes != device.attributes) {
         setCurrent(device);
         emit selected(device);

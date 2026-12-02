@@ -75,7 +75,9 @@ QString pairingSession(const QString &canonicalRoot)
     return {};
 }
 
-QVariantMap inspectRoot(const QString &root, const QString &name, bool fixture)
+} // namespace
+
+QVariantMap KindleDetector::inspectRoot(const QString &root, const QString &name, bool fixture)
 {
     const QFileInfo rootInfo(root);
     if (!rootInfo.isDir()) {
@@ -149,6 +151,8 @@ QVariantMap inspectRoot(const QString &root, const QString &name, bool fixture)
     return device;
 }
 
+namespace
+{
 QVariantMap inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &usbDevices)
 {
     if (!volume.isValid() || !volume.isReady() || volume.isRoot()) {
@@ -175,7 +179,7 @@ QVariantMap inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &us
         (!userstore || !QFileInfo(QDir(root).filePath(QStringLiteral("documents"))).isDir())) {
         return {};
     }
-    auto candidate = inspectRoot(root, volume.name(), false);
+    auto candidate = KindleDetector::inspectRoot(root, volume.name(), false);
     if (candidate.isEmpty() ||
         (!named && candidate.value("status").toString() != KindleStorageMetadata::readyStatus)) {
         return {};

@@ -2,6 +2,9 @@
 
 #include "diagnosticlog.h"
 #include "kindleusb.h"
+#ifdef Q_OS_LINUX
+#include "gvfsmtp.h"
+#endif
 
 #include <QCoreApplication>
 #include <QDir>
@@ -51,16 +54,66 @@ bool safePath(const QString &path)
     });
 }
 
-// A session owns one verified libmtp handle and serves storage jobs on the device thread.
-class MtpSession final : public StorageAccess
+class MtpSession
 {
   public:
-    MtpSession(LIBMTP_raw_device_t &raw,
-               const UsbKindle &usb,
-               QVariantMap &record,
-               StorageJobContext &context,
-               quint64 &nextSession)
-        : usb(usb), record(record), m_context(context)
+    MtpSession(const UsbKindle &device, QVariantMap &fields, StorageJobContext &context)
+        : usb(device), record(fields), m_context(context) {}
+    virtual ~MtpSession() = default;
+    virtual StorageAccess &storage() = 0;
+    virtual bool mounted() const { return true; }
+    virtual void eject() { requirePresent(); }
+
+    const UsbKindle usb;
+    QVariantMap &record;
+
+    void requirePresent() const
+    {
+        m_context.check();
+        const auto present = connectedUsbKindles();
+        const auto match =
+            std::find_if(present.cbegin(), present.cend(), [&](const UsbKindle &other) {
+                return other.id == usb.id && other.connectionId == usb.connectionId &&
+                       other.busNumber == usb.busNumber &&
+                       other.deviceAddress == usb.deviceAddress;
+            });
+        if (match == present.cend()) {
+            throw Failure{translated("The Kindle disconnected. Reconnect it and retry.")};
+        }
+    }
+
+  protected:
+    StorageJobContext &m_context;
+
+    void setReady(const QString &firmware, StorageCapacity capacity)
+    {
+        record["firmware"] = firmware;
+        record["freeBytes"] = capacity.available;
+        record["totalBytes"] = capacity.total;
+        record["readOnly"] = !capacity.writable;
+        record["writable"] = capacity.writable;
+        record["status"] = KindleStorageMetadata::readyStatus;
+        record["statusText"] =
+            firmware.isEmpty()
+                ? translated("MTP storage is connected, but its exact firmware could not be read.")
+                : translated("Kindle storage connected over MTP.");
+        record["capabilities"] = QVariantMap{{"read", true},
+                                             {"write", capacity.writable},
+                                             {"browserPreload", false},
+                                             {"filesystem", false}};
+    }
+};
+
+// A direct session owns the libmtp handle on the device worker.
+class DirectMtpSession final : public MtpSession, public StorageAccess
+{
+  public:
+    DirectMtpSession(LIBMTP_raw_device_t &raw,
+                     const UsbKindle &device,
+                     QVariantMap &fields,
+                     StorageJobContext &context,
+                     quint64 &nextSession)
+        : MtpSession(device, fields, context)
     {
         // libmtp's raw-device flags are public, but their symbolic
         // definitions live in its source-only device-flags.h.
@@ -77,36 +130,24 @@ class MtpSession final : public StorageAccess
         }
         const std::unique_ptr<char, decltype(&free)> serial(LIBMTP_Get_Serialnumber(m_device.get()),
                                                             free);
-        const auto id = usbKindleIdForSerial(QString::fromUtf8(serial.get()).trimmed().toUpper());
-        if (id.isEmpty() || id != usb.id) {
+        // Stock Kindles can leave the MTP serial empty while reporting their
+        // serial in the USB descriptor. Recheck the USB instance after opening.
+        const auto id = usbKindleIdForSerial(QString::fromUtf8(serial.get()));
+        if (!usb.serialPresent || (!id.isEmpty() && id != usb.id)) {
             throw Failure{translated("Oxygen could not confirm the Kindle’s MTP identity. "
                                      "Reconnect it and retry.")};
         }
+        requirePresent();
         m_number = ++nextSession;
         initialize();
     }
 
-    const UsbKindle usb;
-    QVariantMap &record;
-
-    void requirePresent() const
-    {
-        m_context.check();
-        const auto present = connectedUsbKindles();
-        const auto match =
-            std::find_if(present.cbegin(), present.cend(), [&](const UsbKindle &other) {
-                return other.id == usb.id && other.busNumber == usb.busNumber &&
-                       other.deviceAddress == usb.deviceAddress;
-            });
-        if (match == present.cend()) {
-            throw Failure{translated("The Kindle disconnected. Reconnect it and retry.")};
-        }
-    }
+    StorageAccess &storage() override { return *this; }
 
     StorageCapacity capacity() override
     {
         m_context.check();
-        const auto *space = storage();
+        const auto *space = storageInfo();
         if (space->MaxCapacity > quint64(std::numeric_limits<qint64>::max()) ||
             space->FreeSpaceInBytes > space->MaxCapacity) {
             throw Failure{translated("The Kindle reported invalid storage capacity.")};
@@ -180,7 +221,7 @@ class MtpSession final : public StorageAccess
         }
         // MTP has no atomic replacement. Preserve an existing file until its
         // complete replacement can fit, then make the explicit requested overwrite.
-        auto *space = storage();
+        auto *space = storageInfo();
         if (quint64(size) > space->FreeSpaceInBytes) {
             throw Failure{
                 translated("There is not enough free space for this file on the Kindle.")};
@@ -256,7 +297,6 @@ class MtpSession final : public StorageAccess
     }
 
   private:
-    StorageJobContext &m_context;
     std::unique_ptr<LIBMTP_mtpdevice_t, decltype(&LIBMTP_Release_Device)> m_device{
         nullptr, LIBMTP_Release_Device};
     quint64 m_number = 0;
@@ -279,7 +319,6 @@ class MtpSession final : public StorageAccess
                                      "device reports none or more than one.")};
         }
         const auto firmware = readFirmware();
-        auto *item = storage();
         for (const auto path : KindleStorageMetadata::pairingFiles) {
             try {
                 const auto marker = find(path);
@@ -297,24 +336,10 @@ class MtpSession final : public StorageAccess
                 LIBMTP_Clear_Errorstack(m_device.get());
             }
         }
-        record["firmware"] = firmware;
         record["storageId"] = m_storageId;
         record["sessionId"] = m_number;
         record["storageKey"] = QString("mtp-session:%1:%2").arg(m_number).arg(m_storageId);
-        record["freeBytes"] = QVariant::fromValue<qulonglong>(item->FreeSpaceInBytes);
-        record["totalBytes"] = QVariant::fromValue<qulonglong>(item->MaxCapacity);
-        record["readOnly"] = item->AccessCapability != 0;
-        record["writable"] = item->AccessCapability == 0;
-        record["status"] =
-            firmware.isEmpty() ? "metadata-missing" : KindleStorageMetadata::readyStatus;
-        record["statusText"] =
-            firmware.isEmpty()
-                ? translated("MTP storage is connected, but its exact firmware could not be read.")
-                : translated("Kindle storage connected over MTP.");
-        record["capabilities"] = QVariantMap{{"read", true},
-                                             {"write", item->AccessCapability == 0},
-                                             {"browserPreload", false},
-                                             {"filesystem", false}};
+        setReady(firmware, capacity());
         DiagnosticLog::instance().record("INFO", "mtp", "Opened Kindle MTP storage session");
     }
 
@@ -336,7 +361,7 @@ class MtpSession final : public StorageAccess
         LIBMTP_Clear_Errorstack(m_device.get());
     }
 
-    LIBMTP_devicestorage_t *storage()
+    LIBMTP_devicestorage_t *storageInfo()
     {
         requirePresent();
         LIBMTP_Clear_Errorstack(m_device.get());
@@ -355,7 +380,7 @@ class MtpSession final : public StorageAccess
 
     void writable()
     {
-        auto *item = storage();
+        auto *item = storageInfo();
         if (item->AccessCapability != 0 || item->MaxCapacity == 0 ||
             item->MaxCapacity > quint64(std::numeric_limits<qint64>::max()) ||
             item->FreeSpaceInBytes > item->MaxCapacity) {
@@ -638,6 +663,33 @@ class MtpSession final : public StorageAccess
                 0};
     }
 };
+
+#ifdef Q_OS_LINUX
+// GNOME owns the USB handle while its MTP mount is active.
+class DesktopMtpSession final : public MtpSession
+{
+  public:
+    DesktopMtpSession(GvfsMtpMount mount, QVariantMap &fields, StorageJobContext &context,
+                      quint64 number)
+        : MtpSession(mount.usb, fields, context), m_mount(std::move(mount)),
+          m_storage(m_mount, context)
+    {
+        record["sessionId"] = number;
+        record["storageKey"] = QString("gvfs-mtp:%1").arg(number);
+        record["oxygenSession"] = m_mount.pairingSession;
+        setReady(m_mount.firmware, m_mount.capacity);
+        DiagnosticLog::instance().record("INFO", "mtp", "Opened desktop MTP mount");
+    }
+
+    StorageAccess &storage() override { return m_storage; }
+    bool mounted() const override { return m_mount.isCurrent(); }
+    void eject() override { m_mount.unmount(); }
+
+  private:
+    GvfsMtpMount m_mount;
+    GvfsMtpAccess m_storage;
+};
+#endif
 #endif
 
 // Called only on the shared device executor. Discovery and device jobs cannot
@@ -648,10 +700,10 @@ class MtpDevice : public QObject
     QVariantMap discover(bool enabled,
                          const QString &selected,
                          const QList<UsbKindle> &inventory,
+                         bool retryFailed,
                          const std::shared_ptr<std::atomic_bool> &cancelled)
     {
         m_context = {cancelled, {}};
-        m_selected = selected;
 #ifdef OXYGEN_HAS_LIBMTP
         if (!enabled) {
             m_session.reset();
@@ -664,7 +716,7 @@ class MtpDevice : public QObject
             m_initialized = true;
         }
         try {
-            scan(inventory);
+            scan(inventory, selected, retryFailed);
         } catch (const Cancelled &) {
             return {};
         } catch (const Failure &error) {
@@ -679,7 +731,9 @@ class MtpDevice : public QObject
         return result;
 #else
         Q_UNUSED(enabled)
+        Q_UNUSED(selected)
         Q_UNUSED(inventory)
+        Q_UNUSED(retryFailed)
         return {};
 #endif
     }
@@ -688,12 +742,20 @@ class MtpDevice : public QObject
     {
         m_context = std::move(context);
 #ifdef OXYGEN_HAS_LIBMTP
+        auto &session = selected(binding);
         try {
-            work(selected(binding), m_context);
+            session.requirePresent();
+            if (!session.mounted()) {
+                throw Failure{translated(
+                    "The selected MTP storage session changed. Refresh the device and retry.")};
+            }
+            work(session.storage(), m_context);
             m_context.check();
         } catch (...) {
             m_session.reset();
-            m_connections[binding.deviceId].record.clear();
+            auto &connection = m_connections[binding.deviceId];
+            connection.record.clear();
+            connection.probed = false;
             throw;
         }
 #else
@@ -707,7 +769,8 @@ class MtpDevice : public QObject
     {
         m_context = std::move(context);
 #ifdef OXYGEN_HAS_LIBMTP
-        selected(binding);
+        m_context.check();
+        selected(binding).eject();
         releaseConnection(binding.deviceId);
 #else
         Q_UNUSED(binding)
@@ -727,6 +790,7 @@ class MtpDevice : public QObject
         QString instance;
         QVariantMap record;
         bool released = false;
+        bool probed = false;
     };
 
     // A session refers to its connection record. Map entries stay in place across scans.
@@ -740,7 +804,6 @@ class MtpDevice : public QObject
             throw Failure{translated(
                 "The selected MTP storage session changed. Refresh the device and retry.")};
         }
-        m_session->requirePresent();
         return *m_session;
     }
 
@@ -762,6 +825,33 @@ class MtpDevice : public QObject
                   qint64(-1) }};
     }
 
+#ifdef Q_OS_LINUX
+    bool useDesktopMount(const UsbKindle &usb, Connection &connection)
+    {
+        try {
+            auto mount = mountedGvfsMtp(usb);
+            if (!mount)
+                return false;
+            auto &record = connection.record;
+            record = unavailableRecord(usb);
+            if (usb.id == m_selected) {
+                m_session = std::make_unique<DesktopMtpSession>(
+                    std::move(*mount), record, m_context, ++m_nextSession);
+            } else {
+                record["status"] = idleStatus;
+            }
+        } catch (const Failure &error) {
+            if (connection.record.value("mountError") != error.message)
+                DiagnosticLog::instance().record("ERROR", "mtp.connection", error.message);
+            connection.record = unavailableRecord(usb);
+            connection.record["statusText"] = error.message;
+            connection.record["mountError"] = error.message;
+        }
+        connection.probed = true;
+        return true;
+    }
+#endif
+
     void discoverRecord(LIBMTP_raw_device_t &raw, const UsbKindle &usb)
     {
         auto &connection = m_connections[usb.id];
@@ -774,9 +864,10 @@ class MtpDevice : public QObject
         if (usb.id == m_selected) {
             try {
                 m_session =
-                    std::make_unique<MtpSession>(raw, usb, record, m_context, m_nextSession);
+                    std::make_unique<DirectMtpSession>(raw, usb, record, m_context, m_nextSession);
             } catch (const Failure &error) {
                 record["statusText"] = error.message;
+                record["mountError"] = error.message;
             }
         } else {
             record["status"] = idleStatus;
@@ -795,7 +886,7 @@ class MtpDevice : public QObject
             present.insert(usb.id);
             auto &connection = m_connections[usb.id];
             if (connection.instance != usb.connectionId) {
-                connection = {usb.connectionId, {}, false};
+                connection = {usb.connectionId, {}};
             }
         }
         m_connections.removeIf(
@@ -807,6 +898,10 @@ class MtpDevice : public QObject
         auto connection = m_connections.find(usb.id);
         if (connection == m_connections.end() || connection->instance != usb.connectionId) {
             m_session.reset();
+        } else if (!m_session->mounted()) {
+            connection->record.clear();
+            connection->probed = false;
+            m_session.reset();
         } else if (usb.id != m_selected) {
             connection->record["status"] = idleStatus;
             connection->record["writable"] = false;
@@ -815,40 +910,65 @@ class MtpDevice : public QObject
         }
     }
 
-    void scan(const QList<UsbKindle> &usbDevices)
+    void scan(const QList<UsbKindle> &usbDevices, const QString &selected, bool retryFailed)
     {
         m_context.check();
+        const bool selectionChanged = m_selected != selected;
+        m_selected = selected;
         updateConnections(usbDevices);
-        // A released interface belongs to the host tool. Do not probe it again.
-        if (std::all_of(usbDevices.cbegin(), usbDevices.cend(), [&](const UsbKindle &usb) {
-                const auto connection = m_connections.constFind(usb.id);
-                return connection->released || (m_session && m_session->usb.id == usb.id) ||
-                       (!connection->record.isEmpty() && usb.id != m_selected);
-            })) {
+        QList<UsbKindle> pending;
+        for (const auto &usb : usbDevices) {
+            auto &connection = m_connections[usb.id];
+            if (connection.released || (m_session && m_session->usb.id == usb.id) ||
+                !usb.busNumber || !usb.deviceAddress) {
+                continue;
+            }
+            if (retryFailed || (selectionChanged && usb.id == selected)) {
+                connection.probed = false;
+            }
+#ifdef Q_OS_LINUX
+            // A desktop automount may finish just after an initial USB claim fails.
+            if ((!connection.probed ||
+                 (usb.id == selected && (connection.record.isEmpty() ||
+                                         connection.record.value("status") == unavailableStatus))) &&
+                useDesktopMount(usb, connection))
+                continue;
+#endif
+            if (!connection.probed) {
+                pending.append(usb);
+            }
+        }
+        if (pending.isEmpty()) {
             return;
         }
         LIBMTP_raw_device_t *raw = nullptr;
         int count = 0;
         const auto detected = LIBMTP_Detect_Raw_Devices(&raw, &count);
         const std::unique_ptr<LIBMTP_raw_device_t, decltype(&free)> rawOwner(raw, free);
+        const auto enumerationError = translated("Oxygen could not enumerate MTP devices. Check USB "
+                                                 "permissions and close other file-transfer apps.");
         if (detected != LIBMTP_ERROR_NONE && detected != LIBMTP_ERROR_NO_DEVICE_ATTACHED) {
-            throw Failure{translated("Oxygen could not enumerate MTP devices. Check USB "
-                                     "permissions and close other file-transfer apps.")};
+            DiagnosticLog::instance().record("ERROR", "mtp", enumerationError);
+            count = 0;
         }
-        for (int i = 0; i < count; ++i) {
+        for (const auto &usb : std::as_const(pending)) {
             m_context.check();
-            if (raw[i].device_entry.vendor_id != UsbKindle::amazonVendorId) {
-                continue;
+            auto &connection = m_connections[usb.id];
+            bool found = false;
+            for (int i = 0; i < count; ++i) {
+                if (raw[i].device_entry.vendor_id == UsbKindle::amazonVendorId &&
+                    usb.busNumber == raw[i].bus_location && usb.deviceAddress == raw[i].devnum) {
+                    discoverRecord(raw[i], usb);
+                    found = true;
+                    break;
+                }
             }
-            const auto match =
-                std::find_if(usbDevices.cbegin(), usbDevices.cend(), [&](const UsbKindle &usb) {
-                    return usb.busNumber && usb.deviceAddress &&
-                           usb.busNumber == raw[i].bus_location &&
-                           usb.deviceAddress == raw[i].devnum;
-                });
-            if (match != usbDevices.cend()) {
-                discoverRecord(raw[i], *match);
+            if (!found && !connection.record.isEmpty()) {
+                connection.record = unavailableRecord(usb);
+                connection.record["statusText"] = enumerationError;
+                connection.record["mountError"] = enumerationError;
             }
+            connection.probed = true;
         }
     }
 
@@ -870,7 +990,7 @@ class MtpDevice : public QObject
 struct MtpStorage::Private {
     QThread thread;
     MtpDevice *device = new MtpDevice;
-    bool enabled = false, paused = false, refreshPending = false;
+    bool enabled = false, paused = false, refreshPending = false, retryPending = false;
     std::shared_ptr<std::atomic_bool> cancelled;
     QString selected;
     QList<UsbKindle> inventory;
@@ -930,9 +1050,10 @@ void MtpStorage::setInventory(const QList<UsbKindle> &devices)
     refresh();
 }
 
-void MtpStorage::refresh()
+void MtpStorage::refresh(bool retryFailed)
 {
     auto *d = m_private.get();
+    d->retryPending |= retryFailed;
     if (d->cancelled || d->paused) {
         d->refreshPending = true;
         return;
@@ -945,16 +1066,18 @@ void MtpStorage::refresh()
                                enabled = d->enabled,
                                selected = d->selected,
                                inventory = d->inventory,
+                               retry = std::exchange(d->retryPending, false),
                                cancelled = d->cancelled] {
-                                  const auto devices =
-                                      d->device->discover(enabled, selected, inventory, cancelled);
+                                  const auto devices = d->device->discover(
+                                      enabled, selected, inventory, retry, cancelled);
                                   QMetaObject::invokeMethod(this, [this, d, devices, cancelled] {
                                       d->cancelled.reset();
-                                      if (d->refreshPending) {
-                                          refresh();
-                                      } else if (!cancelled->load() && d->devices != devices) {
+                                      if (!cancelled->load() && d->devices != devices) {
                                           d->devices = devices;
                                           emit changed();
+                                      }
+                                      if (d->refreshPending) {
+                                          refresh();
                                       }
                                   });
                               });
@@ -997,5 +1120,5 @@ void MtpStorage::release(const StorageBinding &binding, StorageJobContext contex
 {
     Q_ASSERT(QThread::currentThread() == executor()->thread());
     m_private->device->release(binding, std::move(context));
-    QMetaObject::invokeMethod(this, &MtpStorage::refresh);
+    QMetaObject::invokeMethod(this, [this] { refresh(); });
 }
