@@ -34,7 +34,7 @@ RUN python3 -m venv /opt/aqt \
         --outputdir /opt/Qt --modules qtimageformats qthttpserver qtwebsockets
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    libmtp-dev libusb-1.0-0-dev && rm -rf /var/lib/apt/lists/*
+    libmtp-dev libusb-1.0-0-dev libvterm-dev && rm -rf /var/lib/apt/lists/*
 
 ENV QMAKE=/opt/Qt/${QT_VERSION}/gcc_64/bin/qmake
 ENV PATH=/opt/Qt/${QT_VERSION}/gcc_64/bin:${PATH}

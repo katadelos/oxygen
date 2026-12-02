@@ -12,6 +12,8 @@ if(CCACHE_PROGRAM AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
 endif()
 find_package(LibArchive REQUIRED)
 find_package(libssh 0.12 CONFIG REQUIRED)
+find_path(VTERM_INCLUDE_DIR vterm.h REQUIRED)
+find_library(VTERM_LIBRARY NAMES vterm REQUIRED)
 find_package(SQLite3 3.31 REQUIRED)
 if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
@@ -39,6 +41,7 @@ qt_add_executable(oxygen
     src/development/simulateddevice.cpp src/development/simulateddevice.h
     src/devices/sshconnection.cpp src/devices/sshconnection.h
     src/devices/sshshell.cpp src/devices/sshshell.h src/devices/shellchannel.h
+    src/terminal/shellsession.cpp src/terminal/shellsession.h
     src/support/httpserver.cpp src/support/httpserver.h
     src/devices/devicesession.cpp src/devices/devicesession.h
     src/catalog/unlockcatalog.cpp src/catalog/unlockcatalog.h
@@ -65,7 +68,8 @@ qt_add_executable(oxygen
     translations/recipe_strings.h
 )
 target_include_directories(oxygen PRIVATE
-    src src/app src/catalog src/devices src/storage src/gold src/support
+    src src/app src/catalog src/devices src/storage src/gold src/support src/terminal
+    ${VTERM_INCLUDE_DIR}
 )
 set(OXYGEN_BUNDLE_URL "" CACHE STRING "Base URL for the static unlock ZIP server")
 target_compile_definitions(oxygen PRIVATE OXYGEN_DEFAULT_BUNDLE_URL="${OXYGEN_BUNDLE_URL}")
@@ -112,7 +116,7 @@ qt_add_qml_module(oxygen
         assets/fonts/Inter-SemiBold.ttf
         assets/fonts/LICENSE.txt
 )
-target_link_libraries(oxygen PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::HttpServer ssh LibArchive::LibArchive SQLite::SQLite3)
+target_link_libraries(oxygen PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::HttpServer ssh LibArchive::LibArchive SQLite::SQLite3 ${VTERM_LIBRARY})
 if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(oxygen PRIVATE PkgConfig::LIBMTP)
     target_compile_definitions(oxygen PRIVATE OXYGEN_HAS_LIBMTP=1)
