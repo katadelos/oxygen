@@ -394,6 +394,18 @@
         <translation>Stockage de fichiers</translation>
     </message>
     <message>
+        <source>Setup is unavailable for this Kindle model.</source>
+        <translation>La configuration est indisponible pour ce modèle de Kindle.</translation>
+    </message>
+    <message>
+        <source>Setup is unavailable for this firmware version.</source>
+        <translation>La configuration est indisponible pour cette version du micrologiciel.</translation>
+    </message>
+    <message>
+        <source>This version is supported. Automatic setup requires Oxygen to read the firmware from the Kindle.</source>
+        <translation>Cette version est prise en charge. Pour la configuration automatique, Oxygen doit lire la version du micrologiciel sur le Kindle.</translation>
+    </message>
+    <message>
         <source>USB · waiting for storage</source>
         <translation>USB · en attente du stockage</translation>
     </message>
@@ -780,6 +792,10 @@
     <message>
         <source>Offline</source>
         <translation>Hors ligne</translation>
+    </message>
+    <message>
+        <source>Entered from Device Info</source>
+        <translation>Version saisie depuis les informations sur l’appareil</translation>
     </message>
     <message>
         <source>Pairing ID</source>
@@ -1310,6 +1326,10 @@
         <translation>%1 connecté</translation>
     </message>
     <message>
+        <source>Enter firmware version</source>
+        <translation>Saisir la version du micrologiciel</translation>
+    </message>
+    <message>
         <source>Preview · %1</source>
         <translation>Aperçu · %1</translation>
     </message>
@@ -1324,6 +1344,29 @@
     <message>
         <source>Developer controls</source>
         <translation>Options développeur</translation>
+    </message>
+    <message>
+        <source>Setup unavailable</source>
+        <translation>Configuration indisponible</translation>
+    </message>
+</context>
+<context>
+    <name>MtpFirmwareEditor</name>
+    <message>
+        <source>Enter the firmware version shown in Settings → Device Options → Device Info on your Kindle.</source>
+        <translation>Saisissez la version du micrologiciel affichée sur votre Kindle dans Paramètres → Options de l’appareil → Informations sur l’appareil.</translation>
+    </message>
+    <message>
+        <source>Save version</source>
+        <translation>Enregistrer la version</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Modifier</translation>
+    </message>
+    <message>
+        <source>Edit firmware version</source>
+        <translation>Modifier la version du micrologiciel</translation>
     </message>
 </context>
 <context>
@@ -2057,12 +2100,24 @@
         <translation>Saisissez la version complète avec ses points, par exemple 5.12.2.2. N’indiquez ni le numéro de série ni le numéro de build.</translation>
     </message>
     <message>
+        <source>Enter the full version shown in Device Info, for example 5.17.1.</source>
+        <translation>Saisissez la version complète indiquée dans les informations sur l’appareil, par exemple 5.17.1.</translation>
+    </message>
+    <message>
+        <source>Firmware entry is unavailable for this Kindle.</source>
+        <translation>La saisie de la version du micrologiciel est indisponible pour ce Kindle.</translation>
+    </message>
+    <message>
         <source>Oxygen does not support this model and firmware yet. Keep this firmware version to preserve future unlock options.</source>
         <translation>Oxygen ne prend pas encore en charge ce modèle avec ce micrologiciel. Conservez cette version pour préserver les possibilités de déverrouillage futures.</translation>
     </message>
     <message>
         <source>Ready to set up</source>
         <translation>Prêt à configurer</translation>
+    </message>
+    <message>
+        <source>Version %1 is the minimum for this Kindle over MTP. Check the version in Device Info.</source>
+        <translation>La version minimale pour ce Kindle connecté en MTP est la %1. Vérifiez la version dans les informations sur l’appareil.</translation>
     </message>
     <message>
         <source>This firmware does not match the selected model. Check the version in Settings → Device Options → Device Info.</source>

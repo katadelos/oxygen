@@ -394,6 +394,18 @@
         <translation>Dateispeicher</translation>
     </message>
     <message>
+        <source>Setup is unavailable for this Kindle model.</source>
+        <translation>Für dieses Kindle-Modell ist die Einrichtung nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Setup is unavailable for this firmware version.</source>
+        <translation>Für diese Firmware-Version ist die Einrichtung nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>This version is supported. Automatic setup requires Oxygen to read the firmware from the Kindle.</source>
+        <translation>Diese Version wird unterstützt. Für die automatische Einrichtung muss Oxygen die Firmware-Version vom Kindle auslesen.</translation>
+    </message>
+    <message>
         <source>USB · waiting for storage</source>
         <translation>USB · Warten auf Speicher</translation>
     </message>
@@ -780,6 +792,10 @@
     <message>
         <source>Offline</source>
         <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Entered from Device Info</source>
+        <translation>Aus der Geräteinfo übernommen</translation>
     </message>
     <message>
         <source>Pairing ID</source>
@@ -1310,6 +1326,10 @@
         <translation>%1 verbunden</translation>
     </message>
     <message>
+        <source>Enter firmware version</source>
+        <translation>Firmware-Version eingeben</translation>
+    </message>
+    <message>
         <source>Preview · %1</source>
         <translation>Vorschau · %1</translation>
     </message>
@@ -1324,6 +1344,29 @@
     <message>
         <source>Developer controls</source>
         <translation>Entwickleroptionen</translation>
+    </message>
+    <message>
+        <source>Setup unavailable</source>
+        <translation>Einrichtung nicht verfügbar</translation>
+    </message>
+</context>
+<context>
+    <name>MtpFirmwareEditor</name>
+    <message>
+        <source>Enter the firmware version shown in Settings → Device Options → Device Info on your Kindle.</source>
+        <translation>Gib die Firmware-Version ein, die auf deinem Kindle unter Einstellungen → Geräteoptionen → Geräteinfo steht.</translation>
+    </message>
+    <message>
+        <source>Save version</source>
+        <translation>Version speichern</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Edit firmware version</source>
+        <translation>Firmware-Version bearbeiten</translation>
     </message>
 </context>
 <context>
@@ -2057,12 +2100,24 @@
         <translation>Gib die vollständige Version mit Punkten ein, zum Beispiel 5.12.2.2. Gib nicht die Seriennummer oder Build-Nummer ein.</translation>
     </message>
     <message>
+        <source>Enter the full version shown in Device Info, for example 5.17.1.</source>
+        <translation>Gib die vollständige Version aus der Geräteinfo ein, zum Beispiel 5.17.1.</translation>
+    </message>
+    <message>
+        <source>Firmware entry is unavailable for this Kindle.</source>
+        <translation>Für diesen Kindle kann die Firmware-Version nicht eingegeben werden.</translation>
+    </message>
+    <message>
         <source>Oxygen does not support this model and firmware yet. Keep this firmware version to preserve future unlock options.</source>
         <translation>Oxygen unterstützt dieses Modell mit dieser Firmware noch nicht. Behalte diese Firmware-Version, um künftige Entsperrmöglichkeiten zu erhalten.</translation>
     </message>
     <message>
         <source>Ready to set up</source>
         <translation>Bereit zur Einrichtung</translation>
+    </message>
+    <message>
+        <source>Version %1 is the minimum for this Kindle over MTP. Check the version in Device Info.</source>
+        <translation>Für diesen Kindle ist bei einer MTP-Verbindung mindestens Version %1 erforderlich. Prüfe die Version in der Geräteinfo.</translation>
     </message>
     <message>
         <source>This firmware does not match the selected model. Check the version in Settings → Device Options → Device Info.</source>
