@@ -41,6 +41,7 @@ qt_add_executable(oxygen
     src/development/simulateddevice.cpp src/development/simulateddevice.h
     src/devices/sshconnection.cpp src/devices/sshconnection.h
     src/devices/sshshell.cpp src/devices/sshshell.h src/devices/shellchannel.h
+    src/devices/wifinetworks.cpp src/devices/wifinetworks.h
     src/terminal/shellsession.cpp src/terminal/shellsession.h
     src/terminal/terminalview.cpp src/terminal/terminalview.h
     src/support/httpserver.cpp src/support/httpserver.h
