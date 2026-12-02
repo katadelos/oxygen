@@ -51,8 +51,7 @@ QString oxygenPairingSession(const QByteArray &metadata);
 QList<UsbKindle> connectedUsbKindles();
 QString usbKindleForDisk(const QByteArray &device);
 QString usbKindleConnectionForDisk(const QByteArray &device);
-// Storage profiles require real USB/SCSI ancestry and whole-device capacity.
-// They only identify devices whose USB serial is absent.
+// Identify a serial-less KT3 by USB/SCSI ancestry and whole-device capacity.
 KindleStorageModel
 usbKindleStorageModel(const QByteArray &device, const QByteArray &filesystem, const UsbKindle &usb);
 

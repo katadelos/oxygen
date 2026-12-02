@@ -292,66 +292,6 @@ UsbKindle linuxUsbKindleForDisk(const QByteArray &device)
 
 namespace
 {
-struct StorageModelProfile {
-    QString id, vendorId, productId, usbRevision;
-    QString scsiVendor, scsiModel, scsiRevision;
-    QStringList filesystems;
-    QString modelId;
-    qint64 minimumBytes = 0, maximumBytes = 0;
-};
-
-const QList<StorageModelProfile> &storageModelProfiles()
-{
-    static const auto profiles = [] {
-        QList<StorageModelProfile> result;
-        QFile file(":/data/kindle-heuristics.json");
-        if (!file.open(QIODevice::ReadOnly)) {
-            return result;
-        }
-        QJsonParseError error;
-        const auto document = QJsonDocument::fromJson(file.readAll(), &error);
-        if (error.error != QJsonParseError::NoError || !document.isObject()) {
-            return result;
-        }
-        QSet<QString> knownModels;
-        for (const auto &model : knownKindleModels()) {
-            knownModels.insert(model.id);
-        }
-        for (const auto &item : document.object().value("profiles").toArray()) {
-            const auto object = item.toObject();
-            const auto match = object.value("match").toObject();
-            StorageModelProfile profile;
-            profile.id = object.value("id").toString();
-            profile.vendorId = match.value("usbVendorId").toString();
-            profile.productId = match.value("usbProductId").toString();
-            profile.usbRevision = match.value("usbRevision").toString();
-            profile.scsiVendor = match.value("scsiVendor").toString();
-            profile.scsiModel = match.value("scsiModel").toString();
-            profile.scsiRevision = match.value("scsiRevision").toString();
-            profile.minimumBytes = match.value("minimumStorageBytes").toInteger();
-            profile.maximumBytes = match.value("maximumStorageBytes").toInteger();
-            for (const auto &value : match.value("filesystems").toArray()) {
-                profile.filesystems.append(value.toString());
-            }
-            profile.modelId = object.value("modelId").toString();
-            if (profile.id.isEmpty() || profile.vendorId != amazonVendorHex ||
-                profile.productId.isEmpty() || profile.usbRevision.isEmpty() ||
-                profile.scsiVendor.isEmpty() || profile.scsiModel.isEmpty() ||
-                profile.scsiRevision.isEmpty() || profile.minimumBytes <= 0 ||
-                profile.maximumBytes < profile.minimumBytes || profile.filesystems.isEmpty() ||
-                !knownModels.contains(profile.modelId)) {
-                continue;
-            }
-            result.append(profile);
-        }
-        return result;
-    }();
-    return profiles;
-}
-} // namespace
-
-namespace
-{
 #ifdef Q_OS_MACOS
 UsbKindle macUsbKindle(io_service_t entry)
 {
@@ -457,11 +397,16 @@ QString usbKindleConnectionForDisk(const QByteArray &device)
 KindleStorageModel
 usbKindleStorageModel(const QByteArray &device, const QByteArray &filesystem, const UsbKindle &usb)
 {
-    KindleStorageModel result;
 #if defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
+    // Some KT3s omit their serial when exporting USB storage.
     if (usb.serialPresent || !usb.modelId.isEmpty() || usb.id.isEmpty() ||
+        usb.vendorId != amazonVendorHex || usb.productId != "0004" || usb.usbRevision != "0310") {
+        return {};
+    }
+    const auto format = filesystem.toLower();
+    if ((format != "vfat" && format != "msdos" && format != "exfat") ||
         !device.startsWith("/dev/") || usbKindleForDisk(device) != usb.id) {
-        return result;
+        return {};
     }
     qint64 storageBytes = 0;
     QString vendor;
@@ -499,57 +444,50 @@ usbKindleStorageModel(const QByteArray &device, const QByteArray &filesystem, co
     }
 #else
     if (usb.busNumber == 0 || usb.deviceAddress == 0)
-        return result;
+        return {};
     struct stat info{};
     if (::stat(device.constData(), &info) != 0 || !S_ISBLK(info.st_mode))
-        return result;
+        return {};
     const QString link =
         QStringLiteral("/sys/dev/block/%1:%2").arg(major(info.st_rdev)).arg(minor(info.st_rdev));
     QString disk = QFileInfo(link).canonicalFilePath();
     if (!disk.startsWith("/sys/devices/"))
-        return result;
+        return {};
     // Linux reports block size in 512-byte sectors, including on devices whose
     // logical sector size differs. Use the whole exported LUN, not filesystem
     // free space, FAT overhead, or one partition's capacity.
     if (QFileInfo::exists(disk + "/partition"))
         disk = QFileInfo(disk).path();
     if (QFileInfo::exists(disk + "/partition") || sysfsText(disk, "dev").isEmpty())
-        return result;
+        return {};
     bool validSize = false;
     const quint64 sectors = sysfsText(disk, "size").toULongLong(&validSize);
     constexpr quint64 sectorBytes = 512;
     if (!validSize || sectors == 0 ||
         sectors > quint64(std::numeric_limits<qint64>::max()) / sectorBytes)
-        return result;
+        return {};
     storageBytes = qint64(sectors * sectorBytes);
     const QString scsi = QFileInfo(disk + "/device").canonicalFilePath();
     if (!scsi.startsWith("/sys/devices/") || !disk.startsWith(scsi + '/'))
-        return result;
+        return {};
     vendor = sysfsText(scsi, "vendor");
     model = sysfsText(scsi, "model");
     revision = sysfsText(scsi, "rev");
 #endif
-    for (const auto &profile : storageModelProfiles()) {
-        if (usb.vendorId != profile.vendorId || usb.productId != profile.productId ||
-            usb.usbRevision != profile.usbRevision || vendor != profile.scsiVendor ||
-            model != profile.scsiModel || revision != profile.scsiRevision ||
-            !profile.filesystems.contains(QString::fromLatin1(filesystem).toLower()) ||
-            storageBytes < profile.minimumBytes || storageBytes > profile.maximumBytes) {
-            continue;
-        }
-        result.modelId = profile.modelId;
-        result.evidence = profile.id;
-        result.storageBytes = storageBytes;
-        break;
+    if (vendor != "Kindle" || model != "Internal Storage" || revision != "0310" ||
+        storageBytes < 2'800'000'000LL || storageBytes > 3'700'000'000LL ||
+        kindleModelLabel(QStringLiteral("KT3")).isEmpty()) {
+        return {};
     }
     // A detach or replacement during the metadata reads invalidates the match.
     if (usbKindleForDisk(device) != usb.id) {
         return {};
     }
+    return {QStringLiteral("KT3"), QStringLiteral("heisenberg-usb-storage"), storageBytes};
 #else
     Q_UNUSED(device);
     Q_UNUSED(filesystem);
     Q_UNUSED(usb);
+    return {};
 #endif
-    return result;
 }
