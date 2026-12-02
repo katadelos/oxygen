@@ -56,6 +56,10 @@
         <translation>App-Downloads werden vorbereitet…</translation>
     </message>
     <message>
+        <source>Reconnect the paired Kindle and try again.</source>
+        <translation>Verbinde den gekoppelten Kindle erneut und versuche es noch einmal.</translation>
+    </message>
+    <message>
         <source>Preparing unlock bundle…</source>
         <translation>Entsperrpaket wird vorbereitet…</translation>
     </message>
@@ -478,6 +482,13 @@
     </message>
 </context>
 <context>
+    <name>ConfirmDialog</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+</context>
+<context>
     <name>CreditsPage</name>
     <message>
         <source>About Oxygen</source>
@@ -680,6 +691,18 @@
         <source>Reconnect the paired Kindle and try again.</source>
         <translation>Verbinde den gekoppelten Kindle erneut und versuche es noch einmal.</translation>
     </message>
+    <message>
+        <source>Reconnect your paired Kindle to open a shell.</source>
+        <translation>Verbinde deinen gekoppelten Kindle erneut, um eine Shell zu öffnen.</translation>
+    </message>
+    <message>
+        <source>Reading networks was interrupted.</source>
+        <translation>Das Lesen der Netzwerke wurde unterbrochen.</translation>
+    </message>
+    <message>
+        <source>Adding the network was interrupted.</source>
+        <translation>Das Hinzufügen des Netzwerks wurde unterbrochen.</translation>
+    </message>
 </context>
 <context>
     <name>DeviceMounter</name>
@@ -777,6 +800,14 @@
     <message>
         <source>Forget device</source>
         <translation>Gerät vergessen</translation>
+    </message>
+    <message>
+        <source>Wi-Fi networks</source>
+        <translation>WLAN-Netzwerke</translation>
+    </message>
+    <message>
+        <source>Connect this Kindle over SSH to manage its networks.</source>
+        <translation>Verbinde diesen Kindle über SSH, um seine Netzwerke zu verwalten.</translation>
     </message>
     <message>
         <source>Forget %1?</source>
@@ -1897,6 +1928,52 @@
     </message>
 </context>
 <context>
+    <name>ShellPage</name>
+    <message>
+        <source>Close shell</source>
+        <translation>Shell schließen</translation>
+    </message>
+    <message>
+        <source>New shell</source>
+        <translation>Neue Shell</translation>
+    </message>
+    <message>
+        <source>Connect a paired Kindle</source>
+        <translation>Gekoppelten Kindle verbinden</translation>
+    </message>
+    <message>
+        <source>The shell is available with a real Kindle connected over SSH.</source>
+        <translation>Die Shell ist verfügbar, wenn ein echter Kindle über SSH verbunden ist.</translation>
+    </message>
+    <message>
+        <source>Open Oxygen in your Kindle library, then connect the USB cable to start a shell.</source>
+        <translation>Öffne Oxygen in deiner Kindle-Bibliothek und schließe das USB-Kabel an, um eine Shell zu starten.</translation>
+    </message>
+    <message>
+        <source>Kindle terminal</source>
+        <translation>Kindle-Terminal</translation>
+    </message>
+    <message>
+        <source>Opening shell…</source>
+        <translation>Shell wird geöffnet…</translation>
+    </message>
+</context>
+<context>
+    <name>ShellSession</name>
+    <message>
+        <source>The Kindle disconnected.</source>
+        <translation>Die Verbindung zum Kindle wurde getrennt.</translation>
+    </message>
+    <message>
+        <source>Shell closed.</source>
+        <translation>Shell geschlossen.</translation>
+    </message>
+    <message>
+        <source>The input buffer is full. Try a smaller paste.</source>
+        <translation>Der Eingabepuffer ist voll. Füge einen kürzeren Text ein.</translation>
+    </message>
+</context>
+<context>
     <name>Sidebar</name>
     <message>
         <source>Apps</source>
@@ -1905,6 +1982,25 @@
     <message>
         <source>Devices</source>
         <translation>Geräte</translation>
+    </message>
+    <message>
+        <source>Shell</source>
+        <translation>Shell</translation>
+    </message>
+</context>
+<context>
+    <name>SshShell</name>
+    <message>
+        <source>Could not open the Kindle shell.</source>
+        <translation>Die Kindle-Shell konnte nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>The Kindle shell connection was interrupted.</source>
+        <translation>Die Verbindung zur Kindle-Shell wurde unterbrochen.</translation>
+    </message>
+    <message>
+        <source>Could not resize the Kindle shell.</source>
+        <translation>Die Größe der Kindle-Shell konnte nicht geändert werden.</translation>
     </message>
 </context>
 <context>
@@ -2006,6 +2102,132 @@
     <message>
         <source>Offline unlock. Oxygen prepares the browser so opening it starts the unlock.</source>
         <translation>Offline-Entsperrung. Oxygen bereitet den Browser so vor, dass beim Öffnen die Entsperrung beginnt.</translation>
+    </message>
+</context>
+<context>
+    <name>WifiNetworks</name>
+    <message>
+        <source>Enter a network name of 1 to 32 bytes without control characters.</source>
+        <translation>Gib einen Netzwerknamen mit 1 bis 32 Byte ohne Steuerzeichen ein.</translation>
+    </message>
+    <message>
+        <source>Choose a supported security type.</source>
+        <translation>Wähle einen unterstützten Sicherheitstyp.</translation>
+    </message>
+    <message>
+        <source>Enter an 8–63 byte password or a 64-digit hexadecimal key.</source>
+        <translation>Gib ein Passwort mit 8 bis 63 Byte oder einen 64-stelligen Hexadezimalschlüssel ein.</translation>
+    </message>
+    <message>
+        <source>Could not read the Kindle’s Wi-Fi networks.</source>
+        <translation>Die WLAN-Netzwerke des Kindle konnten nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>This network is already saved on the Kindle.</source>
+        <translation>Dieses Netzwerk ist bereits auf dem Kindle gespeichert.</translation>
+    </message>
+    <message>
+        <source>The Kindle could not save this network.</source>
+        <translation>Der Kindle konnte dieses Netzwerk nicht speichern.</translation>
+    </message>
+</context>
+<context>
+    <name>WifiPage</name>
+    <message>
+        <source>Saved %1 on your Kindle.</source>
+        <translation>%1 wurde auf deinem Kindle gespeichert.</translation>
+    </message>
+    <message>
+        <source>The Kindle accepted the network. Refresh to check whether it was saved.</source>
+        <translation>Der Kindle hat das Netzwerk angenommen. Aktualisiere die Liste, um zu prüfen, ob es gespeichert wurde.</translation>
+    </message>
+    <message>
+        <source>Add network</source>
+        <translation>Netzwerk hinzufügen</translation>
+    </message>
+    <message>
+        <source>Reading Wi-Fi networks…</source>
+        <translation>WLAN-Netzwerke werden gelesen…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Saved networks</source>
+        <translation>Gespeicherte Netzwerke</translation>
+    </message>
+    <message>
+        <source>No saved networks.</source>
+        <translation>Keine gespeicherten Netzwerke.</translation>
+    </message>
+    <message>
+        <source>Nearby networks</source>
+        <translation>Netzwerke in der Nähe</translation>
+    </message>
+    <message>
+        <source>Turn on Wi-Fi on your Kindle to see nearby networks.</source>
+        <translation>Schalte WLAN auf deinem Kindle ein, um Netzwerke in der Nähe zu sehen.</translation>
+    </message>
+    <message>
+        <source>The Kindle could not scan for networks.</source>
+        <translation>Der Kindle konnte nicht nach Netzwerken suchen.</translation>
+    </message>
+    <message>
+        <source>No other networks found.</source>
+        <translation>Keine weiteren Netzwerke gefunden.</translation>
+    </message>
+    <message>
+        <source>Scanning…</source>
+        <translation>Suche läuft…</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>Unsupported security</source>
+        <translation>Nicht unterstützte Sicherheit</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Offen</translation>
+    </message>
+    <message>
+        <source>Secured</source>
+        <translation>Gesichert</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add %1</source>
+        <translation>%1 hinzufügen</translation>
+    </message>
+    <message>
+        <source>Network name</source>
+        <translation>Netzwerkname</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>Sicherheit</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Passwort</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>Wird gespeichert…</translation>
+    </message>
+    <message>
+        <source>Save network</source>
+        <translation>Netzwerk speichern</translation>
     </message>
 </context>
 <context>
