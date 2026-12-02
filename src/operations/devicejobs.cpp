@@ -2,6 +2,7 @@
 
 #include "development/simulateddevice.h"
 #include "devices/deviceejector.h"
+#include "devices/wifinetworks.h"
 #include "fillerstorage.h"
 #include "gold/artifactservice.h"
 #include "payloadtransfer.h"
@@ -673,6 +674,58 @@ bool DeviceJobs::filler(FillerStatus::Action action, const DeviceInfo &device)
 {
     return (action == Filler::Action::Inspect || Filler::writesStorage(action)) &&
            m_private->startFiller(action, device);
+}
+
+void DeviceJobs::readWifi(const QString &peer, bool scan)
+{
+    auto networks = std::make_shared<QVariantMap>();
+    runAgent(
+        [this, peer, scan, networks](AgentClient &agent) {
+            *networks = m_private->simulation
+                            ? m_private->simulation->wifiNetworks(peer)
+                            : WifiNetworks::read(agent.pairedTransport(peer), scan);
+        },
+        [this, peer, networks](const StorageOutcome &outcome) {
+            emit wifiRead(peer,
+                          *networks,
+                          outcome.cancelled ? tr("Reading networks was interrupted.")
+                                            : outcome.error);
+        });
+}
+
+QString DeviceJobs::wifiValidationError(const QString &ssid,
+                                        const QString &security,
+                                        const QString &password) const
+{
+    return WifiNetworks::validationError(ssid, security, password);
+}
+
+void DeviceJobs::addWifi(const QString &peer,
+                         const QString &ssid,
+                         const QString &security,
+                         const QString &password)
+{
+    auto networks = std::make_shared<QVariantMap>();
+    runAgent(
+        [this, peer, ssid, security, password, networks](AgentClient &agent) {
+            if (m_private->simulation) {
+                const auto error = WifiNetworks::validationError(ssid, security, password);
+                if (!error.isEmpty())
+                    throw StorageFailure{error};
+                m_private->simulation->addWifiNetwork(peer, ssid, security);
+                *networks = m_private->simulation->wifiNetworks(peer);
+            } else {
+                *networks =
+                    WifiNetworks::add(agent.pairedTransport(peer), ssid, security, password);
+            }
+        },
+        [this, peer, ssid, networks](const StorageOutcome &outcome) {
+            emit wifiAdded(peer,
+                           ssid,
+                           *networks,
+                           outcome.cancelled ? tr("Adding the network was interrupted.")
+                                             : outcome.error);
+        });
 }
 
 void DeviceJobs::cancel()

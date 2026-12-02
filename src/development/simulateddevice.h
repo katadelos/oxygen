@@ -25,6 +25,8 @@ class SimulatedDevice final : public AgentTransport
     void setSetup(const SetupRequest &setup);
     bool available() const override;
     void setConnected(bool connected);
+    QVariantMap wifiNetworks(const QString &peer) const;
+    void addWifiNetwork(const QString &peer, const QString &ssid, const QString &security);
     void setCancellation(std::shared_ptr<std::atomic_bool> cancelled) override;
     void generateKey(const QString &privatePath) override;
     QByteArray scanHost(const QString &host) override;
@@ -54,6 +56,7 @@ class SimulatedDevice final : public AgentTransport
     QByteArray m_hostKey;
     AgentStatus m_agent;
     QString m_commandError;
+    QHash<QString, QVariantList> m_wifiProfiles;
     bool m_available = true;
     bool m_connected = false;
 };

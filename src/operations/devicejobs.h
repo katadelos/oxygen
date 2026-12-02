@@ -41,6 +41,14 @@ class DeviceJobs final : public QObject
 
     ShellSession *shell() { return &m_shell; }
 
+    Q_INVOKABLE void readWifi(const QString &peer, bool scan);
+    Q_INVOKABLE void addWifi(const QString &peer,
+                             const QString &ssid,
+                             const QString &security,
+                             const QString &password);
+    Q_INVOKABLE QString wifiValidationError(const QString &ssid,
+                                            const QString &security,
+                                            const QString &password) const;
     QString writingDevice() const;
     DeviceJobs(bool physical, DeviceSession &devices, QObject *parent = nullptr);
     ~DeviceJobs() override;
@@ -68,6 +76,11 @@ class DeviceJobs final : public QObject
     void agentChanged();
     void pairedDevicesChanged();
     void busyChanged();
+    void wifiRead(const QString &peer, const QVariantMap &networks, const QString &error);
+    void wifiAdded(const QString &peer,
+                   const QString &ssid,
+                   const QVariantMap &networks,
+                   const QString &error);
 
   private:
     struct Private;

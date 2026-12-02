@@ -257,6 +257,39 @@ StorageAccess &SimulatedDevice::storage()
     return *m_storage;
 }
 
+QVariantMap SimulatedDevice::wifiNetworks(const QString &peer) const
+{
+    if (!m_available || peer.isEmpty() || m_agent.session != peer)
+        throw StorageFailure{AgentClient::tr("Reconnect the paired Kindle and try again.")};
+    const auto saved = m_wifiProfiles.value(peer);
+    QVariantList nearby;
+    for (const auto &name : {QStringLiteral("Library Wi-Fi"), QStringLiteral("Guest Wi-Fi")}) {
+        const bool known = std::any_of(saved.begin(), saved.end(), [&name](const QVariant &entry) {
+            return entry.toMap().value("ssid").toString() == name;
+        });
+        if (!known)
+            nearby.append(QVariantMap{{"ssid", name},
+                                      {"security", name == "Guest Wi-Fi" ? "open" : "wpa2"},
+                                      {"supported", true},
+                                      {"connected", false}});
+    }
+    return {{"saved", saved}, {"nearby", nearby}, {"scanState", "ready"}};
+}
+
+void SimulatedDevice::addWifiNetwork(const QString &peer,
+                                     const QString &ssid,
+                                     const QString &security)
+{
+    const auto saved = wifiNetworks(peer).value("saved").toList();
+    for (const auto &entry : saved) {
+        if (entry.toMap().value("ssid").toString() == ssid)
+            throw StorageFailure{QCoreApplication::translate(
+                "WifiNetworks", "This network is already saved on the Kindle.")};
+    }
+    m_wifiProfiles[peer].append(QVariantMap{
+        {"ssid", ssid}, {"security", security}, {"supported", true}, {"connected", false}});
+}
+
 void SimulatedDevice::setFixture(const DeviceFixture &fixture)
 {
     m_agent = fixture.agent;
