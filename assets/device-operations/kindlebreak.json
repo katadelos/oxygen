@@ -5,7 +5,6 @@
   "steps": [
     {
       "id": "prepare",
-      "prompt": "copy-setup-files",
       "verification": {
         "type": "gold-staged"
       },
@@ -18,7 +17,6 @@
     },
     {
       "id": "eject",
-      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {
         "type": "disconnected"
@@ -26,8 +24,8 @@
       "autoAdvance": true
     },
     {
-      "id": "browser",
-      "prompt": "open-browser",
+      "id": "confirm-on-device",
+      "title": "Open Experimental Browser",
       "body": "Open Experimental Browser from the Kindle menu. Your Kindle will restart and begin setup. Wait until it asks you to connect USB.",
       "buttonLabel": "Ready to reconnect",
       "help": "The browser may freeze before restarting. Setup can take several minutes. Application Error or Collecting Debug Info messages can appear during the restart. If the page opens normally, enable JavaScript and images in the browser settings, then reopen Experimental Browser."

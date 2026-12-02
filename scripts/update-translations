@@ -34,9 +34,10 @@ def visit(value):
             visit(item)
 
 
-recipes = list((root / 'recipes/unlocks').glob('*.json'))
-recipes.extend(args.data_dir / 'recipes' / name for name in
-               ('prepare.json', 'setup.json', 'tools.json', 'device-prompts.json'))
+data_recipes = args.data_dir / 'recipes'
+recipes = [data_recipes / name for name in ('prepare.json', 'setup.json', 'tools.json')]
+for operations in sorted((root / 'assets/device-operations').glob('*.json')):
+    recipes.extend((operations, data_recipes / 'unlocks' / operations.name))
 for path in recipes:
     visit(json.loads(path.read_text()))
 for method in json.loads((args.data_dir / 'unlock-methods.json').read_text())['methods']:

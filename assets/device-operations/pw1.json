@@ -5,7 +5,6 @@
   "steps": [
     {
       "id": "prepare",
-      "prompt": "copy-setup-files",
       "operation": "stage-gold",
       "verification": {"type": "gold-staged"},
       "autoAdvance": true,
@@ -13,14 +12,13 @@
     },
     {
       "id": "eject",
-      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {"type": "disconnected"},
       "autoAdvance": true
     },
     {
-      "id": "browser",
-      "prompt": "open-browser",
+      "id": "confirm-on-device",
+      "title": "Open Experimental Browser",
       "body": "Open Experimental Browser from the Kindle menu. Wait until setup asks you to connect USB.",
       "buttonLabel": "Ready to reconnect",
       "help": "Keep USB disconnected while setup runs. The browser may pause before the setup screen appears. If setup does not start, close and reopen Experimental Browser."

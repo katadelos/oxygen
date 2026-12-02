@@ -17,18 +17,22 @@ namespace
 constexpr qint64 downloadLimit = 1024 * 1024;
 constexpr qint64 expandedLimit = 4 * downloadLimit;
 constexpr QLatin1StringView archiveRoot("oxygen-data-main/");
-const QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
-                            "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
-                            "recipes/tools.json", "recipes/device-prompts.json"};
 QJsonObject catalogs;
 } // namespace
 
 QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
 {
     error = CatalogData::tr("The Oxygen catalog archive is damaged or incomplete.");
+    const auto methods = QDir(DeviceOperationsDirectory).entryList({"*.json"}, QDir::Files);
+    QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
+                          "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
+                          "recipes/tools.json"};
+    for (const auto &file : methods) {
+        fileNames.append("recipes/unlocks/" + file);
+    }
     const std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(),
                                                                         archive_read_free);
-    if (bytes.isEmpty() || bytes.size() > downloadLimit || !reader ||
+    if (methods.isEmpty() || bytes.isEmpty() || bytes.size() > downloadLimit || !reader ||
         archive_read_support_filter_gzip(reader.get()) != ARCHIVE_OK ||
         archive_read_support_format_tar(reader.get()) != ARCHIVE_OK ||
         archive_read_open_memory(reader.get(), bytes.constData(), size_t(bytes.size())) !=

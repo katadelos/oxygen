@@ -4,7 +4,6 @@
   "steps": [
     {
       "id": "copy",
-      "prompt": "copy-setup-files",
       "verification": {
         "type": "gold-staged"
       },
@@ -16,7 +15,6 @@
     },
     {
       "id": "eject",
-      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {
         "type": "disconnected"
@@ -24,8 +22,8 @@
       "autoAdvance": true
     },
     {
-      "id": "browser",
-      "prompt": "open-browser",
+      "id": "confirm-on-device",
+      "title": "Open Experimental Browser",
       "body": "Turn off Airplane Mode and connect to Wi-Fi. On your Kindle, open Menu → Experimental Browser and enter this address.",
       "buttonLabel": "Page is open",
       "help": "Some firmware places the browser under Settings → Device Options → Advanced. If the page does not load, check Wi-Fi, retype the address, then reload it.",
@@ -37,7 +35,6 @@
     },
     {
       "id": "complete",
-      "prompt": "run-unlock",
       "body": "Press Jailbreak on the Kindle’s page. Keep USB unplugged and Wi-Fi connected while gold installs. Continue when your Kindle asks you to connect it to your computer.",
       "buttonLabel": "Ready to reconnect",
       "help": "If the button does nothing, fully restart your Kindle and reopen the page. The installer temporarily disables touch and USB file transfers. If gold reports a failure, reconnect USB so its log can be inspected instead of continuing setup."

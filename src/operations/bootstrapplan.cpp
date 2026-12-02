@@ -22,12 +22,9 @@ struct RecipeContext {
     bool otaProtection;
 };
 
-QJsonArray recipe(const QString &name, int stage)
+QJsonArray deviceOperations(const QString &name)
 {
-    if (stage != OperationStage::Unlock) {
-        return CatalogData::document("recipes/" + name + ".json").value("steps").toArray();
-    }
-    QFile file(":/recipes/unlocks/" + name + ".json");
+    QFile file(CatalogData::DeviceOperationsDirectory + name + ".json");
     QJsonParseError error;
     if (!file.open(QIODevice::ReadOnly)) {
         throw StorageFailure{QStringLiteral("Could not read unlock recipe: %1").arg(name)};
@@ -66,33 +63,38 @@ bool canPreloadBrowser(const RecipeContext &context)
             (context.firmware == "5.16.5" && context.method.id == "winterbreak2"));
 }
 
-void deviceInstruction(Instruction &result, const QJsonObject &step, bool preload)
+void applyDeviceScreen(OperationStep &result,
+                       const QJsonObject &operation,
+                       const QJsonObject &screen,
+                       bool preload)
 {
-    if (step.contains("prompt")) {
-        const auto key = step["prompt"].toString();
-        const auto prompts = CatalogData::document(QStringLiteral("recipes/device-prompts.json"))
-                                 .value("prompts").toObject();
-        const auto prompt = prompts.value(key).toObject();
-        result.title = prompt.value("title").toString();
-        if (!step.contains("body")) {
-            result.body = prompt.value("body").toString();
-        }
-        if (result.title.isEmpty() || result.body.isEmpty()) {
-            throw StorageFailure{QStringLiteral("Incomplete device prompt: %1").arg(key)};
-        }
+    auto &text = result.instruction;
+    if (text.title.isEmpty()) {
+        text.title = screen.value("title").toString();
     }
-    result.deviceText = step["deviceText"].toString();
-    const auto action = step["action"].toObject();
-    result.actionLabel = action["label"].toString();
-    result.actionSurface = action["surface"].toString();
-    const auto browser = step["browserLaunch"].toObject();
+    if (text.body.isEmpty()) {
+        text.body = screen.value("body").toString();
+    }
+    if (text.title.isEmpty() || text.body.isEmpty()) {
+        throw StorageFailure{QStringLiteral("Missing text for device screen %1.").arg(text.id)};
+    }
+    text.deviceText = operation["deviceText"].toString();
+    const auto action = operation["action"].toObject();
+    text.actionLabel = action["label"].toString();
+    text.actionSurface = action["surface"].toString();
+    const auto browser = operation["browserLaunch"].toObject();
     if (!browser.isEmpty()) {
         if (preload) {
-            result.body = browser["preparedBody"].toString();
-            result.help = browser["preparedHelp"].toString();
+            text.body = browser["preparedBody"].toString();
+            text.help = browser["preparedHelp"].toString();
         } else {
-            result.deviceText = browser["url"].toString();
+            text.deviceText = browser["url"].toString();
         }
+    }
+    if (preload) {
+        const auto state = operation["browserState"].toObject();
+        result.browserUrl = state["url"].toString();
+        result.clearBrowserLog = state["clearKindleBreakLog"].toBool();
     }
 }
 
@@ -120,95 +122,70 @@ StepAction action(const QJsonObject &step, int stage)
         return found->action;
     }
     const auto verification = step["verification"].toObject().value("type");
-    if (bundled && (!step["downloads"].toArray().isEmpty() || verification == "files")) {
-        return StepAction::CopyFiles;
-    }
     return verification == "connected" ? StepAction::WaitStorage : StepAction::Manual;
 }
 
-OperationStep decode(const QString &name, int stage, const QJsonObject &entry, bool preload)
+Instruction instruction(const QString &name, const QJsonObject &entry)
+{
+    Instruction text;
+    text.id = name + ':' + entry["id"].toString();
+    text.title = entry["title"].toString();
+    text.body = entry["body"].toString();
+    text.help = entry["help"].toString();
+    text.buttonLabel = entry["buttonLabel"].toString();
+    return text;
+}
+
+OperationStep operationStep(const QString &name, int stage, const QJsonObject &entry)
 {
     OperationStep result;
-    const bool bundled = stage == OperationStage::Unlock;
-    const auto id = entry["id"].toString();
-    auto &instruction = result.instruction;
-    instruction.id = name + ':' + id;
-    instruction.title = entry["title"].toString();
-    instruction.body = entry["body"].toString();
-    instruction.help = entry["help"].toString();
-    instruction.buttonLabel = entry["buttonLabel"].toString();
-    if (bundled) {
-        deviceInstruction(instruction, entry, preload);
-    }
-    if (id.isEmpty() || instruction.title.isEmpty()) {
-        throw StorageFailure{
-            QStringLiteral("An unlock recipe step needs an id and title: %1").arg(name)};
-    }
     result.stage = stage;
+    result.instruction = instruction(name, entry);
     result.action = action(entry, stage);
     result.automatic = entry["autoAdvance"].toBool();
-    if (!bundled) {
-        return result;
-    }
-    if (preload) {
-        const auto browser = entry["browserState"].toObject();
-        result.browserUrl = browser["url"].toString();
-        result.clearBrowserLog = browser["clearKindleBreakLog"].toBool();
-    }
-    for (const auto &value : entry["downloads"].toArray()) {
-        const auto download = value.toObject();
-        Payload payload{download["url"].toString(), download["destination"].toString(), {}};
-        for (const auto &item : download["entries"].toArray()) {
-            const auto file = item.toObject();
-            payload.entries.append(
-                PayloadFile{file["member"].toString(), file["destination"].toString()});
-        }
-        result.payloads.append(payload);
-    }
-    for (const auto &value : entry["verification"].toObject()["files"].toArray()) {
-        const auto file = value.toObject();
-        result.expectedFiles.append(
-            ExpectedFile{file["path"].toString(), file["minimumBytes"].toInteger()});
-    }
     return result;
 }
 
-QString substitute(QString text, const RecipeContext &context)
+void appendNotes(QList<OperationStep> &result, const QString &name, const QJsonArray &notes)
 {
-    return text.replace("{model}", context.model).replace("{firmware}", context.firmware);
-}
-
-void resolvePaths(OperationStep &step, const RecipeContext &context)
-{
-    for (auto &payload : step.payloads) {
-        payload.url = substitute(payload.url, context);
-        payload.destination = substitute(payload.destination, context);
-        for (auto &entry : payload.entries) {
-            entry.source = substitute(entry.source, context);
-            entry.destination = substitute(entry.destination, context);
-        }
-    }
-    for (auto &file : step.expectedFiles) {
-        file.path = substitute(file.path, context);
+    for (const auto &value : notes) {
+        OperationStep page;
+        page.stage = OperationStage::Unlock;
+        page.instruction = instruction(name, value.toObject());
+        result.append(page);
     }
 }
 
-void appendRecipe(QList<OperationStep> &result,
-                  const QString &name,
-                  int stage,
-                  const RecipeContext &context)
+void appendDeviceRecipe(QList<OperationStep> &result, const RecipeContext &context)
 {
-    const bool preload = stage == OperationStage::Unlock && canPreloadBrowser(context);
-    for (const auto &value : recipe(name, stage)) {
-        const auto entry = value.toObject();
-        if (!included(entry, context)) {
+    const auto &name = context.method.id;
+    const auto recipe = CatalogData::document("recipes/unlocks/" + name + ".json");
+    const auto screens = recipe.value("steps").toObject();
+    const bool preload = canPreloadBrowser(context);
+    for (const auto &value : deviceOperations(name)) {
+        const auto operation = value.toObject();
+        if (!included(operation, context)) {
             continue;
         }
-        auto step = decode(name, stage, entry, preload);
-        if (stage == OperationStage::Unlock) {
-            resolvePaths(step, context);
-        }
+        const auto id = operation.value("id").toString();
+        const auto screen = screens.value(id).toObject();
+        auto step = operationStep(name, OperationStage::Unlock, operation);
+        applyDeviceScreen(step, operation, screen, preload);
+        appendNotes(result, name, screen.value("before").toArray());
         result.append(step);
+        appendNotes(result, name, screen.value("after").toArray());
+    }
+}
+
+void appendCommonRecipe(QList<OperationStep> &result, int stage, const RecipeContext &context)
+{
+    const auto name = OperationStage::id(stage);
+    const auto steps = CatalogData::document("recipes/" + name + ".json").value("steps").toArray();
+    for (const auto &value : steps) {
+        const auto entry = value.toObject();
+        if (included(entry, context)) {
+            result.append(operationStep(name, stage, entry));
+        }
     }
 }
 
@@ -241,14 +218,11 @@ bootstrapPlan(const SelectionModel &selection, StorageTransport transport, QStri
                                 selection.selectedTools(),
                                 transport,
                                 selection.otaStatus() != "retired" && !selection.skipFiller()};
-    const QList<QPair<QString, int>> recipes{{"prepare", OperationStage::Prepare},
-                                             {method.id, OperationStage::Unlock},
-                                             {"setup", OperationStage::Setup},
-                                             {"tools", OperationStage::Tools}};
     try {
-        for (const auto &[name, stage] : recipes) {
-            appendRecipe(result, name, stage, context);
-        }
+        appendCommonRecipe(result, OperationStage::Prepare, context);
+        appendDeviceRecipe(result, context);
+        appendCommonRecipe(result, OperationStage::Setup, context);
+        appendCommonRecipe(result, OperationStage::Tools, context);
     } catch (const StorageFailure &failure) {
         if (error) {
             *error = failure.message;
@@ -312,8 +286,8 @@ QList<OperationStep> agentSetupPlan(const AgentStatus &agent,
                                 transport,
                                 UnlockCatalog::otaStatus(agent.model) != "retired" && !skipFiller};
     try {
-        appendRecipe(result, "setup", OperationStage::Setup, context);
-        appendRecipe(result, "tools", OperationStage::Tools, context);
+        appendCommonRecipe(result, OperationStage::Setup, context);
+        appendCommonRecipe(result, OperationStage::Tools, context);
         result.removeIf([&agent](const OperationStep &step) {
             return step.action == StepAction::ConnectAgent ||
                    (step.action == StepAction::InstallApps && agent.appsInstalled);

@@ -5,21 +5,19 @@
   "steps": [
     {
       "id": "prepare",
-      "prompt": "copy-setup-files",
       "operation": "stage-gold",
       "verification": {"type": "gold-staged"},
       "autoAdvance": true
     },
     {
       "id": "eject",
-      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {"type": "disconnected"},
       "autoAdvance": true
     },
     {
-      "id": "open",
-      "prompt": "open-setup-book",
+      "id": "confirm-on-device",
+      "title": "Open the setup book",
       "body": "Use the five-way controller to open Gold Setup K4 from Home. Wait until setup asks you to connect USB.",
       "buttonLabel": "Ready to reconnect",
       "help": "Keep USB disconnected while setup runs. If the book is missing, return to Home and wait for the library to refresh."

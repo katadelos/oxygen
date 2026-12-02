@@ -3,7 +3,6 @@
 #include "devices/kindleusb.h"
 #include "unlockcatalog.h"
 
-#include <QDir>
 #include <QFile>
 #include <QHash>
 #include <QJsonArray>
@@ -196,58 +195,86 @@ bool validRecipe(const QString &path, const QJsonObject &data)
     return required.isEmpty();
 }
 
-bool validPrompts(const QJsonObject &data)
+bool validNotes(const QJsonValue &value, QSet<QString> &ids)
 {
-    const auto prompts = data.value("prompts").toObject();
-    if (data.size() != 1 || prompts.isEmpty()) {
+    if (!value.isArray()) {
         return false;
     }
-    for (auto it = prompts.begin(); it != prompts.end(); ++it) {
-        const auto text = it.value().toObject();
-        if (!validId(it.key()) || !text.contains("title")) {
+    static const QStringList fields{"id", "title", "body", "help", "buttonLabel"};
+    for (const auto &item : value.toArray()) {
+        const auto note = item.toObject();
+        const auto id = note.value("id").toString();
+        if (!validId(id) || ids.contains(id) ||
+            note.value("title").toString().trimmed().isEmpty()) {
             return false;
         }
-        for (auto field = text.begin(); field != text.end(); ++field) {
-            if ((field.key() != "title" && field.key() != "body") ||
-                field.value().toString().isEmpty()) {
+        ids.insert(id);
+        for (auto field = note.begin(); field != note.end(); ++field) {
+            if (!fields.contains(field.key()) || !field.value().isString()) {
                 return false;
             }
         }
     }
+    return true;
+}
 
-    // Bundled device steps own their prompt references and may provide their own body.
-    const QDir directory(":/recipes/unlocks");
-    const auto files = directory.entryList({"*.json"}, QDir::Files);
-    for (const auto &name : files) {
-        QFile file(directory.filePath(name));
-        if (!file.open(QIODevice::ReadOnly)) {
-            return false;
-        }
-        const auto recipe = QJsonDocument::fromJson(file.readAll()).object();
-        const auto steps = recipe.value("steps").toArray();
-        if (steps.isEmpty()) {
-            return false;
-        }
-        for (const auto &item : steps) {
-            const auto step = item.toObject();
-            if (step.contains("prompt")) {
-                const auto prompt = prompts.value(step.value("prompt").toString()).toObject();
-                const auto body = step.contains("body") ? step.value("body") : prompt.value("body");
-                if (prompt.isEmpty() || body.toString().isEmpty()) {
-                    return false;
-                }
+bool validScreen(const QJsonObject &screen, const QJsonObject &operation, QSet<QString> &ids)
+{
+    for (auto field = screen.begin(); field != screen.end(); ++field) {
+        const auto key = field.key();
+        if (key == "before" || key == "after") {
+            if (!validNotes(field.value(), ids)) {
+                return false;
             }
+        } else if ((key != "title" && key != "body") || operation.contains(key) ||
+                   field.value().toString().trimmed().isEmpty()) {
+            return false;
         }
     }
-    return !files.isEmpty();
+    for (const auto *key : {"title", "body"}) {
+        if (operation.value(key).toString().trimmed().isEmpty() && !screen.contains(key)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validDeviceRecipe(const QString &path, const QJsonObject &data)
+{
+    const auto method = data.value("id").toString();
+    auto screens = data.value("steps").toObject();
+    if (!validId(method) || path != "recipes/unlocks/" + method + ".json" || data.size() != 2 ||
+        screens.isEmpty()) {
+        return false;
+    }
+    QFile file(CatalogData::DeviceOperationsDirectory + method + ".json");
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const auto definition = QJsonDocument::fromJson(file.readAll()).object();
+    const auto operations = definition.value("steps").toArray();
+    if (definition.value("id") != method || operations.size() != screens.size()) {
+        return false;
+    }
+    const auto screenIds = screens.keys();
+    QSet<QString> ids(screenIds.begin(), screenIds.end());
+    for (const auto &item : operations) {
+        const auto operation = item.toObject();
+        const auto id = operation.value("id").toString();
+        const auto screen = screens.take(id);
+        if (!validId(id) || !screen.isObject() || !validScreen(screen.toObject(), operation, ids)) {
+            return false;
+        }
+    }
+    return screens.isEmpty();
 }
 
 } // namespace
 
 bool CatalogData::validDocument(const QString &name, const QJsonObject &data)
 {
-    if (name == "recipes/device-prompts.json") {
-        return validPrompts(data);
+    if (name.startsWith("recipes/unlocks/")) {
+        return validDeviceRecipe(name, data);
     }
     if (name.startsWith("recipes/")) {
         return validRecipe(name, data);

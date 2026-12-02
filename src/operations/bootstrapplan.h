@@ -5,7 +5,7 @@
 #include "devices/devicesession.h"
 #include "operationstatus.h"
 
-// Decode declarative recipes once into the operations understood by the controller.
+// Build the wizard from catalog pages and the selected method's installed device operations.
 QList<OperationStep> bootstrapPlan(const SelectionModel &selection,
                                    StorageTransport transport,
                                    QString *error = nullptr);
