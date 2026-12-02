@@ -36,8 +36,7 @@ def visit(value):
 
 data_recipes = args.data_dir / 'recipes'
 recipes = [data_recipes / name for name in ('prepare.json', 'setup.json', 'tools.json')]
-for operations in sorted((root / 'assets/device-operations').glob('*.json')):
-    recipes.extend((operations, data_recipes / 'unlocks' / operations.name))
+recipes.extend(sorted((data_recipes / 'unlocks').glob('*.json')))
 for path in recipes:
     visit(json.loads(path.read_text()))
 for method in json.loads((args.data_dir / 'unlock-methods.json').read_text())['methods']:

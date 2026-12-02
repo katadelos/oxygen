@@ -3,10 +3,8 @@
 #include "devices/kindleusb.h"
 #include "unlockcatalog.h"
 
-#include <QFile>
 #include <QHash>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
 #include <QVersionNumber>
@@ -94,7 +92,8 @@ bool validApp(const QJsonObject &app)
 
 bool validStepField(const QString &key, const QJsonValue &value, bool required)
 {
-    static const QStringList text{"id", "title", "body", "help", "buttonLabel", "operation"};
+    static const QStringList text{"id", "title", "body", "help", "buttonLabel", "operation",
+                                  "deviceText"};
     static const QStringList lists{"exceptMethods", "exceptMethodIds", "models", "exceptModels"};
     if (text.contains(key)) {
         return value.isString();
@@ -195,44 +194,22 @@ bool validRecipe(const QString &path, const QJsonObject &data)
     return required.isEmpty();
 }
 
-bool validNotes(const QJsonValue &value, QSet<QString> &ids)
+bool validBrowserState(const QJsonValue &value)
 {
-    if (!value.isArray()) {
-        return false;
-    }
-    static const QStringList fields{"id", "title", "body", "help", "buttonLabel"};
-    for (const auto &item : value.toArray()) {
-        const auto note = item.toObject();
-        const auto id = note.value("id").toString();
-        if (!validId(id) || ids.contains(id) ||
-            note.value("title").toString().trimmed().isEmpty()) {
-            return false;
-        }
-        ids.insert(id);
-        for (auto field = note.begin(); field != note.end(); ++field) {
-            if (!fields.contains(field.key()) || !field.value().isString()) {
-                return false;
-            }
-        }
-    }
-    return true;
+    const auto state = value.toObject();
+    return value.isObject() && !state.value("url").toString().trimmed().isEmpty() &&
+           (state.size() == 1 ||
+            (state.size() == 2 && state.value("clearKindleBreakLog").isBool()));
 }
 
-bool validScreen(const QJsonObject &screen, const QJsonObject &operation, QSet<QString> &ids)
+bool validBrowserLaunch(const QJsonValue &value)
 {
-    for (auto field = screen.begin(); field != screen.end(); ++field) {
-        const auto key = field.key();
-        if (key == "before" || key == "after") {
-            if (!validNotes(field.value(), ids)) {
-                return false;
-            }
-        } else if ((key != "title" && key != "body") || operation.contains(key) ||
-                   field.value().toString().trimmed().isEmpty()) {
-            return false;
-        }
+    const auto launch = value.toObject();
+    if (!value.isObject() || launch.size() != 3) {
+        return false;
     }
-    for (const auto *key : {"title", "body"}) {
-        if (operation.value(key).toString().trimmed().isEmpty() && !screen.contains(key)) {
+    for (const auto *key : {"url", "preparedBody", "preparedHelp"}) {
+        if (launch.value(key).toString().trimmed().isEmpty()) {
             return false;
         }
     }
@@ -242,31 +219,64 @@ bool validScreen(const QJsonObject &screen, const QJsonObject &operation, QSet<Q
 bool validDeviceRecipe(const QString &path, const QJsonObject &data)
 {
     const auto method = data.value("id").toString();
-    auto screens = data.value("steps").toObject();
-    if (!validId(method) || path != "recipes/unlocks/" + method + ".json" || data.size() != 2 ||
-        screens.isEmpty()) {
+    const auto steps = data.value("steps").toArray();
+    if (!validId(method) || path != "recipes/unlocks/" + method + ".json" ||
+        data.value("name").toString().trimmed().isEmpty() || !data.value("steps").isArray() ||
+        steps.size() < 3 ||
+        (data.size() != 3 &&
+         (data.size() != 4 || !data.value("offline").isBool()))) {
         return false;
     }
-    QFile file(CatalogData::DeviceOperationsDirectory + method + ".json");
-    if (!file.open(QIODevice::ReadOnly)) {
-        return false;
-    }
-    const auto definition = QJsonDocument::fromJson(file.readAll()).object();
-    const auto operations = definition.value("steps").toArray();
-    if (definition.value("id") != method || operations.size() != screens.size()) {
-        return false;
-    }
-    const auto screenIds = screens.keys();
-    QSet<QString> ids(screenIds.begin(), screenIds.end());
-    for (const auto &item : operations) {
-        const auto operation = item.toObject();
-        const auto id = operation.value("id").toString();
-        const auto screen = screens.take(id);
-        if (!validId(id) || !screen.isObject() || !validScreen(screen.toObject(), operation, ids)) {
+    QSet<QString> ids;
+    int staged = -1;
+    int ejected = -1;
+    for (int index = 0; index < steps.size(); ++index) {
+        const auto step = steps.at(index).toObject();
+        const auto id = step.value("id").toString();
+        if (!steps.at(index).isObject() || !validId(id) || ids.contains(id) ||
+            step.value("title").toString().trimmed().isEmpty() ||
+            step.value("body").toString().trimmed().isEmpty()) {
             return false;
         }
+        ids.insert(id);
+        const auto operation = step.value("operation").toString();
+        QString verification;
+        if (operation == "stage-gold" && staged < 0) {
+            staged = index;
+            verification = "gold-staged";
+        } else if (operation == "eject-device" && ejected < 0) {
+            ejected = index;
+            verification = "disconnected";
+        } else if (!operation.isEmpty()) {
+            return false;
+        }
+        if (!validVerification(step.value("verification"), verification)) {
+            return false;
+        }
+        for (auto field = step.begin(); field != step.end(); ++field) {
+            const auto key = field.key();
+            const auto value = field.value();
+            if (key == "browserState") {
+                if (operation != "stage-gold" || !validBrowserState(value)) {
+                    return false;
+                }
+            } else if (key == "browserLaunch") {
+                if (!operation.isEmpty() || !validBrowserLaunch(value)) {
+                    return false;
+                }
+            } else if (key == "action") {
+                const auto action = value.toObject();
+                if (!value.isObject() || action.size() != 2 ||
+                    action.value("label").toString().trimmed().isEmpty() ||
+                    action.value("surface").toString().trimmed().isEmpty()) {
+                    return false;
+                }
+            } else if (!validStepField(key, value, false)) {
+                return false;
+            }
+        }
     }
-    return screens.isEmpty();
+    return staged >= 0 && ejected > staged;
 }
 
 } // namespace

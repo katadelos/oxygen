@@ -5,7 +5,7 @@
 #include "devices/devicesession.h"
 #include "operationstatus.h"
 
-// Build the wizard from catalog pages and the selected method's installed device operations.
+// Build the wizard from the selected method's recipe and shared setup recipes.
 QList<OperationStep> bootstrapPlan(const SelectionModel &selection,
                                    StorageTransport transport,
                                    QString *error = nullptr);

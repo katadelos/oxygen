@@ -2,9 +2,11 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkReply>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -23,16 +25,12 @@ QJsonObject catalogs;
 QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
 {
     error = CatalogData::tr("The Oxygen catalog archive is damaged or incomplete.");
-    const auto methods = QDir(DeviceOperationsDirectory).entryList({"*.json"}, QDir::Files);
-    QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
-                          "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
-                          "recipes/tools.json"};
-    for (const auto &file : methods) {
-        fileNames.append("recipes/unlocks/" + file);
-    }
+    const QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
+                                "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
+                                "recipes/tools.json"};
     const std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(),
                                                                         archive_read_free);
-    if (methods.isEmpty() || bytes.isEmpty() || bytes.size() > downloadLimit || !reader ||
+    if (bytes.isEmpty() || bytes.size() > downloadLimit || !reader ||
         archive_read_support_filter_gzip(reader.get()) != ARCHIVE_OK ||
         archive_read_support_format_tar(reader.get()) != ARCHIVE_OK ||
         archive_read_open_memory(reader.get(), bytes.constData(), size_t(bytes.size())) !=
@@ -55,7 +53,8 @@ QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
             continue;
         }
         const auto name = path.mid(archiveRoot.size());
-        if (!fileNames.contains(name)) {
+        if (!fileNames.contains(name) &&
+            !(name.startsWith("recipes/unlocks/") && name.endsWith(".json"))) {
             continue;
         }
         if (documents.contains(name) || archive_entry_filetype(entry) != AE_IFREG ||
@@ -73,9 +72,21 @@ QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
         }
         documents.insert(name, document);
     }
-    if (status != ARCHIVE_EOF || documents.size() != fileNames.size() ||
-        archive_read_close(reader.get()) != ARCHIVE_OK) {
+    if (status != ARCHIVE_EOF || archive_read_close(reader.get()) != ARCHIVE_OK) {
         return {};
+    }
+    QSet<QString> expected(fileNames.begin(), fileNames.end());
+    const auto methods = documents.value("unlock-methods.json").toObject().value("methods").toArray();
+    for (const auto &method : methods) {
+        expected.insert("recipes/unlocks/" + method.toObject().value("id").toString() + ".json");
+    }
+    if (methods.isEmpty() || documents.size() != expected.size()) {
+        return {};
+    }
+    for (const auto &name : expected) {
+        if (!documents.contains(name)) {
+            return {};
+        }
     }
     error.clear();
     return documents;

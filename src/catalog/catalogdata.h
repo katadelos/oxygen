@@ -12,7 +12,6 @@ class CatalogData : public QObject
 
   public:
     using QObject::QObject;
-    static constexpr QLatin1StringView DeviceOperationsDirectory{":/assets/device-operations/"};
     static QJsonObject document(const QString &fileName);
     QString error() const { return m_error; }
     Q_INVOKABLE void refresh();

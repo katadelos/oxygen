@@ -4,9 +4,7 @@
 #include "catalog/unlockcatalog.h"
 
 #include <QCoreApplication>
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QVersionNumber>
 
@@ -21,20 +19,6 @@ struct RecipeContext {
     StorageTransport transport;
     bool otaProtection;
 };
-
-QJsonArray deviceOperations(const QString &name)
-{
-    QFile file(CatalogData::DeviceOperationsDirectory + name + ".json");
-    QJsonParseError error;
-    if (!file.open(QIODevice::ReadOnly)) {
-        throw StorageFailure{QStringLiteral("Could not read unlock recipe: %1").arg(name)};
-    }
-    const auto document = QJsonDocument::fromJson(file.readAll(), &error);
-    if (error.error != QJsonParseError::NoError || !document.object()["steps"].isArray()) {
-        throw StorageFailure{QStringLiteral("Invalid unlock recipe: %1").arg(name)};
-    }
-    return document.object()["steps"].toArray();
-}
 
 bool included(const QJsonObject &step, const RecipeContext &context)
 {
@@ -63,41 +47,6 @@ bool canPreloadBrowser(const RecipeContext &context)
             (context.firmware == "5.16.5" && context.method.id == "winterbreak2"));
 }
 
-void applyDeviceScreen(OperationStep &result,
-                       const QJsonObject &operation,
-                       const QJsonObject &screen,
-                       bool preload)
-{
-    auto &text = result.instruction;
-    if (text.title.isEmpty()) {
-        text.title = screen.value("title").toString();
-    }
-    if (text.body.isEmpty()) {
-        text.body = screen.value("body").toString();
-    }
-    if (text.title.isEmpty() || text.body.isEmpty()) {
-        throw StorageFailure{QStringLiteral("Missing text for device screen %1.").arg(text.id)};
-    }
-    text.deviceText = operation["deviceText"].toString();
-    const auto action = operation["action"].toObject();
-    text.actionLabel = action["label"].toString();
-    text.actionSurface = action["surface"].toString();
-    const auto browser = operation["browserLaunch"].toObject();
-    if (!browser.isEmpty()) {
-        if (preload) {
-            text.body = browser["preparedBody"].toString();
-            text.help = browser["preparedHelp"].toString();
-        } else {
-            text.deviceText = browser["url"].toString();
-        }
-    }
-    if (preload) {
-        const auto state = operation["browserState"].toObject();
-        result.browserUrl = state["url"].toString();
-        result.clearBrowserLog = state["clearKindleBreakLog"].toBool();
-    }
-}
-
 StepAction action(const QJsonObject &step, int stage)
 {
     struct Operation {
@@ -112,11 +61,10 @@ StepAction action(const QJsonObject &step, int stage)
         {"verify-gold", {OperationStage::Setup, StepAction::ConnectAgent}},
         {"install-gold-apps", {OperationStage::Setup, StepAction::InstallApps}},
         {"finish-gold", {OperationStage::Tools, StepAction::FinishSetup}}};
-    const bool bundled = stage == OperationStage::Unlock;
     const auto operation = step["operation"].toString();
     if (!operation.isEmpty()) {
         const auto found = operations.constFind(operation);
-        if (found == operations.cend() || (!bundled && found->stage != stage)) {
+        if (found == operations.cend() || found->stage != stage) {
             throw StorageFailure{QStringLiteral("Unknown recipe operation: %1").arg(operation)};
         }
         return found->action;
@@ -125,7 +73,7 @@ StepAction action(const QJsonObject &step, int stage)
     return verification == "connected" ? StepAction::WaitStorage : StepAction::Manual;
 }
 
-Instruction instruction(const QString &name, const QJsonObject &entry)
+Instruction instruction(const QString &name, const QJsonObject &entry, bool preload)
 {
     Instruction text;
     text.id = name + ':' + entry["id"].toString();
@@ -133,47 +81,48 @@ Instruction instruction(const QString &name, const QJsonObject &entry)
     text.body = entry["body"].toString();
     text.help = entry["help"].toString();
     text.buttonLabel = entry["buttonLabel"].toString();
+    text.deviceText = entry["deviceText"].toString();
+    const auto action = entry["action"].toObject();
+    text.actionLabel = action["label"].toString();
+    text.actionSurface = action["surface"].toString();
+    const auto browser = entry["browserLaunch"].toObject();
+    if (!browser.isEmpty()) {
+        if (preload) {
+            text.body = browser["preparedBody"].toString();
+            text.help = browser["preparedHelp"].toString();
+        } else {
+            text.deviceText = browser["url"].toString();
+        }
+    }
     return text;
 }
 
-OperationStep operationStep(const QString &name, int stage, const QJsonObject &entry)
+OperationStep operationStep(const QString &name, int stage, const QJsonObject &entry, bool preload = false)
 {
     OperationStep result;
     result.stage = stage;
-    result.instruction = instruction(name, entry);
+    result.instruction = instruction(name, entry, preload);
     result.action = action(entry, stage);
     result.automatic = entry["autoAdvance"].toBool();
-    return result;
-}
-
-void appendNotes(QList<OperationStep> &result, const QString &name, const QJsonArray &notes)
-{
-    for (const auto &value : notes) {
-        OperationStep page;
-        page.stage = OperationStage::Unlock;
-        page.instruction = instruction(name, value.toObject());
-        result.append(page);
+    if (preload) {
+        const auto browser = entry["browserState"].toObject();
+        result.browserUrl = browser["url"].toString();
+        result.clearBrowserLog = browser["clearKindleBreakLog"].toBool();
     }
+    return result;
 }
 
 void appendDeviceRecipe(QList<OperationStep> &result, const RecipeContext &context)
 {
     const auto &name = context.method.id;
-    const auto recipe = CatalogData::document("recipes/unlocks/" + name + ".json");
-    const auto screens = recipe.value("steps").toObject();
+    const auto steps = CatalogData::document("recipes/unlocks/" + name + ".json").value("steps").toArray();
     const bool preload = canPreloadBrowser(context);
-    for (const auto &value : deviceOperations(name)) {
-        const auto operation = value.toObject();
-        if (!included(operation, context)) {
+    for (const auto &value : steps) {
+        const auto entry = value.toObject();
+        if (!included(entry, context)) {
             continue;
         }
-        const auto id = operation.value("id").toString();
-        const auto screen = screens.value(id).toObject();
-        auto step = operationStep(name, OperationStage::Unlock, operation);
-        applyDeviceScreen(step, operation, screen, preload);
-        appendNotes(result, name, screen.value("before").toArray());
-        result.append(step);
-        appendNotes(result, name, screen.value("after").toArray());
+        result.append(operationStep(name, OperationStage::Unlock, entry, preload));
     }
 }
 
