@@ -45,13 +45,18 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install qtbase qtdeclarative qthttpserver qttools qtsvg libarchive libmtp libssh libvterm pkgconf
 
-      - name: Package and launch the macOS app
+      - name: Build and sign the macOS app
         if: runner.os == 'macOS'
+        timeout-minutes: 25
         env:
           OXYGEN_MACOS_OUTPUT_DIR: ${{ runner.temp }}/oxygen-macos
+        run: scripts/package-macos
+
+      - name: Launch and archive the macOS app
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
         run: |
-          scripts/package-macos
-          app="$OXYGEN_MACOS_OUTPUT_DIR/Oxygen.app"
+          app="$RUNNER_TEMP/oxygen-macos/Oxygen.app"
           reported=$("$app/Contents/MacOS/Oxygen" --headless --version)
           version=${reported#Oxygen }
           test "$reported" = "Oxygen ${OXYGEN_RELEASE_VERSION:-$version}"
