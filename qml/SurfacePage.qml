@@ -12,6 +12,7 @@ FocusScope {
     property real maxContentWidth: Theme.pageWidth
     readonly property int contentGutter: width < 640 ? 20 : Theme.pageGutter
     property Component headerAction
+    property Component viewport
     function goBack() { oxygen.goBack(); }
     function showFocusedControl() {
         const item = root.Window.window?.activeFocusItem;
@@ -33,6 +34,7 @@ FocusScope {
         },
         Flickable {
             id: scroll
+            visible: !root.viewport
             anchors.fill: parent
             clip: true
             contentWidth: width
@@ -61,6 +63,10 @@ FocusScope {
                     spacing: Theme.sectionGap
                 }
             }
+        },
+        Loader {
+            anchors.fill: parent
+            sourceComponent: root.viewport
         }
     ]
 }

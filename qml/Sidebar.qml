@@ -70,6 +70,14 @@ Rectangle {
                 }
             }
         }
+        NavItem {
+            id: shell
+            objectName: "shellNav"
+            text: qsTr("Shell")
+            highlighted: oxygen.sidebarSection === App.Surface.Shell
+            onClicked: oxygen.surface = App.Surface.Shell
+            leading: Component { AppIcon { appId: "kterm"; stroke: shell.iconColor; scale: 0.85 } }
+        }
         Item { Layout.fillHeight: true }
         Rectangle {
             Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.bottomMargin: 6

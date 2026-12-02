@@ -6,6 +6,7 @@ ConfirmDialog 1.0 ConfirmDialog.qml
 
 HomePage 1.0 HomePage.qml
 DevicesPage 1.0 DevicesPage.qml
+ShellPage 1.0 ShellPage.qml
 DeviceFacts 1.0 DeviceFacts.qml
 KindleIcon 1.0 KindleIcon.qml
 AppIcon 1.0 AppIcon.qml

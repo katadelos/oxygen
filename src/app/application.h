@@ -25,7 +25,8 @@ enum Id : quint8 {
     Logs,
     Device,
     Devices,
-    PairedDevice
+    PairedDevice,
+    Shell
 };
 Q_ENUM_NS(Id)
 } // namespace Surface

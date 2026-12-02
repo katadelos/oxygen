@@ -102,6 +102,9 @@ void Application::openSurface(const QString &id)
 
 Surface::Id Application::sidebarSection() const
 {
+    if (m_surfaces.contains(Surface::Shell)) {
+        return Surface::Shell;
+    }
     if (m_surfaces.contains(Surface::Settings)) {
         return Surface::Settings;
     }
