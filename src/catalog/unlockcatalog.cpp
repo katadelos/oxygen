@@ -54,6 +54,53 @@ QJsonArray UnlockCatalog::methods()
     return catalog;
 }
 
+bool UnlockCatalog::supportsModel(const QString &model)
+{
+    if (releaseFirmware(model).isEmpty()) {
+        return false;
+    }
+    for (const auto &entry : methods()) {
+        const auto method = entry.toObject();
+        if (!method.value("enabled").toBool(true)) {
+            continue;
+        }
+        for (const auto &rule : method.value("matches").toArray()) {
+            if (rule.toObject().value("models").toArray().contains(model)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+QString UnlockCatalog::minimumMtpFirmware(const QString &model)
+{
+    const auto release = releaseFirmware(model);
+    if (release.isEmpty()) {
+        return {};
+    }
+    // The 2022 Scribe introduced stock Kindle MTP in 5.16.3. Apply this
+    // lower bound when MTP is observed; later models have their own release floor.
+    const auto firstMtp = QStringLiteral("5.16.3");
+    return compareVersions(release, firstMtp) > 0 ? release : firstMtp;
+}
+
+QString UnlockCatalog::mtpFirmwareError(const QString &model, const QString &firmware)
+{
+    const QString minimum = minimumMtpFirmware(model);
+    if (minimum.isEmpty() || !supportsModel(model)) {
+        return translated("Firmware entry is unavailable for this Kindle.");
+    }
+    if (!firmwareValid(firmware)) {
+        return translated("Enter the full version shown in Device Info, for example 5.17.1.");
+    }
+    if (compareVersions(firmware, minimum) < 0) {
+        return translated("Version %1 is the minimum for this Kindle over MTP. Check the version in Device Info.")
+            .arg(minimum);
+    }
+    return {};
+}
+
 bool UnlockCatalog::matches(const QJsonObject &candidate,
                             const QString &model,
                             const QString &firmware)

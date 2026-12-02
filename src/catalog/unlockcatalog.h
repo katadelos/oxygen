@@ -13,7 +13,10 @@ class UnlockCatalog
     };
 
     static QJsonArray methods();
+    static bool supportsModel(const QString &model);
     static bool firmwareValid(const QString &firmware);
+    static QString minimumMtpFirmware(const QString &model);
+    static QString mtpFirmwareError(const QString &model, const QString &firmware);
     static bool
     matches(const QJsonObject &candidate, const QString &model, const QString &firmware);
     static QString preferred(const QString &model, const QString &firmware);

@@ -5,6 +5,7 @@
 #include "kindledetector.h"
 #include "storage/mtpstorage.h"
 
+#include <QHash>
 #include <QStringList>
 
 #include <optional>
@@ -21,6 +22,7 @@ struct DeviceInfo {
     Q_PROPERTY(QString connection MEMBER connection)
     Q_PROPERTY(QString model MEMBER model)
     Q_PROPERTY(QString firmware MEMBER firmware)
+    Q_PROPERTY(QString enteredFirmware MEMBER enteredFirmware)
     Q_PROPERTY(QString session MEMBER session)
     Q_PROPERTY(QString root MEMBER root)
     Q_PROPERTY(QString status MEMBER status)
@@ -31,7 +33,7 @@ struct DeviceInfo {
     Q_PROPERTY(bool identified READ identified)
     Q_PROPERTY(bool storageReady READ storageReady)
   public:
-    QString id, connection, model, firmware, session, root, status;
+    QString id, connection, model, firmware, enteredFirmware, session, root, status;
     QByteArray volume;
     StorageTransport transport = StorageTransport::None;
     bool mounting = false;
@@ -57,6 +59,7 @@ class DeviceSession : public QObject
     Q_PROPERTY(QVariantList devices READ devices NOTIFY changed)
     Q_PROPERTY(bool identityPending READ identityPending NOTIFY changed)
     Q_PROPERTY(bool firmwareEntryAllowed READ firmwareEntryAllowed NOTIFY changed)
+    Q_PROPERTY(bool mtpFirmwareEntryAllowed READ mtpFirmwareEntryAllowed NOTIFY changed)
   public:
     explicit DeviceSession(bool physical, QObject *parent = nullptr);
     void setPhysical(bool enabled);
@@ -81,6 +84,9 @@ class DeviceSession : public QObject
     bool identityPending() const;
     bool firmwareEntryAllowed() const;
     void confirmFirmware(const QString &version);
+    bool mtpFirmwareEntryAllowed() const;
+    Q_INVOKABLE QString mtpFirmwareError(const QString &version) const;
+    Q_INVOKABLE bool confirmMtpFirmware(const QString &version);
     bool pairedStorage(const QString &session, const QString &identity) const;
     bool holdMount(const DeviceInfo &expected);
 
@@ -99,6 +105,7 @@ class DeviceSession : public QObject
     void setCurrent(const DeviceInfo &device);
     bool matchesBinding(const DeviceInfo &device) const;
     void applyConfirmedFirmware(QVariantList &devices);
+    void applyEnteredMtpFirmware(QVariantList &devices);
     KindleDetector m_detector;
     DeviceMounter m_mounter;
     MtpStorage m_mtp;
@@ -108,6 +115,10 @@ class DeviceSession : public QObject
     struct {
         QString id, model, version;
     } m_confirmedFirmware;
+    struct MtpFirmwareEntry {
+        QString connection, model, version;
+    };
+    QHash<QString, MtpFirmwareEntry> m_enteredMtpFirmware;
     QString m_selected, m_boundIdentity, m_boundSession;
     StorageTransport m_transport = StorageTransport::None;
     bool m_physical = false, m_locked = false;

@@ -1,5 +1,6 @@
 #include "devicesession.h"
 
+#include "catalog/unlockcatalog.h"
 #include "support/diagnosticlog.h"
 
 #include <utility>
@@ -12,6 +13,7 @@ DeviceInfo DeviceInfo::fromVariant(const QVariantMap &value)
     info.connection = value.value("connectionId").toString();
     info.model = value.value("modelId").toString();
     info.firmware = value.value("firmware").toString();
+    info.enteredFirmware = value.value("enteredFirmware").toString();
     info.session = value.value("oxygenSession").toString();
     info.root = value.value("path").toString();
     info.volume = value.value("storageDevice").toString().toLocal8Bit();
@@ -75,6 +77,7 @@ void DeviceSession::setPhysical(bool enabled)
     m_detector.setScanMountedVolumes(enabled);
     m_selected.clear();
     m_confirmedFirmware = {};
+    m_enteredMtpFirmware.clear();
     setCurrent({});
     m_boundIdentity.clear();
     m_boundSession.clear();
@@ -99,6 +102,7 @@ void DeviceSession::setFixtureDevice(const DeviceInfo &device)
     m_fixtureDevices.emplace();
     if (device.present()) {
         auto fields = device.attributes;
+        fields.remove("enteredFirmware");
         fields.insert("id", device.id);
         fields.insert("connectionId", device.connection);
         fields.insert("modelId", device.model);
@@ -242,6 +246,30 @@ void DeviceSession::applyConfirmedFirmware(QVariantList &devices)
     }
 }
 
+void DeviceSession::applyEnteredMtpFirmware(QVariantList &devices)
+{
+    if (m_enteredMtpFirmware.isEmpty()) {
+        return;
+    }
+    // Keep Device Info entries for this attachment. A reported version
+    // supersedes the entry, even if the MTP metadata later disappears.
+    const auto previous = std::exchange(m_enteredMtpFirmware, {});
+    for (auto &entry : devices) {
+        auto fields = entry.toMap();
+        const auto recorded = previous.constFind(fields.value("id").toString());
+        if (recorded == previous.cend() || fields.value("connectionId") != recorded->connection ||
+            fields.value("modelId") != recorded->model ||
+            !fields.value("firmware").toString().isEmpty()) {
+            continue;
+        }
+        m_enteredMtpFirmware.insert(recorded.key(), *recorded);
+        if (fields.value("transport") == MtpStorage::transportName) {
+            fields.insert("enteredFirmware", recorded->version);
+            entry = fields;
+        }
+    }
+}
+
 void DeviceSession::update()
 {
     auto devices = m_fixtureDevices ? *m_fixtureDevices : m_detector.devices();
@@ -258,6 +286,7 @@ void DeviceSession::update()
         }
     }
     applyConfirmedFirmware(devices);
+    applyEnteredMtpFirmware(devices);
     const bool different = devices != m_devices;
     m_devices = devices;
     const auto before = m_selected;
@@ -337,6 +366,30 @@ void DeviceSession::confirmFirmware(const QString &version)
         m_confirmedFirmware = {m_current.id, m_current.model, version};
         update();
     }
+}
+
+bool DeviceSession::mtpFirmwareEntryAllowed() const
+{
+    return m_current.transport == StorageTransport::Mtp && m_current.storageReady() &&
+           !m_current.connection.isEmpty() && m_current.firmware.isEmpty() &&
+           !UnlockCatalog::minimumMtpFirmware(m_current.model).isEmpty() &&
+           UnlockCatalog::supportsModel(m_current.model);
+}
+
+QString DeviceSession::mtpFirmwareError(const QString &version) const
+{
+    return UnlockCatalog::mtpFirmwareError(m_current.model, version.trimmed());
+}
+
+bool DeviceSession::confirmMtpFirmware(const QString &version)
+{
+    const auto cleaned = version.trimmed();
+    if (!mtpFirmwareEntryAllowed() || !mtpFirmwareError(cleaned).isEmpty()) {
+        return false;
+    }
+    m_enteredMtpFirmware.insert(m_current.id, {m_current.connection, m_current.model, cleaned});
+    update();
+    return true;
 }
 
 bool DeviceSession::pairedStorage(const QString &session, const QString &identity) const
