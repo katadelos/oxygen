@@ -6,7 +6,6 @@
 #include "operations/fillerstorage.h"
 #include "storage/filesystemaccess.h"
 
-#include <QBuffer>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -14,9 +13,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QUuid>
-
-#include <archive.h>
-#include <archive_entry.h>
 
 namespace
 {
@@ -31,26 +27,6 @@ void writeFile(const QString &path, const QByteArray &bytes)
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) {
         throw StorageFailure{"Cannot write simulator fixture."};
-    }
-}
-
-QByteArray simulatedBytes(const QString &destination)
-{
-    if (destination.endsWith(".azw3", Qt::CaseInsensitive)) {
-        QByteArray bytes(68, '\0');
-        bytes.replace(60, 8, "BOOKMOBI");
-        return bytes;
-    }
-    if (destination.endsWith(".sh", Qt::CaseInsensitive)) {
-        return "#!/bin/sh\n# Oxygen simulated artifact\nexit 0\n";
-    }
-    return "Oxygen simulated artifact\n";
-}
-
-void checkArchiveWrite(int result)
-{
-    if (result != ARCHIVE_OK) {
-        throw StorageFailure{"The simulated release could not be prepared."};
     }
 }
 
@@ -443,53 +419,4 @@ bool SimulatedDevice::poll()
         m_connected = false;
     }
     return connected();
-}
-
-void SimulatedDevice::acquirePayload(const Payload &payload,
-                                     QFile &target,
-                                     StorageJobContext &context)
-{
-    context.check();
-    if (payload.entries.isEmpty()) {
-        const auto bytes = simulatedBytes(payload.destination);
-        if (target.write(bytes) != bytes.size()) {
-            throw StorageFailure{"The simulated release could not be prepared."};
-        }
-        return;
-    }
-    const std::unique_ptr<archive, decltype(&archive_write_free)> writer(archive_write_new(),
-                                                                         archive_write_free);
-    if (!writer) {
-        throw StorageFailure{"The simulated release could not be prepared."};
-    }
-    checkArchiveWrite(archive_write_set_format_zip(writer.get()));
-    checkArchiveWrite(archive_write_open(
-        writer.get(),
-        &target,
-        nullptr,
-        [](archive *, void *data, const void *bytes, size_t length) -> la_ssize_t {
-            return static_cast<QFile *>(data)->write(static_cast<const char *>(bytes),
-                                                     qint64(length));
-        },
-        nullptr));
-    for (const auto &member : payload.entries) {
-        context.check();
-        const std::unique_ptr<archive_entry, decltype(&archive_entry_free)> entry(
-            archive_entry_new(), archive_entry_free);
-        if (!entry) {
-            throw StorageFailure{"The simulated release could not be prepared."};
-        }
-        const auto name = member.source.toUtf8();
-        const auto bytes = simulatedBytes(member.destination);
-        archive_entry_set_pathname(entry.get(), name.constData());
-        archive_entry_set_filetype(entry.get(), AE_IFREG);
-        archive_entry_set_perm(entry.get(), 0600);
-        archive_entry_set_size(entry.get(), bytes.size());
-        checkArchiveWrite(archive_write_header(writer.get(), entry.get()));
-        if (archive_write_data(writer.get(), bytes.constData(), bytes.size()) != bytes.size()) {
-            throw StorageFailure{"The simulated release could not be prepared."};
-        }
-    }
-    checkArchiveWrite(archive_write_close(writer.get()));
-    context.check();
 }

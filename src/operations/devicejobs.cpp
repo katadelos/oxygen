@@ -10,7 +10,6 @@
 #include "storage/filesystemaccess.h"
 #include "support/httpserver.h"
 
-#include <QFile>
 #include <QFileInfo>
 #include <QSemaphore>
 #include <QStandardPaths>
@@ -19,24 +18,6 @@
 
 #include <optional>
 #include <utility>
-
-namespace
-{
-void verifyFiles(StorageAccess &access,
-                 const QList<ExpectedFile> &files,
-                 StorageJobContext &context)
-{
-    for (const auto &expected : files) {
-        context.check();
-        const auto file = access.stat(expected.path);
-        if (!file.file() || file.size < expected.minimumBytes) {
-            throw StorageFailure{QStringLiteral("The prepared file is missing or incomplete: %1")
-                                     .arg(expected.path)};
-        }
-    }
-}
-
-} // namespace
 
 struct DeviceJobs::Private {
     DeviceJobs *owner;
@@ -397,13 +378,10 @@ struct DeviceJobs::Private {
     void stageAgent(const OperationStep &step, const SetupRequest &setup, const DeviceInfo &device)
     {
         prepareAgent(setup);
-        storage(device,
-                [files = agent->files(), expected = step.expectedFiles](StorageAccess &access,
-                                                                        StorageJobContext &ctx) {
-                    FillerStorage::run(FillerStatus::Action::Remove, access, ctx);
-                    PayloadTransfer::stageFiles(access, ctx, files);
-                    verifyFiles(access, expected, ctx);
-                });
+        storage(device, [files = agent->files()](StorageAccess &access, StorageJobContext &ctx) {
+            FillerStorage::run(FillerStatus::Action::Remove, access, ctx);
+            PayloadTransfer::stageFiles(access, ctx, files);
+        });
         if (step.browserUrl.isEmpty()) {
             return;
         }
@@ -413,26 +391,6 @@ struct DeviceJobs::Private {
         }
         auto ctx = context();
         BrowserState::prepare(target, step.browserUrl, step.clearBrowserLog, ctx);
-    }
-
-    void copyFiles(const OperationStep &step, const DeviceInfo &device)
-    {
-        const auto acquire = [this](const Payload &payload, QFile &target, StorageJobContext &ctx) {
-            if (simulation) {
-                SimulatedDevice::acquirePayload(payload, target, ctx);
-                return;
-            }
-            awaitMain<bool>([this, url = payload.url, path = target.fileName()](const auto &done) {
-                artifacts.fetch(url, path, [done](QString error) { done(true, std::move(error)); });
-            });
-            ctx.check();
-        };
-        storage(device,
-                [payloads = step.payloads, expected = step.expectedFiles, acquire](
-                    StorageAccess &access, StorageJobContext &ctx) {
-                    PayloadTransfer::copyPayloads(access, ctx, payloads, acquire);
-                    verifyFiles(access, expected, ctx);
-                });
     }
 
     void finishFiller(FillerStatus::Action action,
@@ -630,9 +588,6 @@ void DeviceJobs::runStep(const OperationStep &step,
             switch (step.action) {
             case StepAction::StageAgent:
                 d->stageAgent(step, setup, device);
-                break;
-            case StepAction::CopyFiles:
-                d->copyFiles(step, device);
                 break;
             case StepAction::Eject:
                 d->release(device);

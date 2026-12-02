@@ -23,7 +23,6 @@ enum class StepAction : quint8 {
     PrepareStorage,
     FinishStorage,
     StageAgent,
-    CopyFiles,
     Eject,
     ConnectAgent,
     InstallApps,
@@ -64,21 +63,6 @@ struct Instruction {
     QString displayActionLabel() const { return localize(actionLabel); }
 };
 
-struct PayloadFile {
-    QString source, destination;
-};
-
-struct Payload {
-    QString url;
-    QString destination;
-    QList<PayloadFile> entries;
-};
-
-struct ExpectedFile {
-    QString path;
-    qint64 minimumBytes = 0;
-};
-
 struct OperationStep {
     Q_GADGET
     Q_PROPERTY(int stage MEMBER stage)
@@ -91,8 +75,6 @@ struct OperationStep {
     Instruction instruction;
     StepAction action = StepAction::Manual;
     bool automatic = false;
-    QList<Payload> payloads;
-    QList<ExpectedFile> expectedFiles;
     QString browserUrl;
     bool clearBrowserLog = false;
 
@@ -106,10 +88,7 @@ struct OperationStep {
                action == StepAction::FinishStorage || action == StepAction::WaitStorage;
     }
 
-    bool uploading() const
-    {
-        return action == StepAction::StageAgent || action == StepAction::CopyFiles;
-    }
+    bool uploading() const { return action == StepAction::StageAgent; }
 };
 
 struct OperationStage {

@@ -6,7 +6,6 @@
 
 #include <QTemporaryDir>
 
-class QFile;
 struct PreparedApps;
 
 class SimulatedDevice final : public AgentTransport
@@ -16,7 +15,6 @@ class SimulatedDevice final : public AgentTransport
     ~SimulatedDevice() override;
     StorageAccess &storage();
     QString storageRoot() const;
-    static void acquirePayload(const Payload &payload, QFile &target, StorageJobContext &context);
     void setFixture(const DeviceFixture &fixture);
     PreparedApps prepareApps(const QStringList &apps,
                              const QString &platform,

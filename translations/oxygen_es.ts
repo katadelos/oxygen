@@ -1647,60 +1647,16 @@
         <translation>Un archivo protegido del paquete supera su límite de tamaño.</translation>
     </message>
     <message>
-        <source>A requested archive member is not a regular file.</source>
-        <translation>Una entrada solicitada del archivo comprimido no es un archivo normal.</translation>
-    </message>
-    <message>
-        <source>A temporary extraction directory could not be created.</source>
-        <translation>No se pudo crear una carpeta temporal para la extracción.</translation>
-    </message>
-    <message>
-        <source>A temporary release file could not be created.</source>
-        <translation>No se pudo crear un archivo temporal del paquete.</translation>
-    </message>
-    <message>
-        <source>An archive member could not be extracted completely.</source>
-        <translation>No se pudo extraer por completo una entrada del archivo comprimido.</translation>
-    </message>
-    <message>
-        <source>An archive member has an unexpected length.</source>
-        <translation>Una entrada del archivo comprimido tiene una longitud inesperada.</translation>
-    </message>
-    <message>
         <source>An existing %1 must be moved aside before setup.</source>
         <translation>Debes mover el archivo %1 existente a otra ubicación antes de la instalación.</translation>
-    </message>
-    <message>
-        <source>An extracted release file could not be read.</source>
-        <translation>No se pudo leer un archivo extraído del paquete.</translation>
-    </message>
-    <message>
-        <source>An extracted release file could not be saved.</source>
-        <translation>No se pudo guardar un archivo extraído del paquete.</translation>
     </message>
     <message>
         <source>Copying %1…</source>
         <translation>Copiando %1…</translation>
     </message>
     <message>
-        <source>Could not open the release archive.</source>
-        <translation>No se pudo abrir el archivo comprimido del paquete.</translation>
-    </message>
-    <message>
         <source>Could not prepare the Supernet public keys.</source>
         <translation>No se pudieron preparar las claves públicas de Supernet.</translation>
-    </message>
-    <message>
-        <source>Preparing release files…</source>
-        <translation>Preparando los archivos del paquete…</translation>
-    </message>
-    <message>
-        <source>The archive contains too many members.</source>
-        <translation>El archivo comprimido contiene demasiadas entradas.</translation>
-    </message>
-    <message>
-        <source>The requested archive files have invalid sizes or duplicate entries.</source>
-        <translation>Los archivos solicitados del archivo comprimido tienen tamaños no válidos o entradas duplicadas.</translation>
     </message>
     <message>
         <source>The download URL is not a valid HTTPS address.</source>
@@ -1715,28 +1671,12 @@
         <translation>No se pudo guardar el paquete descargado.</translation>
     </message>
     <message>
-        <source>The file does not match its release recipe.</source>
-        <translation>El archivo no coincide con la descripción de su paquete.</translation>
-    </message>
-    <message>
         <source>The local bundle file is missing or outside its bundle directory.</source>
         <translation>Falta el archivo local del paquete o está fuera de su carpeta.</translation>
     </message>
     <message>
-        <source>The prepared file could not be read.</source>
-        <translation>No se pudo leer el archivo preparado.</translation>
-    </message>
-    <message>
         <source>The prepared file is empty or unreadable.</source>
         <translation>El archivo preparado está vacío o no se puede leer.</translation>
-    </message>
-    <message>
-        <source>The release archive is damaged.</source>
-        <translation>El archivo comprimido del paquete está dañado.</translation>
-    </message>
-    <message>
-        <source>The release archive is incomplete or damaged.</source>
-        <translation>El archivo comprimido del paquete está incompleto o dañado.</translation>
     </message>
     <message>
         <source>The release contains an unsafe file path.</source>
@@ -1763,10 +1703,6 @@
     <message>
         <source>Airplane Mode is on</source>
         <translation>Modo avión activado</translation>
-    </message>
-    <message>
-        <source>Connect your Kindle to the computer with its USB cable.</source>
-        <translation>Conecta el Kindle al ordenador con su cable USB.</translation>
     </message>
     <message>
         <source>Connect your Kindle to this computer with its USB cable.</source>
@@ -1801,16 +1737,8 @@
         <translation>Si el botón no responde, reinicia por completo el Kindle y vuelve a abrir la página. El instalador desactiva temporalmente la pantalla táctil y las transferencias de archivos por USB. Si gold indica un fallo, vuelve a conectar el USB para revisar el registro en lugar de continuar la configuración.</translation>
     </message>
     <message>
-        <source>Install the unlock</source>
-        <translation>Instalar el desbloqueo</translation>
-    </message>
-    <message>
         <source>Installing your apps</source>
         <translation>Instalando tus aplicaciones</translation>
-    </message>
-    <message>
-        <source>JAILBREAK appeared</source>
-        <translation>Ha aparecido JAILBREAK</translation>
     </message>
     <message>
         <source>Keep the USB cable connected.</source>
@@ -1821,28 +1749,12 @@
         <translation>Mantén tu Kindle conectado hasta que termine la instalación.</translation>
     </message>
     <message>
-        <source>Keep your Kindle connected while Oxygen prepares the unlock files.</source>
-        <translation>Mantén conectado el Kindle mientras Oxygen prepara los archivos de desbloqueo.</translation>
-    </message>
-    <message>
-        <source>Kindle restarted</source>
-        <translation>Kindle reiniciado</translation>
-    </message>
-    <message>
-        <source>On your Kindle, open Menu → Settings → Menu → Update Your Kindle. Wait for **** JAILBREAK **** at the bottom of the screen.</source>
-        <translation>En el Kindle, abre Menú → Configuración → Menú → Actualizar mi Kindle. Espera a que aparezca **** JAILBREAK **** en la parte inferior de la pantalla.</translation>
-    </message>
-    <message>
         <source>Open Experimental Browser</source>
         <translation>Abrir el navegador experimental</translation>
     </message>
     <message>
         <source>Open Experimental Browser from the Kindle menu. Your Kindle will restart and begin setup. Wait until it asks you to connect USB.</source>
         <translation>Abre el navegador experimental desde el menú del Kindle. Tu Kindle se reiniciará y comenzará la instalación. Espera hasta que te pida conectar el cable USB.</translation>
-    </message>
-    <message>
-        <source>Open Menu → Settings → Menu → Restart. Wait for the library to return.</source>
-        <translation>Abre Menú → Configuración → Menú → Reiniciar. Espera a que vuelva la biblioteca.</translation>
     </message>
     <message>
         <source>Open SpiderCat</source>
@@ -1877,10 +1789,6 @@
         <translation>Abre el libro de configuración</translation>
     </message>
     <message>
-        <source>Preparing the unlock</source>
-        <translation>Preparando el desbloqueo</translation>
-    </message>
-    <message>
         <source>Preparing your Kindle</source>
         <translation>Preparando tu Kindle</translation>
     </message>
@@ -1891,10 +1799,6 @@
     <message>
         <source>Reconnect your Kindle</source>
         <translation>Volver a conectar el Kindle</translation>
-    </message>
-    <message>
-        <source>Restart your Kindle</source>
-        <translation>Reiniciar el Kindle</translation>
     </message>
     <message>
         <source>Run the unlock</source>
@@ -1915,10 +1819,6 @@
     <message>
         <source>The browser may freeze before restarting. Setup can take several minutes. Application Error or Collecting Debug Info messages can appear during the restart. If the page opens normally, enable JavaScript and images in the browser settings, then reopen Experimental Browser.</source>
         <translation>El navegador puede bloquearse antes de reiniciarse. La instalación puede tardar varios minutos. Durante el reinicio pueden aparecer los mensajes Application Error o Collecting Debug Info. Si la página se abre normalmente, activa JavaScript y las imágenes en los ajustes del navegador y vuelve a abrir el navegador experimental.</translation>
-    </message>
-    <message>
-        <source>The message appears briefly, and this step does not restart the Kindle. If Update Your Kindle is unavailable or an error appears, reconnect to Oxygen and restart this unlock to prepare the files again.</source>
-        <translation>El mensaje aparece brevemente y este paso no reinicia el Kindle. Si «Actualizar mi Kindle» no está disponible o aparece un error, vuelve a conectar el Kindle a Oxygen y reinicia este desbloqueo para preparar los archivos de nuevo.</translation>
     </message>
     <message>
         <source>Turn off Airplane Mode and connect to Wi-Fi. On your Kindle, open Menu → Experimental Browser and enter this address.</source>
@@ -2179,10 +2079,6 @@
     <message>
         <source>Open a prepared book to unlock and install the local bundle.</source>
         <translation>Abre un libro preparado para desbloquear el dispositivo e instalar el paquete local.</translation>
-    </message>
-    <message>
-        <source>This route does not yet have a complete native installation bundle.</source>
-        <translation>Esta vía aún no dispone de un paquete completo de instalación nativa.</translation>
     </message>
     <message>
         <source>Offline unlock. Oxygen prepares the browser so opening it starts the unlock.</source>
