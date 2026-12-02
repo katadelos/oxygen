@@ -5,8 +5,7 @@
   "steps": [
     {
       "id": "prepare",
-      "title": "Preparing the unlock",
-      "body": "Keep your Kindle connected while Oxygen prepares the unlock files.",
+      "prompt": "prepare-unlock",
       "downloads": [
         {
           "url": "https://kindlemodding.org/jailbreaking/Legacy/K5-Jailbreak/kindle-5.4-jailbreak.zip",
@@ -80,8 +79,7 @@
     },
     {
       "id": "eject",
-      "title": "Disconnect your Kindle",
-      "body": "Unplug the USB cable when Oxygen says it’s safe.",
+      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {
         "type": "disconnected"
@@ -90,21 +88,20 @@
     },
     {
       "id": "install",
-      "title": "Install the unlock",
+      "prompt": "install-unlock",
       "body": "On your Kindle, open Menu → Settings → Menu → Update Your Kindle. Wait for **** JAILBREAK **** at the bottom of the screen.",
       "buttonLabel": "JAILBREAK appeared",
       "help": "The message appears briefly, and this step does not restart the Kindle. If Update Your Kindle is unavailable or an error appears, reconnect to Oxygen and restart this unlock to prepare the files again."
     },
     {
       "id": "restart",
-      "title": "Restart your Kindle",
+      "prompt": "restart-kindle",
       "body": "Open Menu → Settings → Menu → Restart. Wait for the library to return.",
       "buttonLabel": "Kindle restarted"
     },
     {
       "id": "reconnect",
-      "title": "Reconnect your Kindle",
-      "body": "Connect your Kindle to the computer with its USB cable.",
+      "prompt": "reconnect-kindle",
       "verification": {
         "type": "connected"
       },

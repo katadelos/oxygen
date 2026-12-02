@@ -4,8 +4,7 @@
   "steps": [
     {
       "id": "copy",
-      "title": "Copying setup files",
-      "body": "Keep the USB cable connected.",
+      "prompt": "copy-setup-files",
       "verification": {
         "type": "gold-staged"
       },
@@ -14,8 +13,7 @@
     },
     {
       "id": "eject",
-      "title": "Disconnect your Kindle",
-      "body": "Unplug the USB cable when Oxygen says it’s safe.",
+      "prompt": "disconnect-kindle",
       "operation": "eject-device",
       "verification": {
         "type": "disconnected"
@@ -24,7 +22,7 @@
     },
     {
       "id": "complete",
-      "title": "Open SpiderCat",
+      "prompt": "open-spidercat",
       "body": "Turn on Airplane Mode. Open the prepared SpiderCat book from your Kindle library and follow its instructions. Continue when your Kindle asks you to connect it to your computer.",
       "buttonLabel": "Ready to reconnect",
       "help": "The book may have no cover, and its first page can stay blank for several seconds. Application Error popups can be dismissed. If the book reports abort:no-firm, stop and recheck the model and firmware in Oxygen."

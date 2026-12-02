@@ -9,6 +9,9 @@
 QList<OperationStep> bootstrapPlan(const SelectionModel &selection,
                                    StorageTransport transport,
                                    QString *error = nullptr);
-QList<OperationStep> agentSetupPlan(bool installApps, QString *error = nullptr);
+QList<OperationStep> agentSetupPlan(const AgentStatus &agent,
+                                   StorageTransport transport,
+                                   bool skipFiller,
+                                   QString *error = nullptr);
 
 #endif // OXYGEN_BOOTSTRAPPLAN_H

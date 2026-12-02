@@ -54,6 +54,7 @@ qt_add_executable(oxygen
     src/catalog/unlockcatalog.cpp src/catalog/unlockcatalog.h
     src/catalog/appcatalog.cpp src/catalog/appcatalog.h
     src/catalog/catalogdata.cpp src/catalog/catalogdata.h
+    src/catalog/catalogvalidation.cpp
     src/catalog/bundlecatalog.cpp src/catalog/bundlecatalog.h
     src/devices/kindledetector.cpp src/devices/kindledetector.h
     src/devices/kindleusb.cpp src/devices/kindleusb.h
@@ -186,8 +187,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(oxygen PRIVATE src/storage/gvfsmtp.cpp src/storage/gvfsmtp.h)
 endif()
 qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)
-file(GLOB_RECURSE RECIPE_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/recipes/*.json")
-qt_add_resources(oxygen recipes PREFIX "/" FILES ${RECIPE_FILES})
+file(GLOB DEVICE_RECIPE_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/recipes/unlocks/*.json")
+qt_add_resources(oxygen recipes PREFIX "/" FILES ${DEVICE_RECIPE_FILES})
 qt_add_resources(oxygen device_scripts PREFIX "/" FILES scripts/device/koreader.sh)
 target_compile_definitions(oxygen PRIVATE OXYGEN_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 qt_add_translations(oxygen

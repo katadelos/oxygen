@@ -517,7 +517,7 @@ void OperationController::resumePairedSetup()
     }
     m_request = {{}, agent.model, agent.firmware, agent.requestedApps, m_preferences.bundleUrl()};
     QString error;
-    auto plan = agentSetupPlan(!agent.appsInstalled, &error);
+    auto plan = agentSetupPlan(agent, m_devices.transport(), m_preferences.skipFiller(), &error);
     if (!error.isEmpty()) {
         fail(error);
         return;

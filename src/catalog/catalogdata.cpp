@@ -1,23 +1,15 @@
 #include "catalogdata.h"
 
-#include "devices/kindleusb.h"
-#include "unlockcatalog.h"
-
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkReply>
-#include <QRegularExpression>
 #include <QSaveFile>
-#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
-#include <QVersionNumber>
 
 #include <archive.h>
 #include <archive_entry.h>
-#include <algorithm>
 #include <memory>
 
 namespace
@@ -26,112 +18,12 @@ constexpr qint64 downloadLimit = 1024 * 1024;
 constexpr qint64 expandedLimit = 4 * downloadLimit;
 constexpr QLatin1StringView archiveRoot("oxygen-data-main/");
 const QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
-                            "ota-support.json"};
+                            "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
+                            "recipes/tools.json", "recipes/device-prompts.json"};
 QJsonObject catalogs;
+} // namespace
 
-bool stringList(const QJsonValue &value)
-{
-    const auto list = value.toArray();
-    return value.isArray() && std::all_of(list.begin(), list.end(), [](const QJsonValue &item) {
-        return !item.toString().isEmpty();
-    });
-}
-
-bool validRule(const QJsonObject &rule)
-{
-    if (!stringList(rule.value("models"))) {
-        return false;
-    }
-    for (const auto *field : {"versions", "accepted", "denied"}) {
-        const auto value = rule.value(field);
-        if (value.isUndefined()) {
-            continue;
-        }
-        const auto versions = value.toArray();
-        if (!value.isArray() ||
-            !std::all_of(versions.begin(), versions.end(), [](const QJsonValue &version) {
-                return UnlockCatalog::firmwareValid(version.toString());
-            })) {
-            return false;
-        }
-    }
-    if (rule.contains("versions")) {
-        return !rule.contains("minimum") && !rule.contains("maximum");
-    }
-    const auto minimum = rule.value("minimum").toString();
-    const auto maximum = rule.value("maximum").toString();
-    return UnlockCatalog::firmwareValid(minimum) &&
-           (!rule.contains("maximum") ||
-            (UnlockCatalog::firmwareValid(maximum) &&
-             QVersionNumber::fromString(minimum).normalized() <=
-                 QVersionNumber::fromString(maximum).normalized()));
-}
-
-bool validMethod(const QJsonObject &method)
-{
-    for (const auto *field : {"offline", "resetsDevice", "enabled"}) {
-        const auto value = method.value(field);
-        if (!value.isUndefined() && !value.isBool()) {
-            return false;
-        }
-    }
-    const auto priority = method.value("automaticPriority");
-    if (!priority.isUndefined() &&
-        (!priority.isDouble() || priority.toDouble() != priority.toInt())) {
-        return false;
-    }
-    const auto matches = method.value("matches").toArray();
-    return !method.value("detail").toString().isEmpty() &&
-           !method.value("tooling").toString().isEmpty() && method.value("matches").isArray() &&
-           std::all_of(matches.begin(), matches.end(), [](const QJsonValue &match) {
-               return validRule(match.toObject());
-           });
-}
-
-bool validApp(const QJsonObject &app)
-{
-    for (const auto *field : {"category", "description", "glyph"}) {
-        if (app.value(field).toString().isEmpty()) {
-            return false;
-        }
-    }
-    return stringList(app.value("platforms")) &&
-           (!app.contains("minFirmware") ||
-            UnlockCatalog::firmwareValid(app.value("minFirmware").toString()));
-}
-
-bool validCatalog(const QString &name, const QJsonObject &data)
-{
-    if (name == "kindle-serials.json") {
-        return validKindleSerialCatalog(data);
-    }
-    if (name == "ota-support.json") {
-        const auto models = data.value("models").toObject();
-        return data.value("models").isObject() &&
-               std::all_of(models.begin(), models.end(), [](const QJsonValue &model) {
-                   return !model.toObject().value("status").toString().isEmpty();
-               });
-    }
-    const bool apps = name == "app-catalog.json";
-    const auto entries = data.value(apps ? "apps" : "methods");
-    if (!entries.isArray()) {
-        return false;
-    }
-    QSet<QString> ids;
-    static const QRegularExpression identifier(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9_.+-]*\\z"));
-    for (const auto &item : entries.toArray()) {
-        const auto row = item.toObject();
-        const auto id = row.value("id").toString();
-        if (!identifier.match(id).hasMatch() || ids.contains(id) ||
-            row.value("name").toString().isEmpty() || !(apps ? validApp(row) : validMethod(row))) {
-            return false;
-        }
-        ids.insert(id);
-    }
-    return true;
-}
-
-QJsonObject readArchive(const QByteArray &bytes, QString &error)
+QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
 {
     error = CatalogData::tr("The Oxygen catalog archive is damaged or incomplete.");
     const std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(),
@@ -171,7 +63,7 @@ QJsonObject readArchive(const QByteArray &bytes, QString &error)
             return {};
         }
         const auto document = QJsonDocument::fromJson(json).object();
-        if (!validCatalog(name, document)) {
+        if (!validDocument(name, document)) {
             error = CatalogData::tr("The catalog file %1 contains invalid data.").arg(name);
             return {};
         }
@@ -185,19 +77,19 @@ QJsonObject readArchive(const QByteArray &bytes, QString &error)
     return documents;
 }
 
-void finishLoad(QNetworkReply &reply, QString &error)
+void CatalogData::finishLoad(QNetworkReply &reply)
 {
     const auto directory = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     const auto cachePath = QDir(directory).filePath("catalogs.tar.gz");
     const auto status = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (error.isEmpty() && (reply.error() != QNetworkReply::NoError || status != 200)) {
+    if (m_error.isEmpty() && (reply.error() != QNetworkReply::NoError || status != 200)) {
         qWarning().noquote() << "Oxygen catalog download failed:" << status << reply.errorString();
-        error = CatalogData::tr(
+        m_error = tr(
             "Could not download the catalogs. Check your internet connection and try again.");
     }
-    if (error.isEmpty()) {
+    if (m_error.isEmpty()) {
         const auto bytes = reply.readAll();
-        catalogs = readArchive(bytes, error);
+        catalogs = readArchive(bytes, m_error);
         if (!catalogs.isEmpty()) {
             QSaveFile file(cachePath);
             if (directory.isEmpty() || !QDir().mkpath(directory) ||
@@ -213,14 +105,13 @@ void finishLoad(QNetworkReply &reply, QString &error)
         QString cacheError;
         catalogs = readArchive(cache.read(downloadLimit + 1), cacheError);
         if (!catalogs.isEmpty()) {
-            qWarning().noquote() << "Using cached Oxygen catalogs after refresh failed:" << error;
-            error.clear();
+            qWarning().noquote() << "Using cached Oxygen catalogs after refresh failed:" << m_error;
+            m_error.clear();
         } else {
             qWarning().noquote() << "Could not read the Oxygen catalog cache:" << cacheError;
         }
     }
 }
-} // namespace
 
 void CatalogData::refresh()
 {
@@ -248,7 +139,7 @@ void CatalogData::refresh()
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         if (catalogs.isEmpty()) {
-            finishLoad(*reply, m_error);
+            finishLoad(*reply);
         }
         m_loading = false;
         if (m_error.isEmpty()) {

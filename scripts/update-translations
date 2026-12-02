@@ -34,7 +34,10 @@ def visit(value):
             visit(item)
 
 
-for path in sorted((root / 'recipes').rglob('*.json')):
+recipes = list((root / 'recipes/unlocks').glob('*.json'))
+recipes.extend(args.data_dir / 'recipes' / name for name in
+               ('prepare.json', 'setup.json', 'tools.json', 'device-prompts.json'))
+for path in recipes:
     visit(json.loads(path.read_text()))
 for method in json.loads((args.data_dir / 'unlock-methods.json').read_text())['methods']:
     messages.add(('UnlockMethod', method['detail']))

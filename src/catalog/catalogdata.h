@@ -21,6 +21,10 @@ class CatalogData : public QObject
     void errorChanged();
 
   private:
+    static bool validDocument(const QString &name, const QJsonObject &data);
+    static QJsonObject readArchive(const QByteArray &bytes, QString &error);
+    void finishLoad(QNetworkReply &reply);
+
     QNetworkAccessManager m_network;
     QString m_error;
     bool m_loading = false;
