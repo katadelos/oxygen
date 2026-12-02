@@ -339,8 +339,26 @@ bool Application::firmwareEntryAllowed() const
     return m_controller->status().atDeviceStage() && m_devices.firmwareEntryAllowed();
 }
 
+bool Application::setupUnavailableForModel() const
+{
+    const auto &device = m_devices.current();
+    return device.identified() && !UnlockCatalog::supportsModel(device.model);
+}
+
 QString Application::compatibilityDetail() const
 {
+    if (setupUnavailableForModel()) {
+        return translated("Setup is unavailable for this Kindle model.");
+    }
+    const auto &device = m_devices.current();
+    if (!device.enteredFirmware.isEmpty()) {
+        const auto route = UnlockCatalog::select({device.model, device.enteredFirmware, {}});
+        if (route.value("tooling") != "opkg") {
+            return translated("Setup is unavailable for this firmware version.");
+        }
+        return translated("This version is supported. Automatic setup requires Oxygen to read the "
+                          "firmware from the Kindle.");
+    }
     if (firmwareEntryAllowed() && selection()->firmware().isEmpty()) {
         return translated("Select the version at the bottom of Kindle Settings.");
     }
@@ -352,6 +370,9 @@ QString Application::compatibilityDetail() const
                           "availability cannot be checked.");
     }
     if (selection()->firmware().isEmpty()) {
+        if (device.transport == StorageTransport::Mtp && device.storageReady()) {
+            return device.attributes.value("statusText").toString();
+        }
         return translated("Make your Kindle’s storage available over USB so Oxygen can read its "
                           "firmware.");
     }

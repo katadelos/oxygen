@@ -24,15 +24,22 @@ SurfacePage {
         : oxygen.jobs.pairedDevices.some(record => record.setupComplete &&
             (record.id === oxygen.devices.current.id || (!!oxygen.devices.current.session && record.session === oxygen.devices.current.session)))
     readonly property bool chooseDevice: !saved && !agentConnected && oxygen.devices.devices.length > 1
+    readonly property bool enterMtpFirmware: !saved && !agentConnected && !oxygen.settingsLocked
+        && oxygen.devices.mtpFirmwareEntryAllowed
     readonly property var details: {
         if (saved ? !device.id : !hasDevice) return [];
-        const firmware = (agentConnected && oxygen.jobs.agent.firmware) || (currentStorage && oxygen.devices.current.firmware)
-            || (saved && (savedStorage?.firmware || device.firmware));
+        const reported = (agentConnected && oxygen.jobs.agent.firmware) || (currentStorage && oxygen.devices.current.firmware)
+            || savedStorage?.firmware;
+        const entered = currentStorage && oxygen.devices.current.enteredFirmware;
+        const firmware = reported || entered || (saved && device.firmware);
         const channel = agentConnected ? qsTranslate("AppView", "SSH over USB")
             : currentStorage && !oxygen.jobs.agent.connected ? oxygen.connectionChannel : storageConnected ? "USB" : qsTr("Offline");
-        const rows = [{label: qsTr("Firmware"), value: firmware},
-                      {label: qsTr("Connection"), value: channel}];
+        const rows = [{label: qsTr("Connection"), value: channel}];
+        if (!enterMtpFirmware) rows.unshift({label: qsTr("Firmware"), value: firmware,
+            detail: !reported && entered ? qsTr("Entered from Device Info") : ""});
         if (!saved) rows.unshift({label: qsTr("Model"), value: deviceName});
+        if (!saved && !oxygen.settingsLocked && oxygen.setupUnavailableForModel)
+            rows.push({label: qsTr("Setup"), value: qsTranslate("Main", "Setup unavailable")});
         if (agentConnected) {
             rows.push({label: "Gold", value: oxygen.jobs.agent.goldVersion},
                       {label: "Oxide", value: oxygen.jobs.agent.oxideVersion});
@@ -86,6 +93,10 @@ SurfacePage {
         visible: page.hasDevice
         Layout.fillWidth: true
         facts: page.details
+    }
+    MtpFirmwareEditor {
+        visible: page.enterMtpFirmware
+        Layout.fillWidth: true; Layout.minimumWidth: 0
     }
     ItemDelegate {
         id: wifiLink

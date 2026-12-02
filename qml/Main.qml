@@ -78,12 +78,22 @@ ApplicationWindow {
             Button {
                 id: connectionButton
                 objectName: "connectionButton"
+                readonly property string detail: {
+                    if (!enabled || oxygen.settingsLocked) return "";
+                    if (oxygen.setupUnavailableForModel) return qsTr("Setup unavailable");
+                    if (oxygen.devices.mtpFirmwareEntryAllowed) {
+                        const entered = oxygen.devices.current.enteredFirmware;
+                        return entered ? qsTranslate("WizardPage", "Firmware %1 (entered)").arg(entered)
+                                       : qsTr("Enter firmware version");
+                    }
+                    return "";
+                }
                 visible: oxygen.preferences.languageChosen
                 enabled: window.connected
                 text: oxygen.developerMode ? qsTr("Preview · %1").arg(window.connectedLabel) : window.connectedLabel
                 implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
                 Layout.maximumWidth: toolbar.compact ? 205 : 320
-                implicitHeight: 34; horizontalPadding: 6; verticalPadding: 0
+                implicitHeight: Math.max(34, contentItem.implicitHeight + 8); horizontalPadding: 6; verticalPadding: 0
                 hoverEnabled: true; focusPolicy: Qt.StrongFocus
                 contentItem: RowLayout {
                     spacing: 7
@@ -91,11 +101,19 @@ ApplicationWindow {
                         implicitWidth: 7; implicitHeight: 7; radius: width / 2
                         color: window.connected ? Theme.success : Qt.alpha(Theme.secondary, 0.6)
                     }
-                    Text {
-                        text: connectionButton.text
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
-                        font.family: Theme.body; font.weight: Font.Medium; font.pixelSize: Theme.captionSize
-                        color: window.connected ? Theme.success : Theme.secondary
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                        Text {
+                            text: connectionButton.text
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
+                            font.family: Theme.body; font.weight: Font.Medium; font.pixelSize: Theme.captionSize
+                            color: window.connected ? Theme.success : Theme.secondary
+                        }
+                        Text {
+                            visible: !!connectionButton.detail; text: connectionButton.detail
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
+                            font.family: Theme.body; font.pixelSize: Theme.captionSize; color: Theme.secondary
+                        }
                     }
                     Text {
                         visible: connectionButton.enabled
@@ -109,7 +127,7 @@ ApplicationWindow {
                     radius: 6
                     hoverColor: Theme.tint; pressedColor: Theme.pressed
                 }
-                Accessible.name: text
+                Accessible.name: [text, detail].filter(Boolean).join(". ")
                 Accessible.description: enabled ? [qsTranslate("DevicePage", "About device"),
                     oxygen.connectedDeviceName, oxygen.connectionChannel].filter(Boolean).join(" · ") : ""
                 ToolTip.visible: hovered && enabled

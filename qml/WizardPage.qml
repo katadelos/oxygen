@@ -98,7 +98,9 @@ SurfacePage {
             readonly property string modelName: oxygen.selection.modelIdentified ? oxygen.selection.deviceName : qsTr("Model not identified")
             facts: root.lockedFirmware
                 ? [{label: qsTranslate("DevicePage", "Model"), value: modelName},
-                   {label: qsTranslate("DevicePage", "Firmware"), value: oxygen.selection.firmware}]
+                   {label: qsTranslate("DevicePage", "Firmware"), value: oxygen.selection.firmware || root.detected.enteredFirmware,
+                    detail: !oxygen.selection.firmware && root.detected.enteredFirmware
+                        ? qsTranslate("DevicePage", "Entered from Device Info") : ""}]
                 : [{label: qsTranslate("DevicePage", "Model"), value: modelName}]
         }
         ColumnLayout {
@@ -149,7 +151,7 @@ SurfacePage {
             }
         }
         InstructionText {
-            visible: !!oxygen.selection.modelId && !!oxygen.selection.firmware
+            visible: !!oxygen.selection.modelId && (!!oxygen.selection.firmware || oxygen.setupUnavailableForModel)
             text: oxygen.selection.compatible ? qsTr("This Kindle is ready to set up.") : oxygen.compatibilityDetail
             color: oxygen.selection.compatible ? Theme.ink : Theme.error
         }

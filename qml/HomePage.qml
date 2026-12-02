@@ -15,6 +15,9 @@ SurfacePage {
     readonly property bool managementBusy: oxygen.jobs.busy
     readonly property bool choosingFirmware: !management && !inProgress && oxygen.firmwareEntryAllowed
         && !mounting && !mountError
+    readonly property bool enterMtpFirmware: !oxygen.settingsLocked && oxygen.devices.mtpFirmwareEntryAllowed
+        && !mounting && !mountError
+    readonly property bool setupUnavailable: !oxygen.settingsLocked && oxygen.setupUnavailableForModel
     readonly property bool invalid: !management && connected && hasFirmware
         && (!oxygen.selection.firmwareValid || (hasModel && (!oxygen.selection.compatible || !oxygen.selection.nativeSetup)))
     readonly property bool mounting: !!oxygen.devices.current.mounting
@@ -31,8 +34,9 @@ SurfacePage {
     Rectangle {
         id: deviceCard
         readonly property real summaryWidth: width - 2 * Theme.panelInset - readerIcon.implicitWidth
-            - 2 * deviceInfo.columnSpacing - installActions.implicitWidth
-        readonly property bool compact: summaryWidth < Math.max(200, root.choosingFirmware ? firmwareField.singleLineWidth : 0)
+            - deviceInfo.columnSpacing - (installActions.visible ? deviceInfo.columnSpacing + installActions.implicitWidth : 0)
+        readonly property bool compact: summaryWidth < Math.max(root.enterMtpFirmware ? 320 : 200,
+            root.choosingFirmware ? firmwareField.singleLineWidth : 0)
         Layout.fillWidth: true
         implicitHeight: Math.max(110, deviceInfo.implicitHeight + 36)
         radius: Theme.panelRadius; color: Theme.paper; border.color: Theme.border
@@ -95,6 +99,10 @@ SurfacePage {
                         color: Theme.error; verticalAlignment: Text.AlignVCenter
                     }
                 }
+                MtpFirmwareEditor {
+                    visible: root.enterMtpFirmware
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                }
                 Text {
                     visible: text.length > 0
                     Layout.fillWidth: true
@@ -106,9 +114,12 @@ SurfacePage {
                             return qsTr("Open Oxygen in your Kindle library, then connect its USB cable to manage apps.");
                         if (!root.connected) return root.anyConnected ? qsTr("Choose the connected device you want to set up.")
                             : qsTr("Use a USB data cable. Your device will appear here automatically.");
+                        if (root.setupUnavailable) return oxygen.compatibilityDetail;
+                        if (root.enterMtpFirmware) return "";
                         if (root.choosingFirmware) return root.hasFirmware ? "" : oxygen.compatibilityDetail;
                         if (root.hasFirmware) return qsTr("Firmware %1").arg(oxygen.selection.firmware);
                         if (root.management) return "";
+                        if (oxygen.devices.current.storageReady) return oxygen.compatibilityDetail;
                         return qsTr("Waiting for firmware. Make your Kindle’s storage available over USB.");
                     }
                     font.family: Theme.body; font.pixelSize: Theme.labelSize
@@ -123,6 +134,7 @@ SurfacePage {
             }
             ColumnLayout {
                 id: installActions
+                visible: !root.setupUnavailable
                 Layout.row: deviceCard.compact ? 1 : 0; Layout.column: deviceCard.compact ? 1 : 2
                 Layout.alignment: deviceCard.compact ? Qt.AlignLeft : Qt.AlignRight
                 spacing: 7
@@ -179,7 +191,7 @@ SurfacePage {
     }
 
     Text {
-        visible: !root.management && root.connected && !root.mounting && !root.mountError
+        visible: !root.management && !root.setupUnavailable && root.connected && !root.mounting && !root.mountError
             && (!root.hasModel || root.invalid)
         Layout.fillWidth: true
         text: root.invalid ? oxygen.selection.firmwareValid

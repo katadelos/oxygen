@@ -115,7 +115,7 @@ qt_add_qml_module(oxygen
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
         qml/SettingsPage.qml qml/ShellPage.qml qml/WifiPage.qml qml/TransferProgress.qml
-        qml/SurfacePage.qml qml/FormPicker.qml qml/Kindle4FirmwarePicker.qml qml/WizardPage.qml
+        qml/SurfacePage.qml qml/FormPicker.qml qml/Kindle4FirmwarePicker.qml qml/MtpFirmwareEditor.qml qml/WizardPage.qml
         qml/CreditsPage.qml qml/LogsPage.qml qml/DevicePage.qml qml/DevicesPage.qml qml/DeviceFacts.qml qml/KindleIcon.qml
     RESOURCES
         assets/fonts/Inter-Regular.ttf

@@ -52,6 +52,7 @@ class Application : public QObject
     Q_PROPERTY(bool retainedDevice READ retainedDevice NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
     Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY changed)
+    Q_PROPERTY(bool setupUnavailableForModel READ setupUnavailableForModel NOTIFY changed)
     Q_PROPERTY(bool firmwareEntryAllowed READ firmwareEntryAllowed NOTIFY changed)
     Q_PROPERTY(QString compatibilityDetail READ compatibilityDetail NOTIFY changed)
     Q_PROPERTY(QString connectionChannel READ connectionChannel NOTIFY changed)
@@ -100,6 +101,7 @@ class Application : public QObject
     bool retainedDevice() const;
     bool deviceConnected() const;
     QString connectedDeviceName() const;
+    bool setupUnavailableForModel() const;
     bool firmwareEntryAllowed() const;
     QString compatibilityDetail() const;
     QString connectionChannel() const;
