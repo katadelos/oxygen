@@ -3,7 +3,9 @@
 #include "catalog/appcatalog.h"
 #include "gold/agentstatus.h"
 
+#include <QHash>
 #include <QList>
+#include <QMap>
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
@@ -40,15 +42,33 @@ class SelectionModel : public QObject
     Q_PROPERTY(QVariantList devices READ deviceChoices NOTIFY changed)
     Q_PROPERTY(QVariantList methods READ methodChoices NOTIFY changed)
     Q_PROPERTY(QVariantList tools READ appChoices NOTIFY appsChanged)
-    Q_PROPERTY(bool selectionReady READ selectionReady NOTIFY appsChanged)
+    Q_PROPERTY(QStringList selectedTools READ selectedTools NOTIFY selectedAppsChanged)
+    Q_PROPERTY(QStringList selectedAppNames READ selectedAppNames NOTIFY selectedAppsChanged)
+    Q_PROPERTY(QStringList categories READ categories NOTIFY appsChanged)
+    Q_PROPERTY(QString devicePlatform READ devicePlatform NOTIFY changed)
+    Q_PROPERTY(bool catalogLoading READ catalogLoading NOTIFY catalogChanged)
+    Q_PROPERTY(QString catalogError READ catalogError NOTIFY catalogChanged)
+    Q_PROPERTY(bool selectionReady READ selectionReady NOTIFY changed)
   public:
-    SelectionModel(const Preferences &preferences, const DeviceJobs &jobs);
+    SelectionModel(const Preferences &preferences, const DeviceJobs &jobs, AppCatalog &catalog);
 
     bool kindle4() const { return m_modelId == "K4" || m_modelId == "K4B"; }
 
     bool modelIdentified() const { return !m_modelId.isEmpty() && m_modelId != "UNKNOWN"; }
 
-    QVariantList appChoices() const;
+    const QVariantList &appChoices() const { return m_appChoices; }
+
+    const QStringList &categories() const { return m_categories; }
+
+    const QString &devicePlatform() const { return m_platform; }
+
+    bool catalogLoading() const { return m_catalog.loading(); }
+
+    QString catalogError() const { return m_catalog.error(); }
+
+    Q_INVOKABLE void refreshCatalog() { m_catalog.refresh(); }
+
+    bool canRemove(const QString &id) const;
     static QVariantList deviceChoices();
     QVariantList methodChoices() const;
     UnlockMethod method() const;
@@ -85,7 +105,11 @@ class SelectionModel : public QObject
     QString compatibilityTitle() const;
     QString compatibilityDetail() const;
 
-    const QStringList &selectedTools() const { return m_selectedTools; }
+    QStringList selectedTools() const { return m_selectedApps.keys(); }
+
+    QStringList selectedAppNames() const { return m_selectedApps.values(); }
+
+    bool isToolSelected(const QString &id) const { return m_selectedApps.contains(id); }
 
     bool selectionReady() const;
     void setDevice(const QString &id, const QString &firmware);
@@ -95,15 +119,22 @@ class SelectionModel : public QObject
   signals:
     void changed();
     void appsChanged();
+    void selectedAppsChanged();
+    void catalogChanged();
 
   private:
-    QString unavailableReason(const AppCatalog::App &app, const AgentStatus &agent) const;
-    bool selectable(const AppCatalog::App *app, const AgentStatus &agent) const;
-    void removeUnavailable(const AgentStatus &agent);
+    void catalogUpdated();
+    void refreshChoices();
     QString m_modelId, m_firmware, m_selectedMethod;
     const Preferences &m_preferences;
     const DeviceJobs &m_jobs;
-    QStringList m_selectedTools;
+    AppCatalog &m_catalog;
+    QMap<QString, QString> m_selectedApps;
+    QHash<QString, QString> m_selectable;
+    QString m_platform;
+    QVariantList m_appChoices;
+    QStringList m_categories;
+    AgentStatus m_lastInventory;
 };
 
 #endif

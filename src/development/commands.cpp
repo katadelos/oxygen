@@ -31,14 +31,23 @@ QJsonValue jsonValue(const QVariant &value)
     return QJsonValue::fromVariant(value);
 }
 
-QJsonObject serialize(const QObject &object)
+QJsonObject serializeSelection(const SelectionModel &selection)
 {
     QJsonObject result;
-    const auto *meta = object.metaObject();
+    const auto *meta = selection.metaObject();
     for (int i = QObject::staticMetaObject.propertyCount(); i < meta->propertyCount(); ++i) {
         const auto property = meta->property(i);
-        result[property.name()] = jsonValue(property.read(&object));
+        if (QByteArrayView(property.name()) != "tools") {
+            result[property.name()] = jsonValue(property.read(&selection));
+        }
     }
+    QJsonArray tools;
+    for (const auto &entry : selection.appChoices()) {
+        auto tool = QJsonObject::fromVariantMap(entry.toMap());
+        tool.insert("selected", selection.isToolSelected(tool.value("id").toString()));
+        tools.append(tool);
+    }
+    result.insert("tools", tools);
     return result;
 }
 
@@ -441,7 +450,7 @@ QJsonObject SimulatorServer::state() const
     auto filler = jsonValue(QVariant::fromValue(fillerStatus)).toObject();
     filler.insert("action", fillerActionName(fillerStatus.action));
     filler.insert("progress", progress);
-    return {{"selection", serialize(*m_app.selection())},
+    return {{"selection", serializeSelection(*m_app.selection())},
             {"operation", jsonValue(QVariant::fromValue(operation->status()))},
             {"management", jsonValue(QVariant::fromValue(operation->management()))},
             {"agent", jsonValue(QVariant::fromValue(jobs->agentStatus()))},

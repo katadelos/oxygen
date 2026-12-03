@@ -323,15 +323,12 @@ void SimulatedDevice::setFixture(const DeviceFixture &fixture)
 PreparedApps SimulatedDevice::prepareApps(const QStringList &apps,
                                           const QString &platform,
                                           const QString &directory,
-                                          const QStringList &sdkPackages) const
+                                          const QStringList &sdkPackages,
+                                          const QStringList &indexPackages) const
 {
     check();
     PreparedApps prepared;
-    for (const auto &app : AppCatalog::entries()) {
-        if (app.id != AppCatalog::KOReaderId) {
-            prepared.availablePackages.append(app.id);
-        }
-    }
+    prepared.availablePackages = m_agent.catalogueKnown ? m_agent.availablePackages : indexPackages;
     if (apps.contains(AppCatalog::KOReaderId)) {
         prepared.readerVersion = "simulated";
         prepared.readerArchive = QDir(directory).filePath("koreader-simulated.zip");

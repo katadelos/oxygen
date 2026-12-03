@@ -11,10 +11,11 @@ using namespace std::chrono_literals;
 
 OperationController::OperationController(Preferences &preferences,
                                          DeviceSession &devices,
+                                         AppCatalog &catalog,
                                          bool physical,
                                          QObject *parent)
-    : QObject(parent), m_preferences(preferences), m_devices(devices), m_jobs(physical, devices),
-      m_selection(preferences, m_jobs)
+    : QObject(parent), m_preferences(preferences), m_devices(devices),
+      m_jobs(physical, devices, catalog), m_selection(preferences, m_jobs, catalog)
 {
     m_advanceTimer.setSingleShot(true);
     m_reconnectTimer.setInterval(2s);
@@ -79,19 +80,22 @@ SetupRequest OperationController::request() const
             m_preferences.bundleUrl()};
 }
 
+bool OperationController::canSelectApps() const
+{
+    return !m_status.running() &&
+           (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering);
+}
+
 bool OperationController::canStart() const
 {
     const auto agent = m_jobs.agentStatus();
-    return (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering) &&
-           !m_status.running() && !agent.setupComplete && m_selection.selectionReady();
+    return canSelectApps() && !agent.setupComplete && m_selection.selectionReady();
 }
 
 bool OperationController::canInstallApps() const
 {
     const auto agent = m_jobs.agentStatus();
-    return (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering) &&
-           !m_status.running() && agent.setupComplete && agent.verified &&
-           m_selection.selectionReady();
+    return canSelectApps() && agent.setupComplete && agent.verified && m_selection.selectionReady();
 }
 
 bool OperationController::start()
@@ -389,7 +393,7 @@ void OperationController::uninstallApp(const QString &app)
 {
     const auto agent = m_jobs.agentStatus();
     if (m_jobs.busy() || m_status.running() || !agent.setupComplete ||
-        !agent.canRemove(app)) {
+        !m_selection.canRemove(app)) {
         return;
     }
     runManagement([app, session = agent.session](AgentClient &client) {
@@ -432,7 +436,7 @@ void OperationController::forgetDevice(const QString &id)
 
 bool OperationController::setToolSelected(const QString &id, bool selected)
 {
-    return !m_jobs.busy() && !m_status.running() && m_selection.setToolSelected(id, selected);
+    return canSelectApps() && m_selection.setToolSelected(id, selected);
 }
 
 bool OperationController::installSelectedApps()

@@ -142,6 +142,7 @@ class Application : public QObject
     QString m_wifiPeer;
     Preferences &m_preferences;
     DeviceSession m_devices;
+    AppCatalog m_catalog;
     std::unique_ptr<OperationController> m_controller;
 };
 

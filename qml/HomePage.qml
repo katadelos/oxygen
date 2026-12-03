@@ -26,7 +26,7 @@ SurfacePage {
     readonly property string managementError: oxygen.operation.management.error || oxygen.jobs.agent.error || ""
     readonly property var apps: oxygen.selection.tools
     readonly property var visibleApps: apps.filter(app => app.available || app.installed)
-    readonly property int selectedCount: apps.filter(app => app.selected).length
+    readonly property int selectedCount: oxygen.selection.selectedTools.length
     showBack: false
     title: qsTranslate("Sidebar", "Apps")
     maxContentWidth: Theme.workspaceWidth
@@ -254,7 +254,7 @@ SurfacePage {
                     horizontalPadding: Theme.panelInset; verticalPadding: 10
                     enabled: !root.inProgress && !root.managementBusy
                     checkable: !installed
-                    checked: !!app.selected
+                    checked: oxygen.selection.selectedTools.includes(app.id)
                     indicator: null
                     focusPolicy: installed ? Qt.NoFocus : Qt.StrongFocus
                     hoverEnabled: !installed
@@ -336,7 +336,7 @@ SurfacePage {
                             }
                             ActionButton {
                                 id: uninstallButton
-                                visible: root.management
+                                visible: root.management && appRow.app.removable
                                 enabled: !!oxygen.jobs.agent.connected && !root.managementBusy
                                 text: qsTr("Uninstall")
                                 implicitHeight: 32; horizontalPadding: 11
@@ -365,7 +365,7 @@ SurfacePage {
             : qsTr("The app will be removed from your Kindle.")
         confirmText: qsTr("Uninstall")
         confirmEnabled: root.management && !root.managementBusy && !!oxygen.jobs.agent.connected
-            && oxygen.jobs.agent.session === session && root.apps.some(item => item.id === app.id && item.installed)
+            && oxygen.jobs.agent.session === session && root.apps.some(item => item.id === app.id && item.installed && item.removable)
         onAccepted: oxygen.operation.uninstallApp(app.id)
     }
 

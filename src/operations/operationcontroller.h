@@ -13,6 +13,7 @@ class OperationController : public QObject
     Q_PROPERTY(OperationStatus status READ status NOTIFY changed)
     Q_PROPERTY(bool canStart READ canStart NOTIFY changed)
     Q_PROPERTY(bool canInstallApps READ canInstallApps NOTIFY changed)
+    Q_PROPERTY(bool canSelectApps READ canSelectApps NOTIFY changed)
     Q_PROPERTY(bool canForgetDevice READ canForgetDevice NOTIFY changed)
     Q_PROPERTY(bool canReviewFirmware READ canReviewFirmware NOTIFY changed)
     Q_PROPERTY(QString pairingError READ pairingError NOTIFY changed)
@@ -20,6 +21,7 @@ class OperationController : public QObject
   public:
     OperationController(Preferences &preferences,
                         DeviceSession &devices,
+                        AppCatalog &catalog,
                         bool physical,
                         QObject *parent = nullptr);
 
@@ -30,6 +32,7 @@ class OperationController : public QObject
     const OperationStatus &status() const { return m_status; }
 
     bool canStart() const;
+    bool canSelectApps() const;
     bool canInstallApps() const;
     bool canForgetDevice() const;
     bool canReviewFirmware() const;

@@ -19,7 +19,8 @@ class SimulatedDevice final : public AgentTransport
     PreparedApps prepareApps(const QStringList &apps,
                              const QString &platform,
                              const QString &directory,
-                             const QStringList &sdkPackages) const;
+                             const QStringList &sdkPackages,
+                             const QStringList &indexPackages) const;
     void setSetup(const SetupRequest &setup);
     bool available() const override;
     void setConnected(bool connected);

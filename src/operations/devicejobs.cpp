@@ -1,5 +1,6 @@
 #include "devicejobs.h"
 
+#include "catalog/appcatalog.h"
 #include "development/simulateddevice.h"
 #include "devices/deviceejector.h"
 #include "devices/wifinetworks.h"
@@ -23,6 +24,7 @@ struct DeviceJobs::Private {
     static constexpr int idlePollMilliseconds = 250;
     DeviceJobs *owner;
     DeviceSession &devices;
+    const AppCatalog &catalog;
     bool physical, shuttingDown = false;
     std::optional<Completion> completion;
     QString writingDevice;
@@ -44,8 +46,9 @@ struct DeviceJobs::Private {
     StorageProgress progressState;
     FillerStatus fillerState;
 
-    Private(DeviceJobs *parent, DeviceSession &session, bool real)
-        : owner(parent), devices(session), physical(real), worker(session.mtp().executor()),
+    Private(DeviceJobs *parent, DeviceSession &session, const AppCatalog &store, bool real)
+        : owner(parent), devices(session), catalog(store), physical(real),
+          worker(session.mtp().executor()),
           dataRoot(real ? QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
                         : QFileInfo(temporary.path()).canonicalFilePath())
     {
@@ -168,7 +171,13 @@ struct DeviceJobs::Private {
                                       const QString &directory,
                                       const QStringList &sdkPackages) {
             if (simulation) {
-                return simulation->prepareApps(apps, platform, directory, sdkPackages);
+                QStringList names;
+                if (!PreparedApps::readerOnly(apps, sdkPackages)) {
+                    names = awaitMain<QStringList>([this, platform](const auto &done) {
+                        done(catalog.packageNames(platform));
+                    });
+                }
+                return simulation->prepareApps(apps, platform, directory, sdkPackages, names);
             }
             return awaitMain<PreparedApps>(
                 [this, apps, platform, upstream, directory, sdkPackages](auto done) {
@@ -475,8 +484,12 @@ struct DeviceJobs::Private {
     }
 };
 
-DeviceJobs::DeviceJobs(bool physical, DeviceSession &devices, QObject *parent)
-    : QObject(parent), m_shell(this), m_private(std::make_unique<Private>(this, devices, physical))
+DeviceJobs::DeviceJobs(bool physical,
+                       DeviceSession &devices,
+                       const AppCatalog &catalog,
+                       QObject *parent)
+    : QObject(parent), m_shell(this),
+      m_private(std::make_unique<Private>(this, devices, catalog, physical))
 {
     auto *d = m_private.get();
     connect(this, &DeviceJobs::agentChanged, this, [this, d] {

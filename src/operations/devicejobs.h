@@ -11,6 +11,7 @@
 #include <memory>
 
 class AgentClient;
+class AppCatalog;
 
 struct DeviceFixture {
     AgentStatus agent;
@@ -50,7 +51,10 @@ class DeviceJobs final : public QObject
                                             const QString &security,
                                             const QString &password) const;
     QString writingDevice() const;
-    DeviceJobs(bool physical, DeviceSession &devices, QObject *parent = nullptr);
+    DeviceJobs(bool physical,
+               DeviceSession &devices,
+               const AppCatalog &catalog,
+               QObject *parent = nullptr);
     ~DeviceJobs() override;
     void runStep(const OperationStep &step,
                  const SetupRequest &setup,

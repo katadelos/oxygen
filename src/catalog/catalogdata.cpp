@@ -25,7 +25,7 @@ QJsonObject catalogs;
 QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
 {
     error = CatalogData::tr("The Oxygen catalog archive is damaged or incomplete.");
-    const QStringList fileNames{"app-catalog.json", "unlock-methods.json", "kindle-serials.json",
+    const QStringList fileNames{"unlock-methods.json", "kindle-serials.json",
                                 "ota-support.json", "recipes/prepare.json", "recipes/setup.json",
                                 "recipes/tools.json"};
     const std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(),

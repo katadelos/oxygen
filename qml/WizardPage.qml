@@ -44,8 +44,8 @@ SurfacePage {
             : identifying ? qsTr("Make the Kindle’s storage available, then check the connection.")
             : oxygen.operation.canReviewFirmware ? qsTr("Review the firmware version before continuing setup.")
             : qsTr("Reconnect the Kindle selected for setup, then check the connection.");
-        const apps = oxygen.selection.tools.filter(app => app.selected);
-        if (apps.length === 1) return message + " " + qsTr("%1 stays selected.").arg(apps[0].name);
+        const apps = oxygen.selection.selectedAppNames;
+        if (apps.length === 1) return message + " " + qsTr("%1 stays selected.").arg(apps[0]);
         return apps.length > 1 ? message + " " + qsTr("Your apps stay selected.") : message;
     }
     readonly property string statusMessage: operation.busy && oxygen.jobs.progress.message

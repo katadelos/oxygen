@@ -78,18 +78,6 @@ bool validMethod(const QJsonObject &method)
            });
 }
 
-bool validApp(const QJsonObject &app)
-{
-    for (const auto *field : {"category", "description", "glyph"}) {
-        if (app.value(field).toString().isEmpty()) {
-            return false;
-        }
-    }
-    return stringList(app.value("platforms")) &&
-           (!app.contains("minFirmware") ||
-            UnlockCatalog::firmwareValid(app.value("minFirmware").toString()));
-}
-
 bool validStepField(const QString &key, const QJsonValue &value, bool required)
 {
     static const QStringList text{"id", "title", "body", "help", "buttonLabel", "operation",
@@ -299,9 +287,8 @@ bool CatalogData::validDocument(const QString &name, const QJsonObject &data)
                    return !model.toObject().value("status").toString().isEmpty();
                });
     }
-    const bool apps = name == "app-catalog.json";
-    const auto entries = data.value(apps ? "apps" : "methods");
-    if (!entries.isArray()) {
+    const auto entries = data.value("methods");
+    if (name != "unlock-methods.json" || !entries.isArray()) {
         return false;
     }
     QSet<QString> ids;
@@ -309,7 +296,7 @@ bool CatalogData::validDocument(const QString &name, const QJsonObject &data)
         const auto row = item.toObject();
         const auto id = row.value("id").toString();
         if (!validId(id) || ids.contains(id) || row.value("name").toString().isEmpty() ||
-            !(apps ? validApp(row) : validMethod(row))) {
+            !validMethod(row)) {
             return false;
         }
         ids.insert(id);

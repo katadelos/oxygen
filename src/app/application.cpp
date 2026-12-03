@@ -38,8 +38,8 @@ Application::~Application()
 
 void Application::createController()
 {
-    m_controller =
-        std::make_unique<OperationController>(m_preferences, m_devices, physical(), this);
+    m_controller = std::make_unique<OperationController>(
+        m_preferences, m_devices, m_catalog, physical(), this);
     connect(m_controller.get(), &OperationController::changed, this, &Application::changed);
     connect(jobs(), &DeviceJobs::pairedDevicesChanged, this, [this] {
         if (!m_pairedDeviceId.isEmpty() && pairedDevice().isEmpty()) {
