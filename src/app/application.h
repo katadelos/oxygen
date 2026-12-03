@@ -1,6 +1,7 @@
 #ifndef OXYGEN_APPLICATION_H
 #define OXYGEN_APPLICATION_H
 
+#include "catalog/catalogdata.h"
 #include "operations/operationcontroller.h"
 #include "preferences.h"
 #include "selectionmodel.h"
@@ -43,6 +44,7 @@ class Application : public QObject
     Q_PROPERTY(Surface::Id sidebarSection READ sidebarSection NOTIFY surfaceChanged)
     Q_PROPERTY(bool settingsLocked READ settingsLocked NOTIFY changed)
     Q_PROPERTY(Preferences *preferences READ preferences CONSTANT)
+    Q_PROPERTY(CatalogData *catalogs READ catalogs CONSTANT)
     Q_PROPERTY(SelectionModel *selection READ selection NOTIFY modeChanged)
     Q_PROPERTY(DeviceSession *devices READ devices CONSTANT)
     Q_PROPERTY(OperationController *operation READ operation NOTIFY modeChanged)
@@ -56,7 +58,7 @@ class Application : public QObject
     Q_PROPERTY(bool firmwareEntryAllowed READ firmwareEntryAllowed NOTIFY changed)
     Q_PROPERTY(QString compatibilityDetail READ compatibilityDetail NOTIFY changed)
     Q_PROPERTY(QString connectionChannel READ connectionChannel NOTIFY changed)
-    Q_PROPERTY(QVariantList previewMethods READ previewMethods CONSTANT)
+    Q_PROPERTY(QVariantList previewMethods READ previewMethods NOTIFY catalogsReady)
     Q_PROPERTY(bool developerMode READ developerMode NOTIFY modeChanged)
     Q_PROPERTY(bool simulated READ simulated CONSTANT)
     Q_PROPERTY(DiagnosticLog *logs READ logs CONSTANT)
@@ -86,6 +88,8 @@ class Application : public QObject
     Q_INVOKABLE void openSurface(const QString &id);
 
     Preferences *preferences() { return &m_preferences; }
+
+    CatalogData *catalogs() { return &m_deviceCatalogs; }
 
     SelectionModel *selection() const { return m_controller->selection(); }
 
@@ -130,6 +134,7 @@ class Application : public QObject
     void modeChanged();
     void surfaceChanged();
     void pairedDeviceChanged();
+    void catalogsReady();
 
   private:
     bool physical() const { return !m_simulated && !m_developer; }
@@ -141,6 +146,7 @@ class Application : public QObject
     QString m_pairedDeviceId;
     QString m_wifiPeer;
     Preferences &m_preferences;
+    CatalogData m_deviceCatalogs;
     DeviceSession m_devices;
     AppCatalog m_catalog;
     std::unique_ptr<OperationController> m_controller;

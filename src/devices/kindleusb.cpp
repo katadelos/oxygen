@@ -75,6 +75,10 @@ SerialCatalog parseSerialCatalog(const QJsonObject &document)
 
 const SerialCatalog &serialCatalog()
 {
+    if (!CatalogData::available()) {
+        static const SerialCatalog pending;
+        return pending;
+    }
     static const SerialCatalog catalog =
         parseSerialCatalog(CatalogData::document(QStringLiteral("kindle-serials.json")));
     return catalog;

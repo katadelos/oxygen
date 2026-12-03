@@ -561,6 +561,16 @@ const QVariantList &DeviceJobs::pairedDevices() const
     return m_private->pairedDevices;
 }
 
+void DeviceJobs::refreshPairedDevices()
+{
+    auto *d = m_private.get();
+    QMetaObject::invokeMethod(d->worker, [d] {
+        if (d->agent) {
+            d->publishPairedDevices();
+        }
+    });
+}
+
 DownloadStatus DeviceJobs::downloads() const
 {
     return m_private->downloadState;

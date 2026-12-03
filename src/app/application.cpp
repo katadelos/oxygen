@@ -26,6 +26,13 @@ Application::Application(bool simulated, Preferences &preferences, QObject *pare
     : QObject(parent), m_simulated(simulated), m_preferences(preferences), m_devices(!simulated)
 {
     createController();
+    connect(&m_deviceCatalogs, &CatalogData::changed, this, &Application::changed);
+    connect(&m_deviceCatalogs, &CatalogData::ready, this, [this] {
+        m_devices.refresh();
+        emit m_devices.changed();
+        m_controller->catalogsReady();
+        emit catalogsReady();
+    });
     connect(&m_devices, &DeviceSession::changed, this, &Application::changed);
     connect(&m_preferences, &Preferences::changed, this, &Application::changed);
     connect(this, &Application::surfaceChanged, this, &Application::changed);
@@ -342,11 +349,16 @@ bool Application::firmwareEntryAllowed() const
 bool Application::setupUnavailableForModel() const
 {
     const auto &device = m_devices.current();
-    return device.identified() && !UnlockCatalog::supportsModel(device.model);
+    return CatalogData::available() && device.identified() &&
+           !UnlockCatalog::supportsModel(device.model);
 }
 
 QString Application::compatibilityDetail() const
 {
+    if (!CatalogData::available()) {
+        return m_deviceCatalogs.error().isEmpty() ? tr("Loading device compatibility…")
+                                                  : m_deviceCatalogs.error();
+    }
     if (setupUnavailableForModel()) {
         return translated("Setup is unavailable for this Kindle model.");
     }

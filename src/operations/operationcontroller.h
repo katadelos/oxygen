@@ -33,6 +33,7 @@ class OperationController : public QObject
 
     bool canStart() const;
     bool canSelectApps() const;
+    void catalogsReady();
     bool canInstallApps() const;
     bool canForgetDevice() const;
     bool canReviewFirmware() const;

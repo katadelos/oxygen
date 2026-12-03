@@ -115,7 +115,7 @@ qt_add_qml_module(oxygen
     URI Oxygen
     VERSION 1.0
     QML_FILES
-        qml/Main.qml qml/CatalogWindow.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
+        qml/Main.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
         qml/SettingsPage.qml qml/ShellPage.qml qml/WifiPage.qml qml/TransferProgress.qml

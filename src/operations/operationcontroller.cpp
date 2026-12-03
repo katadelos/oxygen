@@ -1,6 +1,7 @@
 #include "operationcontroller.h"
 
 #include "app/preferences.h"
+#include "catalog/catalogdata.h"
 #include "gold/agentclient.h"
 #include "support/diagnosticlog.h"
 
@@ -526,7 +527,8 @@ bool OperationController::preview(int stage, int index)
 void OperationController::resumePairedSetup()
 {
     const auto agent = m_jobs.agentStatus();
-    if (m_jobs.busy() || m_status.running() || !agent.verified || agent.setupComplete) {
+    if (!CatalogData::available() || m_jobs.busy() || m_status.running() || !agent.verified ||
+        agent.setupComplete) {
         return;
     }
     m_request = {{}, agent.model, agent.firmware, agent.requestedApps, m_preferences.bundleUrl()};
@@ -540,6 +542,13 @@ void OperationController::resumePairedSetup()
     m_status.plan = std::move(plan);
     m_status.position = 0;
     enter();
+}
+
+void OperationController::catalogsReady()
+{
+    m_jobs.refreshPairedDevices();
+    emit m_selection.changed();
+    resumePairedSetup();
 }
 
 void OperationController::retryManagement()

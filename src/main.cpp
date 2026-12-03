@@ -41,7 +41,6 @@ bool configureRendering(int argc, char **argv)
         qputenv("QT_QUICK_BACKEND", "software");
     }
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
-    qputenv("QML_DISABLE_DISK_CACHE", "1");
 
     return headless;
 }
@@ -95,8 +94,9 @@ struct LaunchOptions {
 class DesktopSession : public QObject
 {
   public:
-    DesktopSession(Application &app, LaunchOptions options)
-        : m_app(app), m_options(std::move(options)), m_simulator(app, m_window)
+    DesktopSession(Application &app, LaunchOptions options, bool captureNeedsRecipes)
+        : m_app(app), m_options(std::move(options)), m_simulator(app, m_window),
+          m_waitForRecipeCapture(captureNeedsRecipes)
     {
         m_reloadTimer.setSingleShot(true);
         m_reloadTimer.setInterval(120);
@@ -111,7 +111,13 @@ class DesktopSession : public QObject
             startWatching();
         }
         if (m_options.singleCapture()) {
-            QTimer::singleShot(10000, this, [] {
+            if (m_waitForRecipeCapture) {
+                connect(m_app.catalogs(),
+                        &CatalogData::ready,
+                        m_window.data(),
+                        &QWindow::requestUpdate);
+            }
+            QTimer::singleShot(15000, this, [] {
                 diagnostic("Screenshot failed: no frame was rendered.", "ERROR");
                 QCoreApplication::exit(1);
             });
@@ -166,7 +172,8 @@ class DesktopSession : public QObject
                 &QQuickWindow::frameSwapped,
                 this,
                 [this, nextWindow] {
-                    if (m_window == nextWindow && m_capturePending) {
+                    if (m_window == nextWindow && m_capturePending &&
+                        (!m_waitForRecipeCapture || CatalogData::available())) {
                         m_capturePending = false;
                         capture();
                     }
@@ -239,6 +246,7 @@ class DesktopSession : public QObject
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     QPointer<QQuickWindow> m_window;
     SimulatorServer m_simulator;
+    const bool m_waitForRecipeCapture;
     bool m_capturePending = false;
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
@@ -253,43 +261,45 @@ int runDesktop(const QCommandLineParser &parser, bool simulated, const LaunchOpt
     }
     loadFonts();
 
-    CatalogData catalogs;
-    std::unique_ptr<QQmlApplicationEngine> startup;
-    if (!options.headless) {
-        startup = std::make_unique<QQmlApplicationEngine>();
-        startup->setInitialProperties({{"catalogs", QVariant::fromValue(&catalogs)}});
-        startup->loadFromModule("Oxygen", "CatalogWindow");
-        if (startup->rootObjects().isEmpty()) {
-            return 1;
+    Application app(simulated, preferences);
+    auto *catalogs = app.catalogs();
+    // Only previews of specific setup instructions depend on the remote device recipes.
+    const bool previewNeedsRecipes =
+        parser.value("scenario") == "complete" ||
+        OperationStage::indexOf(parser.value("scenario")) > OperationStage::Device ||
+        OperationStage::indexOf(parser.value("page")) > OperationStage::Device;
+    const bool captureNeedsRecipes = previewNeedsRecipes && options.singleCapture();
+    QObject::connect(catalogs, &CatalogData::changed, &app, [catalogs, captureNeedsRecipes] {
+        if (catalogs->error().isEmpty()) {
+            return;
         }
-    }
-
-    std::unique_ptr<Application> app;
-    std::unique_ptr<DesktopSession> desktop;
-    QObject::connect(&catalogs, &CatalogData::errorChanged, &catalogs, [&] {
-        if (!catalogs.error().isEmpty()) {
-            diagnostic(catalogs.error(), "ERROR");
-            if (options.headless) {
-                QCoreApplication::exit(1);
-            }
+        diagnostic(catalogs->error(), "WARN");
+        if (captureNeedsRecipes) {
+            QCoreApplication::exit(2);
         }
     });
-    QObject::connect(&catalogs, &CatalogData::ready, &catalogs, [&] {
-        app = std::make_unique<Application>(simulated, preferences);
-        const auto error = configurePreview(*app, parser);
+    const auto preparePreview = [&] {
+        const auto error = configurePreview(app, parser);
         if (!error.isEmpty()) {
             diagnostic(error);
-            QCoreApplication::exit(2);
-            return;
         }
-        desktop = std::make_unique<DesktopSession>(*app, options);
-        if (!desktop->start()) {
-            QCoreApplication::exit(1);
-            return;
-        }
-        startup.reset();
-    });
-    QTimer::singleShot(0, &catalogs, &CatalogData::refresh);
+        return error.isEmpty();
+    };
+    if (previewNeedsRecipes) {
+        QObject::connect(catalogs, &CatalogData::ready, &app, [&] {
+            if (!preparePreview()) {
+                QCoreApplication::exit(2);
+            }
+        });
+    } else if (!preparePreview()) {
+        return 2;
+    }
+
+    DesktopSession desktop(app, options, captureNeedsRecipes);
+    if (!desktop.start()) {
+        return 1;
+    }
+    catalogs->refresh();
     return QGuiApplication::exec();
 }
 } // namespace
@@ -316,6 +326,9 @@ int main(int argc, char **argv)
     }
 
     const bool watch = parser.isSet("watch");
+    if (watch) {
+        qputenv("QML_DISABLE_DISK_CACHE", "1");
+    }
     const bool http = parser.isSet("port");
     const bool simulated = headless || watch || http || parser.isSet("simulator") ||
                            parser.isSet("scenario") || parser.isSet("page") ||

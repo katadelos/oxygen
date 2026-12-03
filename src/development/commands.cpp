@@ -366,6 +366,12 @@ constexpr SimulatorServer::Command SimulatorServer::commands[]{
          server.m_app.devices()->refresh(true);
          return QJsonObject{};
      }},
+    {"refresh-catalog",
+     [](auto &server, const auto &) {
+         server.m_app.selection()->refreshCatalog();
+         server.m_app.catalogs()->refresh();
+         return QJsonObject{};
+     }},
     {"set-device",
      [](auto &server, const auto &request) { return setDevice(server.m_app, request); }},
     {"device", [](auto &server, const auto &request) { return setDevice(server.m_app, request); }},

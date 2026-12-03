@@ -73,6 +73,7 @@ class DeviceJobs final : public QObject
     bool simulated() const;
     AgentStatus agentStatus() const;
     const QVariantList &pairedDevices() const;
+    void refreshPairedDevices();
     DownloadStatus downloads() const;
     StorageProgress progress() const;
     FillerStatus fillerStatus() const;
