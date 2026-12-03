@@ -987,10 +987,6 @@
 <context>
     <name>BrowseCategories</name>
     <message>
-        <source>All apps</source>
-        <translation>Toutes les applications</translation>
-    </message>
-    <message>
         <source>Featured</source>
         <translation>À la une</translation>
     </message>
@@ -1373,10 +1369,6 @@
         <translation>Incomplète</translation>
     </message>
     <message>
-        <source>Kindles you set up with Oxygen appear here.</source>
-        <translation>Les Kindle que vous configurez avec Oxygen apparaissent ici.</translation>
-    </message>
-    <message>
         <source>Forget device</source>
         <translation>Oublier l’appareil</translation>
     </message>
@@ -1408,16 +1400,36 @@
 <context>
     <name>DevicesPage</name>
     <message>
-        <source>No paired devices</source>
-        <translation>Aucun appareil associé</translation>
-    </message>
-    <message>
         <source>Open Apps</source>
         <translation>Ouvrir les applications</translation>
     </message>
     <message>
+        <source>No devices</source>
+        <translation>Aucun appareil</translation>
+    </message>
+    <message>
+        <source>Connect a Kindle over USB to see its details or set it up.</source>
+        <translation>Connectez un Kindle en USB pour afficher ses informations ou le configurer.</translation>
+    </message>
+    <message>
         <source>Connected</source>
         <translation>Connecté</translation>
+    </message>
+    <message>
+        <source>Paired devices</source>
+        <translation>Appareils associés</translation>
+    </message>
+    <message>
+        <source>Setup incomplete</source>
+        <translation>Configuration incomplète</translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation>Associé</translation>
+    </message>
+    <message>
+        <source>Not paired</source>
+        <translation>Non associé</translation>
     </message>
 </context>
 <context>
@@ -1698,14 +1710,6 @@
         <translation>Votre Kindle</translation>
     </message>
     <message>
-        <source>Review selection</source>
-        <translation>Vérifier la sélection</translation>
-    </message>
-    <message>
-        <source>Manage apps</source>
-        <translation>Gérer les applications</translation>
-    </message>
-    <message>
         <source>Device setup</source>
         <translation>Configurer l’appareil</translation>
     </message>
@@ -1734,8 +1738,16 @@
         <translation>Utilisez un câble USB de données. Votre appareil apparaîtra ici automatiquement.</translation>
     </message>
     <message>
+        <source>Install apps</source>
+        <translation>Installer des applications</translation>
+    </message>
+    <message>
         <source>Firmware %1</source>
         <translation>Micrologiciel %1</translation>
+    </message>
+    <message>
+        <source>Choose apps</source>
+        <translation>Choisir des applications</translation>
     </message>
     <message>
         <source>Waiting for firmware. Make your Kindle’s storage available over USB.</source>
@@ -1758,16 +1770,16 @@
         <translation>%1 applications sélectionnées</translation>
     </message>
     <message>
-        <source>Continue from where you left off.</source>
-        <translation>Reprenez là où vous en étiez.</translation>
-    </message>
-    <message>
         <source>Choose version</source>
         <translation>Choisir la version</translation>
     </message>
     <message>
         <source>Required</source>
         <translation>Requis</translation>
+    </message>
+    <message>
+        <source>Select apps in the catalogue, then return here to install them on your Kindle.</source>
+        <translation>Sélectionnez des applications dans le catalogue, puis revenez ici pour les installer sur votre Kindle.</translation>
     </message>
     <message>
         <source>Install selected</source>
@@ -1808,10 +1820,6 @@
     <message>
         <source>%1 packages</source>
         <translation>%1 paquets</translation>
-    </message>
-    <message>
-        <source>View all apps</source>
-        <translation>Voir toutes les applications</translation>
     </message>
     <message>
         <source>Loading package feeds…</source>
@@ -1868,10 +1876,6 @@
     <message>
         <source>Check the full firmware version in your Kindle’s Device Info.</source>
         <translation>Vérifiez la version complète du micrologiciel dans les informations de votre Kindle.</translation>
-    </message>
-    <message>
-        <source>Selected apps</source>
-        <translation>Applications sélectionnées</translation>
     </message>
     <message>
         <source>Manage storage</source>
@@ -2530,6 +2534,18 @@
         <translation>Les options de configuration sont fixes une fois l’installation commencée.</translation>
     </message>
     <message>
+        <source>General</source>
+        <translation>Général</translation>
+    </message>
+    <message>
+        <source>Kindle setup</source>
+        <translation>Configuration du Kindle</translation>
+    </message>
+    <message>
+        <source>Unlock method, bundle server and storage preparation.</source>
+        <translation>Méthode de déverrouillage, serveur de paquets et préparation du stockage.</translation>
+    </message>
+    <message>
         <source>This method resets the Kindle and removes its books and settings.</source>
         <translation>Cette méthode réinitialise le Kindle et supprime ses livres et paramètres.</translation>
     </message>
@@ -2553,6 +2569,14 @@
         <source>For networks that block automatic updates, or advanced workflows. Downloaded updates are still removed.</source>
         <translation>Pour les réseaux qui bloquent les mises à jour automatiques ou les procédures avancées. Les mises à jour téléchargées sont toujours supprimées.</translation>
     </message>
+    <message>
+        <source>Diagnostics</source>
+        <translation>Diagnostic</translation>
+    </message>
+    <message>
+        <source>Preview Oxygen with a simulated Kindle.</source>
+        <translation>Essayez Oxygen avec un Kindle simulé.</translation>
+    </message>
 </context>
 <context>
     <name>ShellPage</name>
@@ -2569,16 +2593,48 @@
         <translation>Connectez un Kindle jumelé</translation>
     </message>
     <message>
+        <source>Set up your Kindle</source>
+        <translation>Configurez votre Kindle</translation>
+    </message>
+    <message>
+        <source>Waiting for SSH</source>
+        <translation>En attente de la connexion SSH</translation>
+    </message>
+    <message>
         <source>The shell is available with a real Kindle connected over SSH.</source>
         <translation>Le terminal est disponible lorsqu’un Kindle physique est connecté en SSH.</translation>
+    </message>
+    <message>
+        <source>Connect your Kindle over USB, then choose Device setup in Apps.</source>
+        <translation>Connectez votre Kindle en USB, puis sélectionnez «&#xa0;Configurer l’appareil&#xa0;» dans «&#xa0;Applications&#xa0;».</translation>
     </message>
     <message>
         <source>Open Oxygen in your Kindle library, then connect the USB cable to start a shell.</source>
         <translation>Ouvrez Oxygen dans la bibliothèque de votre Kindle, puis branchez le câble USB pour ouvrir un terminal.</translation>
     </message>
     <message>
+        <source>View devices</source>
+        <translation>Voir les appareils</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Édition</translation>
+    </message>
+    <message>
         <source>Kindle terminal</source>
         <translation>Terminal du Kindle</translation>
+    </message>
+    <message>
+        <source>Copy selection</source>
+        <translation>Copier la sélection</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Coller</translation>
+    </message>
+    <message>
+        <source>Clear screen</source>
+        <translation>Effacer l’écran</translation>
     </message>
     <message>
         <source>Opening shell…</source>
