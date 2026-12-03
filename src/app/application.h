@@ -42,6 +42,7 @@ class Application : public QObject
     Q_PROPERTY(Surface::Id backSurface READ backSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id previousSurface READ previousSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id sidebarSection READ sidebarSection NOTIFY surfaceChanged)
+    Q_PROPERTY(qsizetype navigationDepth READ navigationDepth NOTIFY surfaceChanged)
     Q_PROPERTY(bool settingsLocked READ settingsLocked NOTIFY changed)
     Q_PROPERTY(Preferences *preferences READ preferences CONSTANT)
     Q_PROPERTY(CatalogData *catalogs READ catalogs CONSTANT)
@@ -75,6 +76,7 @@ class Application : public QObject
     Surface::Id backSurface() const { return previousSurface(); }
 
     Surface::Id sidebarSection() const;
+    qsizetype navigationDepth() const { return m_surfaces.size(); }
 
     QString wifiPeer() const { return m_wifiPeer; }
 

@@ -37,8 +37,8 @@ ApplicationWindow {
         height: Math.max(sidebar.mastheadHeight, pageTitle.implicitHeight + 12)
         color: Theme.paper
         readonly property bool compact: width < 640
-        readonly property int gutter: pageLoader.page?.contentGutter ?? Theme.pageGutter
-        readonly property bool hasBack: pageLoader.page?.showBack ?? false
+        readonly property int gutter: pages.page?.contentGutter ?? Theme.pageGutter
+        readonly property bool hasBack: pages.page?.showBack ?? false
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             height: 1; color: Theme.divider
@@ -52,15 +52,15 @@ ApplicationWindow {
                 visible: toolbar.hasBack
                 implicitWidth: 32; implicitHeight: 34; horizontalPadding: 0
                 text: "\u2190"; quiet: true; font.pixelSize: 20
-                Accessible.name: pageLoader.page?.backLabel ?? ""
+                Accessible.name: pages.page?.backLabel ?? ""
                 ToolTip.visible: hovered
                 ToolTip.text: Accessible.name
-                onClicked: pageLoader.page.goBack()
+                onClicked: pages.page.goBack()
             }
             Text {
                 id: pageTitle
                 Layout.fillWidth: true; Layout.minimumWidth: 0
-                text: pageLoader.page?.title ?? ""
+                text: pages.page?.title ?? ""
                 color: Theme.ink; textFormat: Text.PlainText
                 font.family: Theme.display; font.weight: Font.DemiBold; font.pixelSize: toolbar.compact ? Theme.titleSize - 2 : Theme.titleSize
                 font.letterSpacing: -0.45
@@ -70,8 +70,7 @@ ApplicationWindow {
             }
             Loader {
                 readonly property Item action: item as Item
-                enabled: pageLoader.enabled
-                sourceComponent: pageLoader.page?.headerAction ?? null
+                sourceComponent: pages.page?.headerAction ?? null
                 visible: !!sourceComponent
                 Layout.preferredWidth: action?.implicitWidth ?? 0
                 Layout.preferredHeight: action?.implicitHeight ?? 0
@@ -138,30 +137,42 @@ ApplicationWindow {
             }
         }
     }
-    Loader {
-        id: pageLoader
-        readonly property SurfacePage page: item as SurfacePage
-        readonly property url appsPage: Qt.resolvedUrl("HomePage.qml")
-        readonly property url destination: Qt.resolvedUrl(oxygen.preferences.languageChosen ? oxygen.surfacePage : "LanguagePage.qml")
+    StackView {
+        id: pages
         anchors.left: sidebar.right; anchors.right: parent.right
         anchors.top: toolbar.bottom; anchors.bottom: parent.bottom
-        source: destination
-        enabled: source.toString() === destination.toString()
-        Behavior on source {
-            enabled: Theme.animate && !!pageLoader.page
-                && (pageLoader.source.toString() === pageLoader.appsPage.toString()
-                    || pageLoader.destination.toString() === pageLoader.appsPage.toString())
-            SequentialAnimation {
-                NumberAnimation { target: pageLoader; property: "opacity"; to: 0; duration: 75; easing.type: Easing.InQuad }
-                PropertyAction {}
-                NumberAnimation { target: pageLoader; property: "opacity"; to: 1; duration: 135; easing.type: Easing.OutCubic }
-                onRunningChanged: if (!running) pageLoader.opacity = 1
-            }
+        clip: true
+        readonly property SurfacePage page: currentItem as SurfacePage
+        readonly property url destination: Qt.resolvedUrl(oxygen.preferences.languageChosen ? oxygen.surfacePage : "LanguagePage.qml")
+        property int sectionIndex: -1
+        property int routeDepth: 0
+        property int verticalDirection: 1
+
+        function showDestination() {
+            const sections = [App.Surface.Home, App.Surface.Devices, App.Surface.Shell, App.Surface.Settings];
+            const next = oxygen.preferences.languageChosen ? sections.indexOf(oxygen.sidebarSection) : -1;
+            const depth = oxygen.navigationDepth;
+            const transition = next !== sectionIndex ? StackView.ReplaceTransition
+                : depth < routeDepth ? StackView.PopTransition : StackView.PushTransition;
+            verticalDirection = next < sectionIndex ? -1 : 1;
+            sectionIndex = next;
+            routeDepth = depth;
+            if (!currentItem) pushItem(destination, {}, StackView.Immediate);
+            else replaceCurrentItem(destination, {}, Theme.animate && !busy ? transition : StackView.Immediate);
+        }
+        Component.onCompleted: showDestination()
+        onDestinationChanged: if (currentItem) showDestination()
+
+        replaceEnter: Transition {
+            YAnimator { from: pages.verticalDirection * pages.height; to: 0; duration: 260; easing.type: Easing.InOutCubic }
+        }
+        replaceExit: Transition {
+            YAnimator { from: 0; to: -pages.verticalDirection * pages.height; duration: 260; easing.type: Easing.InOutCubic }
         }
     }
     Shortcut {
         sequences: [StandardKey.Back]
         enabled: toolbar.hasBack
-        onActivated: pageLoader.page.goBack()
+        onActivated: pages.page.goBack()
     }
 }
