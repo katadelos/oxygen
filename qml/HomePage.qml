@@ -13,13 +13,13 @@ SurfacePage {
     readonly property var featured: browseApps.filter(app => app.featuredOrder > 0)
         .sort((a, b) => a.featuredOrder - b.featuredOrder)
     readonly property var selectedIds: new Set(oxygen.selection.selectedTools)
-    readonly property var selectedNames: oxygen.selection.selectedAppNames
     readonly property string platform: oxygen.selection.devicePlatform
     readonly property bool busy: !oxygen.operation.canSelectApps
     readonly property bool canUninstall: !!oxygen.jobs.agent.setupComplete && !!oxygen.jobs.agent.connected
     property bool featuredLanding: true
     property string category: ""
     property string query: ""
+    signal searchRequested()
     property string inspectedId: ""
     readonly property var inspected: inspectedId ? apps.find(app => app.id === inspectedId) : null
     readonly property string searchTerm: query.trim().toLocaleLowerCase()
@@ -117,6 +117,10 @@ SurfacePage {
                     implicitWidth: 24; implicitHeight: 25; horizontalPadding: 0; verticalPadding: 0
                     quiet: true; text: "×"; font.pixelSize: 18
                     Accessible.name: qsTr("Clear search")
+                Connections {
+                    target: root
+                    function onSearchRequested() { search.forceActiveFocus(Qt.ShortcutFocusReason); }
+                }
                     onClicked: { root.query = ""; search.forceActiveFocus(); }
                 }
                 Shortcut {
@@ -129,10 +133,10 @@ SurfacePage {
             ActionButton {
                 objectName: "appsDeviceButton"
                 implicitHeight: 36; horizontalPadding: root.width < 640 ? 9 : 13
-                primary: root.selectedNames.length > 0 || oxygen.operation.status.running
+                primary: root.selectedIds.size > 0 || oxygen.operation.status.running
                 text: oxygen.operation.status.running ? qsTr("Resume setup")
-                    : root.selectedNames.length ? qsTr("Review (%1)").arg(root.selectedNames.length)
-                    : oxygen.jobs.agent.setupComplete ? qsTr("Manage apps") : qsTr("Device setup")
+                    : root.selectedIds.size ? qsTr("Review (%1)").arg(root.selectedIds.size)
+                    : oxygen.jobs.agent.setupComplete ? qsTr("Install apps") : qsTr("Device setup")
                 onClicked: {
                     if (oxygen.operation.status.running) oxygen.startUnlock();
                     else devicePanel.active = true;
@@ -330,8 +334,13 @@ SurfacePage {
         id: devicePanel
         active: false
         sourceComponent: AppsDevicePanel {
-            selectedNames: root.selectedNames
-            onClosed: devicePanel.active = false
+            property bool focusSearchOnClose: false
+            selectedIds: root.selectedIds
+            onBrowseRequested: focusSearchOnClose = true
+            onClosed: {
+                if (focusSearchOnClose) Qt.callLater(root.searchRequested);
+                devicePanel.active = false;
+            }
         }
         onLoaded: (item as Dialog).open()
     }
