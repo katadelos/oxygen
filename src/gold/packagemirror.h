@@ -1,6 +1,8 @@
 #ifndef OXYGEN_PACKAGEMIRROR_H
 #define OXYGEN_PACKAGEMIRROR_H
 
+#include "catalog/opkgindex.h"
+
 #include <QElapsedTimer>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -21,10 +23,7 @@ class PackageMirror : public QObject
 {
     Q_OBJECT
   public:
-    struct Download {
-        QString name, filename, version, digest;
-        qint64 size = 0;
-    };
+    using Download = OpkgIndex::Package;
 
     explicit PackageMirror(QObject *parent = nullptr);
     ~PackageMirror() override;

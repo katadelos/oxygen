@@ -5,11 +5,11 @@
 #include "support/httpserver.h"
 
 #include <QCryptographicHash>
+#include <QHash>
 #include <QMap>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
-#include <QRegularExpression>
 #include <QTemporaryFile>
 #include <QTimer>
 #include <QUrl>
@@ -19,8 +19,6 @@
 
 namespace
 {
-constexpr qint64 packageLimit = 512LL * 1024 * 1024;
-
 // Download to a temporary file and validate the complete package before serving
 // it. Qt owns HTTP framing and bounded file-to-socket transfer; no partial or
 // republished upstream package is exposed as a successful response.
@@ -119,92 +117,12 @@ class PackageRequest final : public QObject
 } // namespace
 
 struct PackageCatalogue {
-    QMap<QString, PackageMirror::Download> downloads;
+    QHash<QString, PackageMirror::Download> downloads;
+    QMap<QString, QString> paths;
     QByteArray index;
     QString platform;
     QUrl root;
-    QStringList names;
-    QString error;
 };
-
-namespace
-{
-QMap<QString, QString> packageFields(const QByteArray &stanza)
-{
-    QMap<QString, QString> result;
-    QString field;
-    for (const auto &line : stanza.split('\n')) {
-        if (line.startsWith(' ') || line.startsWith('\t')) {
-            result[field] += ' ' + QString::fromUtf8(line.trimmed());
-            continue;
-        }
-        const auto colon = line.indexOf(':');
-        if (colon > 0) {
-            field = QString::fromUtf8(line.left(colon));
-            result[field] = QString::fromUtf8(line.mid(colon + 1).trimmed());
-        }
-    }
-    return result;
-}
-
-void appendPackage(PackageCatalogue &catalogue, const QByteArray &stanza)
-{
-    if (stanza.trimmed().isEmpty()) {
-        return;
-    }
-    const auto fields = packageFields(stanza);
-    const auto architecture = fields.value("Architecture");
-    if (architecture != catalogue.platform && architecture != "all") {
-        return;
-    }
-    PackageMirror::Download package;
-    package.name = fields.value("Package");
-    package.filename = fields.value("Filename");
-    package.version = fields.value("Version");
-    package.size = fields.value("Size").toLongLong();
-    package.digest = fields.value("SHA256sum");
-    if (!QRegularExpression(R"(^[A-Za-z0-9][A-Za-z0-9+_.~:-]*\.ipk$)")
-             .match(package.filename)
-             .hasMatch() ||
-        !QRegularExpression(R"(^[A-Za-z0-9][A-Za-z0-9+.:_~-]*$)")
-             .match(package.version)
-             .hasMatch() ||
-        package.size <= 0 || package.size > packageLimit ||
-        !QRegularExpression("^[a-f0-9]{64}$").match(package.digest).hasMatch()) {
-        catalogue.error = PackageMirror::tr("The app catalogue contains an invalid download.");
-        return;
-    }
-    catalogue.index += stanza + '\n';
-    if (!catalogue.names.contains(package.name)) {
-        catalogue.names.append(package.name);
-    }
-    catalogue.downloads.insert(catalogue.platform + '/' + package.filename, package);
-}
-
-PackageCatalogue parseCatalogue(QByteArray data, const QString &platform, const QUrl &root)
-{
-    PackageCatalogue result;
-    result.platform = platform;
-    result.root = root;
-    QByteArray stanza;
-    for (const auto &line : data.replace("\r\n", "\n").split('\n')) {
-        if (line.trimmed().isEmpty()) {
-            appendPackage(result, stanza);
-            stanza.clear();
-        } else {
-            stanza += line + '\n';
-        }
-        if (!result.error.isEmpty()) {
-            return result;
-        }
-    }
-    appendPackage(result, stanza);
-    if (result.error.isEmpty() && result.downloads.isEmpty()) {
-        result.error = PackageMirror::tr("No apps were found in the catalogue.");
-    }
-    return result;
-}
-} // namespace
 
 void PackageMirror::receive(const QHttpServerRequest &request, QHttpServerResponder &&responder)
 {
@@ -264,12 +182,7 @@ PackageMirror::Download PackageMirror::package(const QString &name) const
     if (!m_catalogue) {
         return {};
     }
-    for (const auto &package : m_catalogue->downloads) {
-        if (package.name == name) {
-            return package;
-        }
-    }
-    return {};
+    return m_catalogue->downloads.value(m_catalogue->paths.value(name));
 }
 
 void PackageMirror::stop()
@@ -286,22 +199,22 @@ void PackageMirror::stop()
 void PackageMirror::prepare(const QString &platform, const QString &upstreamUrl, Prepared done)
 {
     stop();
-    const QUrl root(upstreamUrl.endsWith('/') ? upstreamUrl : upstreamUrl + '/', QUrl::StrictMode);
-    if (!root.isValid() || (root.scheme() != "https" && root.scheme() != "http") ||
-        root.host().isEmpty() || !root.userInfo().isEmpty() || root.hasQuery() ||
-        root.hasFragment()) {
+    const auto root = OpkgIndex::feedRoot(QUrl(upstreamUrl, QUrl::StrictMode));
+    if (root.isEmpty()) {
+        m_catalogue.reset();
         done({},
              tr("The app upstream URL must be an HTTP or HTTPS directory without credentials, "
                 "a query or a fragment."));
         return;
     }
     if (!AppCatalog::isSupportedPlatform(platform)) {
+        m_catalogue.reset();
         done({}, tr("Could not prepare app downloads for this Kindle."));
         return;
     }
     if (m_catalogue && m_catalogue->platform == platform && m_catalogue->root == root &&
         m_catalogueAge.isValid() && m_catalogueAge.elapsed() < 60000) {
-        done(m_catalogue->names, {});
+        done(m_catalogue->paths.keys(), {});
         return;
     }
     refresh(platform, root, std::move(done));
@@ -329,37 +242,45 @@ QString PackageMirror::start(const QString &session)
 
 void PackageMirror::refresh(const QString &platform, const QUrl &root, Prepared done)
 {
-    m_catalogueAge.invalidate();
+    m_catalogue.reset();
     emit progress(tr("Refreshing the app catalogue…"));
-    QNetworkRequest request{root.resolved(QUrl(platform + "/Packages"))};
-    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
-                         QNetworkRequest::AlwaysNetwork);
-    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
-    request.setTransferTimeout(DownloadTransferTimeoutMs);
-    request.setHeader(QNetworkRequest::UserAgentHeader, "Oxygen");
-    m_reply = m_network.get(request);
-    constexpr qsizetype limit = 16LL * 1024 * 1024;
-    readDownload(
-        m_reply,
-        this,
-        limit,
-        [this, platform, root, done = std::move(done)](QNetworkReply *reply, QByteArray index) {
-            if (index.size() > limit) {
-                done({}, tr("The app catalogue exceeded its size limit."));
-                return;
-            }
-            if (reply->error() != QNetworkReply::NoError ||
-                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-                done({}, tr("Could not download apps: %1").arg(reply->errorString()));
-                return;
-            }
-            auto catalogue = parseCatalogue(std::move(index), platform, root);
-            if (!catalogue.error.isEmpty()) {
-                done({}, catalogue.error);
-                return;
-            }
-            m_catalogue = std::make_unique<PackageCatalogue>(std::move(catalogue));
-            m_catalogueAge.restart();
-            done(m_catalogue->names, {});
-        });
+    OpkgIndex::fetch(m_network,
+                     this,
+                     m_reply,
+                     root,
+                     platform,
+                     [this, platform, root, done = std::move(done)](
+                         QNetworkReply *, const QByteArray &bytes, QString error) {
+                         auto catalogue = std::make_unique<PackageCatalogue>();
+                         QList<Download> packages;
+                         if (error.isEmpty()) {
+                             packages = OpkgIndex::parse(bytes, platform, error, &catalogue->index);
+                         }
+                         if (!error.isEmpty()) {
+                             done({}, error);
+                             return;
+                         }
+                         if (packages.isEmpty()) {
+                             done({}, tr("No apps were found in the catalogue."));
+                             return;
+                         }
+                         catalogue->platform = platform;
+                         catalogue->root = root;
+                         catalogue->downloads.reserve(packages.size());
+                         for (auto &package : packages) {
+                             const auto path = platform + '/' + package.filename;
+                             if (!package.validDownload() || catalogue->downloads.contains(path)) {
+                                 done({}, tr("The app catalogue contains an invalid download."));
+                                 return;
+                             }
+                             if (package.architecture == platform ||
+                                 !catalogue->paths.contains(package.name)) {
+                                 catalogue->paths.insert(package.name, path);
+                             }
+                             catalogue->downloads.emplace(path, std::move(package));
+                         }
+                         m_catalogue = std::move(catalogue);
+                         m_catalogueAge.restart();
+                         done(m_catalogue->paths.keys(), {});
+                     });
 }

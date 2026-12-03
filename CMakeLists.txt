@@ -53,6 +53,7 @@ qt_add_executable(oxygen
     src/devices/devicesession.cpp src/devices/devicesession.h
     src/catalog/unlockcatalog.cpp src/catalog/unlockcatalog.h
     src/catalog/appcatalog.cpp src/catalog/appcatalog.h
+    src/catalog/opkgindex.cpp src/catalog/opkgindex.h
     src/catalog/catalogdata.cpp src/catalog/catalogdata.h
     src/catalog/catalogvalidation.cpp
     src/catalog/bundlecatalog.cpp src/catalog/bundlecatalog.h
