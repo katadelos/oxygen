@@ -14,6 +14,7 @@ class TerminalView : public QQuickPaintedItem
     Q_PROPERTY(ShellSession *session READ session WRITE setSession NOTIFY sessionChanged)
     Q_PROPERTY(QFont font READ font WRITE setFont NOTIFY fontChanged)
     Q_PROPERTY(QString visibleText READ visibleText NOTIFY visibleTextChanged)
+    Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
   public:
     explicit TerminalView(QQuickItem *parent = nullptr);
 
@@ -25,12 +26,17 @@ class TerminalView : public QQuickPaintedItem
 
     void setFont(const QFont &font);
     QString visibleText() const;
+    bool hasSelection() const { return m_selection; }
+    Q_INVOKABLE void copySelection() const;
+    Q_INVOKABLE void pasteClipboard();
+    Q_INVOKABLE void clearScreen();
     void paint(QPainter *painter) override;
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
   signals:
     void sessionChanged();
     void fontChanged();
     void visibleTextChanged();
+    void selectionChanged();
 
   protected:
     void geometryChange(const QRectF &geometry, const QRectF &oldGeometry) override;
@@ -45,6 +51,7 @@ class TerminalView : public QQuickPaintedItem
     void fit();
     void refresh();
     void scroll(int rows);
+    void setSelection(bool selected);
     QPoint position(QPointF pixel) const;
     bool selected(QPoint cell) const;
     QString rangeText(QPoint first, QPoint last) const;

@@ -98,7 +98,7 @@ void TerminalView::setSession(ShellSession *session)
         disconnect(m_session, nullptr, this, nullptr);
     m_session = session;
     m_offset = 0;
-    m_selection = false;
+    setSelection(false);
     m_linesPushed = session ? session->linesPushed() : 0;
     if (session) {
         connect(session, &ShellSession::screenChanged, this, &TerminalView::refresh);
@@ -106,7 +106,7 @@ void TerminalView::setSession(ShellSession *session)
         connect(session, &ShellSession::cleared, this, [this] {
             m_offset = 0;
             m_linesPushed = 0;
-            m_selection = false;
+            setSelection(false);
         });
         fit();
     }
@@ -135,7 +135,7 @@ void TerminalView::refresh()
         m_anchor.ry() -= pushed;
         m_end.ry() -= pushed;
         if (std::min(m_anchor.y(), m_end.y()) < -m_session->historySize())
-            m_selection = false;
+            setSelection(false);
     }
     scroll(m_offset ? pushed : 0);
 }
@@ -146,6 +146,14 @@ void TerminalView::scroll(int rows)
     update();
     if (QAccessible::isActive())
         emit visibleTextChanged();
+}
+
+void TerminalView::setSelection(bool selected)
+{
+    if (m_selection != selected) {
+        m_selection = selected;
+        emit selectionChanged();
+    }
 }
 
 bool TerminalView::selected(QPoint cell) const
@@ -212,7 +220,7 @@ void TerminalView::mousePressEvent(QMouseEvent *event)
         return;
     forceActiveFocus(Qt::MouseFocusReason);
     m_anchor = m_end = position(event->position());
-    m_selection = false;
+    setSelection(false);
     update();
     event->accept();
 }
@@ -221,7 +229,7 @@ void TerminalView::mouseMoveEvent(QMouseEvent *event)
 {
     if (m_session && event->buttons().testFlag(Qt::LeftButton)) {
         m_end = position(event->position());
-        m_selection = m_end != m_anchor;
+        setSelection(m_end != m_anchor);
         update();
     }
 }
@@ -269,6 +277,31 @@ QString TerminalView::visibleText() const
                      {m_session->size().width() - 1, m_session->size().height() - m_offset - 1});
 }
 
+void TerminalView::copySelection() const
+{
+    if (m_session && m_selection) {
+        const auto [first, last] = std::minmax(m_anchor, m_end, precedes);
+        QGuiApplication::clipboard()->setText(rangeText(first, last));
+    }
+}
+
+void TerminalView::pasteClipboard()
+{
+    if (m_session && m_session->state() == ShellSession::Active) {
+        scroll(-m_offset);
+        m_session->paste(QGuiApplication::clipboard()->text());
+    }
+}
+
+void TerminalView::clearScreen()
+{
+    if (m_session && m_session->state() == ShellSession::Active) {
+        setSelection(false);
+        scroll(-m_offset);
+        m_session->type(QStringLiteral("l"), VTERM_MOD_CTRL);
+    }
+}
+
 bool TerminalView::event(QEvent *event)
 {
     if (event->type() == QEvent::ShortcutOverride && m_session) {
@@ -306,15 +339,11 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
     const auto control = Qt::ControlModifier;
 #endif
     if (copyShortcut) {
-        if (m_selection) {
-            const auto [first, last] = std::minmax(m_anchor, m_end, precedes);
-            QGuiApplication::clipboard()->setText(rangeText(first, last));
-        }
+        copySelection();
         return;
     }
     if (pasteShortcut || (k == Qt::Key_Insert && mods == Qt::ShiftModifier)) {
-        scroll(-m_offset);
-        m_session->paste(QGuiApplication::clipboard()->text());
+        pasteClipboard();
         return;
     }
     if (mods == Qt::ShiftModifier && !m_session->alternate() &&
@@ -342,7 +371,7 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
         static_cast<VTermModifier>((mods.testFlag(control) ? VTERM_MOD_CTRL : 0) |
                                    (mods.testFlag(Qt::AltModifier) ? VTERM_MOD_ALT : 0) |
                                    (mods.testFlag(Qt::ShiftModifier) ? VTERM_MOD_SHIFT : 0));
-    m_selection = false;
+    setSelection(false);
     scroll(-m_offset);
     const auto key = terminalKey(k);
     if (key != VTERM_KEY_NONE) {
