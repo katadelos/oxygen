@@ -18,8 +18,8 @@ QtObject {
     readonly property color navSelection: "#e2e9f7"
     readonly property color success: "#286646"
     readonly property color error: "#a13737"
-    readonly property bool animate: Qt.MotionPreference !== undefined
-        && Application.styleHints.accessibility?.motionPreference === Qt.MotionPreference.NoPreference
+    readonly property bool animate: Qt.MotionPreference === undefined
+        || Application.styleHints.accessibility?.motionPreference !== Qt.MotionPreference.ReducedMotion
     readonly property string display: "Inter"
     readonly property string body: "Inter"
     readonly property string monospace: Qt.platform.os === "osx" ? "Menlo"
@@ -30,6 +30,7 @@ QtObject {
     readonly property int textGap: 4
     readonly property int sectionGap: 24
     readonly property int rowHeight: 52
+    readonly property int appRowHeight: 78
     readonly property int pageWidth: 700
     readonly property int workspaceWidth: 960
     readonly property int pageTop: 30

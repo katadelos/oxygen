@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 
@@ -91,6 +92,7 @@ ComboBox {
         popupType: Popup.Item
         contentItem: ListView {
             clip: true
+            pixelAligned: true
             implicitHeight: contentHeight
             model: control.popup.visible ? control.delegateModel : null
             currentIndex: control.highlightedIndex

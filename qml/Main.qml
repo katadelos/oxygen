@@ -70,6 +70,7 @@ ApplicationWindow {
             }
             Loader {
                 readonly property Item action: item as Item
+                enabled: pageLoader.enabled
                 sourceComponent: pageLoader.page?.headerAction ?? null
                 visible: !!sourceComponent
                 Layout.preferredWidth: action?.implicitWidth ?? 0
@@ -140,9 +141,23 @@ ApplicationWindow {
     Loader {
         id: pageLoader
         readonly property SurfacePage page: item as SurfacePage
+        readonly property url appsPage: Qt.resolvedUrl("HomePage.qml")
+        readonly property url destination: Qt.resolvedUrl(oxygen.preferences.languageChosen ? oxygen.surfacePage : "LanguagePage.qml")
         anchors.left: sidebar.right; anchors.right: parent.right
         anchors.top: toolbar.bottom; anchors.bottom: parent.bottom
-        source: oxygen.preferences.languageChosen ? oxygen.surfacePage : "LanguagePage.qml"
+        source: destination
+        enabled: source.toString() === destination.toString()
+        Behavior on source {
+            enabled: Theme.animate && !!pageLoader.page
+                && (pageLoader.source.toString() === pageLoader.appsPage.toString()
+                    || pageLoader.destination.toString() === pageLoader.appsPage.toString())
+            SequentialAnimation {
+                NumberAnimation { target: pageLoader; property: "opacity"; to: 0; duration: 75; easing.type: Easing.InQuad }
+                PropertyAction {}
+                NumberAnimation { target: pageLoader; property: "opacity"; to: 1; duration: 135; easing.type: Easing.OutCubic }
+                onRunningChanged: if (!running) pageLoader.opacity = 1
+            }
+        }
     }
     Shortcut {
         sequences: [StandardKey.Back]

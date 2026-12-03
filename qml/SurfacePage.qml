@@ -29,6 +29,7 @@ FocusScope {
 
     data: [
         Connections {
+            enabled: !root.viewport
             target: root.Window.window
             function onActiveFocusItemChanged() { Qt.callLater(root.showFocusedControl); }
         },
@@ -37,6 +38,7 @@ FocusScope {
             visible: !root.viewport
             anchors.fill: parent
             clip: true
+            pixelAligned: true
             contentWidth: width
             contentHeight: page.implicitHeight + Theme.pageTop + 40
             boundsBehavior: Flickable.StopAtBounds

@@ -6,6 +6,12 @@ MtpFirmwareEditor 1.0 MtpFirmwareEditor.qml
 ConfirmDialog 1.0 ConfirmDialog.qml
 
 HomePage 1.0 HomePage.qml
+AppRow 1.0 AppRow.qml
+AppDetails 1.0 AppDetails.qml
+AppTile 1.0 AppTile.qml
+AppsDevicePanel 1.0 AppsDevicePanel.qml
+BrowseCategories 1.0 BrowseCategories.qml
+FeaturedApp 1.0 FeaturedApp.qml
 DevicesPage 1.0 DevicesPage.qml
 ShellPage 1.0 ShellPage.qml
 WifiPage 1.0 WifiPage.qml
