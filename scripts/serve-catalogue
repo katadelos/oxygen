@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Serve Oxygen's development catalogue, artwork and opkg feeds on loopback."""
+
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(
+    description=__doc__, epilog="Try scripts/serve-catalogue -- bin/oxygen-sim --language en"
+)
+parser.add_argument("--port", type=int, default=8765, help="HTTP port (use 0 for a free port)")
+parser.add_argument("--feed-dir", type=Path,
+                    default=root.parent / "kindle-pw2-buildroot/output/artifacts/kindle/current",
+                    help="Local opkg feed containing kindle5, kindlepw2 and kindlehf directories")
+parser.add_argument("--data-dir", type=Path, default=root.parent / "oxygen-data",
+                    help="Local oxygen-data checkout for device and setup catalogues")
+parser.add_argument("command", nargs=argparse.REMAINDER,
+                    help="Command to run with the local catalogue URLs (after --)")
+args = parser.parse_args()
+command = args.command[1:] if args.command[:1] == ["--"] else args.command
+
+with TemporaryDirectory(prefix="oxygen-catalogue-") as directory:
+    public = Path(directory)
+    store = root / "data/store"
+    for asset in ("app-catalog.json", "images"):
+        (public / asset).symlink_to(store / asset)
+    (public / "feeds").mkdir()
+    for arch in ("kindle5", "kindlepw2", "kindlehf"):
+        feed = args.feed_dir.resolve() / arch
+        if not (feed / "Packages").is_file():
+            parser.error(f"Missing {feed / 'Packages'}. Set --feed-dir to your local opkg feed.")
+        (public / "feeds" / arch).symlink_to(feed, target_is_directory=True)
+    if not (args.data_dir / "kindle-serials.json").is_file():
+        parser.error(f"Missing device catalogues in {args.data_dir}. "
+                     "Set --data-dir to your oxygen-data checkout.")
+    with tarfile.open(public / "catalogs.tar.gz", "w:gz") as archive:
+        files = [*args.data_dir.glob("*.json"), *(args.data_dir / "recipes").rglob("*.json")]
+        for path in sorted(files):
+            archive.add(path, arcname=Path("oxygen-data-main") / path.relative_to(args.data_dir))
+
+    handler = partial(SimpleHTTPRequestHandler, directory=directory)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+        base = f"http://127.0.0.1:{server.server_port}"
+        urls = {
+            "OXYGEN_STORE_URL": f"{base}/app-catalog.json",
+            "OXYGEN_FEED_URL": f"{base}/feeds/",
+            "OXYGEN_CATALOG_URL": f"{base}/catalogs.tar.gz",
+        }
+        print(" ".join(f"{key}={url}" for key, url in urls.items()), flush=True)
+        if command:
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                result = subprocess.run(command, env={**os.environ, **urls})
+            finally:
+                server.shutdown()
+            raise SystemExit(result.returncode)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

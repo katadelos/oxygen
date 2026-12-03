@@ -5,6 +5,9 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 build_dir=${OXYGEN_BUILD_DIR:-$root/build}
 if [[ $(uname -s) == Darwin ]]; then
     bundle="$build_dir/Oxygen.app"
+    if [[ -n ${OXYGEN_STORE_URL:-}${OXYGEN_FEED_URL:-}${OXYGEN_CATALOG_URL:-} ]]; then
+        exec "$bundle/Contents/MacOS/Oxygen" "$@"
+    fi
     for option in "$@"; do
         case "${option%%=*}" in
             --headless|--simulator|--watch|--port|--scenario|--page|--userstore|--screenshot|-h|--help|--help-all|-v|--version)
