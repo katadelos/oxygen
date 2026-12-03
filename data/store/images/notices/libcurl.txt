@@ -1,0 +1,3 @@
+curl symbol by Adrian Burcea (Soft Dreams), donated to the curl project. The curl project credits vsz for 2026 refinements to its logo. The curl project permits its official images to identify curl and allows resizing and self-hosting.
+https://curl.se/logo/
+https://curl.se/logo/curl-symbol.svg

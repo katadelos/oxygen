@@ -188,6 +188,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(oxygen PRIVATE src/storage/gvfsmtp.cpp src/storage/gvfsmtp.h)
 endif()
 qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)
+file(GLOB store_artwork CONFIGURE_DEPENDS
+    data/store/images/*.svg data/store/images/*.png data/store/images/*.jpg)
+file(GLOB store_artwork_notices CONFIGURE_DEPENDS
+    data/store/images/*.LICENSE.txt data/store/images/notices/*.txt)
+qt_add_resources(oxygen app_store PREFIX "/store" BASE data/store FILES
+    data/store/app-catalog.json ${store_artwork}
+)
 qt_add_resources(oxygen device_scripts PREFIX "/" FILES scripts/device/koreader.sh)
 target_compile_definitions(oxygen PRIVATE OXYGEN_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 qt_add_translations(oxygen
@@ -198,8 +205,12 @@ install(TARGETS oxygen BUNDLE DESTINATION . RUNTIME DESTINATION bin)
 
 if(APPLE)
     set(OXYGEN_DATA_DESTINATION Oxygen.app/Contents/Resources)
+    set_source_files_properties(${store_artwork_notices} PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources/notices/app-icons")
+    target_sources(oxygen PRIVATE ${store_artwork_notices})
 else()
     set(OXYGEN_DATA_DESTINATION share/oxygen)
+    install(FILES ${store_artwork_notices} DESTINATION "${OXYGEN_DATA_DESTINATION}/notices/app-icons")
 endif()
 
 install(FILES assets/fonts/LICENSE.txt DESTINATION "${OXYGEN_DATA_DESTINATION}/fonts")

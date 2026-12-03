@@ -1,0 +1,1043 @@
+{
+  "featured": ["koreader", "kindle-epub", "k2"],
+  "recommended": ["koreader", "kindle-epub", "k2", "kppmods", "kterm", "python3"],
+  "categories": ["Reading", "Customisation", "Device tools", "Terminal tools", "Programming languages", "Development", "Networking", "Utilities", "Packages"],
+  "apps": [
+    {
+      "id": "koreader",
+      "name": "KOReader",
+      "description": "Read EPUB, PDF and more with a reader made for e-ink.",
+      "category": "Reading",
+      "platforms": ["kindle5", "kindlepw2", "kindlehf"],
+      "icon": "images/koreader.png",
+      "logo": "images/koreader.png",
+      "heroColor": "#e4e7f8",
+      "heroImage": "images/koreader-hero.jpg"
+    },
+    {
+      "id": "kindle-epub",
+      "name": "Native EPUB",
+      "description": "Open DRM-free EPUB books in the Kindle’s own reader.",
+      "category": "Reading",
+      "heroColor": "#dfefe5"
+    },
+    {
+      "id": "k2",
+      "name": "K2",
+      "description": "Browse packages, install apps and manage your Kindle on the device.",
+      "category": "Device tools",
+      "icon": "images/k2.svg",
+      "logo": "images/k2.svg",
+      "heroColor": "#e8e5f4"
+    },
+    {
+      "id": "kppmods",
+      "name": "KPP Mods",
+      "description": "Customise the Kindle interface with extensions and shortcuts.",
+      "category": "Customisation",
+      "minFirmware": "5.13.7"
+    },
+    {
+      "id": "kuala",
+      "name": "KUALA",
+      "description": "Launch your KUAL extensions from a touch-friendly menu.",
+      "category": "Customisation"
+    },
+    {
+      "id": "ktrmnl",
+      "name": "ktrmnl",
+      "description": "Display your TRMNL dashboards and images on your Kindle.",
+      "category": "Customisation"
+    },
+    {
+      "id": "kterm",
+      "name": "kTerm",
+      "description": "Use a terminal on your Kindle with an on-screen keyboard.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "nano",
+      "name": "Nano",
+      "description": "Edit text files in a terminal. Open it through kTerm or SSH.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "htop",
+      "name": "htop",
+      "description": "Inspect running processes and memory use through kTerm or SSH.",
+      "category": "Device tools",
+      "icon": "images/htop.svg"
+    },
+    {
+      "id": "tmux",
+      "name": "tmux",
+      "description": "Keep terminal sessions running and return to them through SSH.",
+      "category": "Terminal tools",
+      "icon": "images/tmux.svg"
+    },
+    {
+      "id": "python3",
+      "name": "Python 3",
+      "description": "Run Python scripts or open an interactive Python prompt on your Kindle.",
+      "category": "Programming languages",
+      "icon": "images/python3.svg"
+    },
+    {
+      "id": "micropython",
+      "name": "MicroPython",
+      "description": "Run Python scripts with a compact interpreter on your Kindle.",
+      "category": "Programming languages",
+      "icon": "images/micropython.png"
+    },
+    {
+      "id": "git",
+      "name": "Git",
+      "description": "Track changes to files and work with Git repositories on your Kindle.",
+      "category": "Development",
+      "icon": "images/git.svg"
+    },
+    {
+      "id": "python-pip",
+      "name": "pip",
+      "description": "Install and manage Python packages from the command line.",
+      "category": "Development"
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "description": "Run Ruby scripts on your Kindle.",
+      "category": "Programming languages",
+      "icon": "images/ruby.png"
+    },
+    {
+      "id": "gdb",
+      "name": "GDB",
+      "description": "Set breakpoints and inspect native programs in the GNU debugger.",
+      "category": "Development"
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite",
+      "description": "Create, query and inspect SQLite databases from the terminal.",
+      "category": "Development",
+      "icon": "images/sqlite.png"
+    },
+    {
+      "id": "libcurl",
+      "name": "curl",
+      "description": "Download files and make HTTP requests from the terminal.",
+      "category": "Networking",
+      "icon": "images/libcurl.svg"
+    },
+    {
+      "id": "libarchive",
+      "name": "bsdtar",
+      "description": "Create and extract archives with the libarchive command-line tools.",
+      "category": "Utilities"
+    },
+    {
+      "id": "libopenssl",
+      "name": "OpenSSL",
+      "description": "Inspect certificates and test TLS connections with the openssl command.",
+      "category": "Networking"
+    },
+    {
+      "id": "libmobi",
+      "name": "Mobipocket tools",
+      "description": "Inspect Mobipocket books and their metadata with mobitool and mobimeta.",
+      "category": "Utilities"
+    },
+    {
+      "id": "ripgrep",
+      "name": "ripgrep",
+      "description": "Search files for matching text with the rg command.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "supernet",
+      "name": "Supernet",
+      "description": "Manage SSH access over USB or Wi-Fi from K2.",
+      "category": "Networking"
+    },
+    {
+      "id": "mobicover",
+      "name": "MobiCover",
+      "description": "Extract cover images from Mobipocket and Kindle books.",
+      "category": "Utilities"
+    },
+    {
+      "id": "fbink",
+      "name": "FBInk",
+      "description": "Draw text and images directly to the e-ink screen.",
+      "category": "Device tools"
+    },
+    {
+      "id": "fbgrab",
+      "name": "FBGrab",
+      "description": "Save a PNG screenshot of the Kindle framebuffer.",
+      "category": "Device tools"
+    },
+    {
+      "id": "ereader-hal",
+      "name": "eReader HAL",
+      "description": "Inspect and control reader hardware from the terminal or Python.",
+      "category": "Device tools"
+    },
+    {
+      "id": "kindletool",
+      "name": "KindleTool",
+      "description": "Inspect, unpack and create Kindle update packages.",
+      "category": "Device tools"
+    },
+    {
+      "id": "evtest",
+      "name": "evtest",
+      "description": "Watch the events produced by touchscreens, buttons and other input devices.",
+      "category": "Device tools"
+    },
+    {
+      "id": "i2c-tools",
+      "name": "I²C tools",
+      "description": "Inspect I²C buses and communicate with connected devices.",
+      "category": "Device tools"
+    },
+    {
+      "id": "opkg",
+      "name": "opkg",
+      "description": "Browse package information and manage installed software from the terminal.",
+      "category": "Device tools"
+    },
+    {
+      "id": "kppmods-koreader",
+      "name": "KOReader shortcut",
+      "description": "Open KOReader from a shortcut in the Kindle search bar.",
+      "category": "Customisation",
+      "icon": "images/kppmods-koreader.svg"
+    },
+    {
+      "id": "kppmods-supernet",
+      "name": "Supernet controls",
+      "description": "Manage Supernet SSH access from the Kindle interface using KPP Mods.",
+      "category": "Customisation",
+      "icon": "images/kppmods-supernet.svg"
+    },
+    {
+      "id": "bash",
+      "name": "Bash",
+      "description": "Run shell scripts and work at an interactive Bash prompt.",
+      "category": "Terminal tools",
+      "icon": "images/bash.png"
+    },
+    {
+      "id": "vim",
+      "name": "Vim",
+      "description": "Edit text and source code with a keyboard-driven terminal editor.",
+      "category": "Terminal tools",
+      "icon": "images/vim.svg"
+    },
+    {
+      "id": "less",
+      "name": "less",
+      "description": "Page through long text files and search their contents.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "coreutils",
+      "name": "GNU Coreutils",
+      "description": "Manage files and process text with tools including ls, cp and sort.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "diffutils",
+      "name": "GNU Diffutils",
+      "description": "Compare files and directories with diff and cmp.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "file",
+      "name": "file",
+      "description": "Identify file formats from their contents.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "findutils",
+      "name": "GNU Findutils",
+      "description": "Find files by name, date or size and run commands on the results.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "gawk",
+      "name": "GNU awk",
+      "description": "Filter records, select fields and generate reports from text files.",
+      "category": "Programming languages"
+    },
+    {
+      "id": "grep",
+      "name": "GNU grep",
+      "description": "Find lines matching a word or regular expression.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "sed",
+      "name": "GNU sed",
+      "description": "Apply substitutions and other edits to a stream of text.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "tree",
+      "name": "tree",
+      "description": "List files and folders as a directory tree.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "pv",
+      "name": "Pipe Viewer",
+      "description": "See the progress and speed of data moving through a shell pipeline.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "lsof",
+      "name": "lsof",
+      "description": "Find which processes have a file or network socket open.",
+      "category": "Device tools"
+    },
+    {
+      "id": "neofetch",
+      "name": "Neofetch",
+      "description": "Show hardware and operating system information in the terminal.",
+      "category": "Device tools"
+    },
+    {
+      "id": "inotify-tools",
+      "name": "inotify-tools",
+      "description": "Watch for files being created, changed or removed.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "picocom",
+      "name": "picocom",
+      "description": "Open an interactive terminal on a serial port.",
+      "category": "Device tools"
+    },
+    {
+      "id": "openssh",
+      "name": "OpenSSH",
+      "description": "Connect over SSH and transfer files with scp or SFTP.",
+      "category": "Networking"
+    },
+    {
+      "id": "dropbear",
+      "name": "Dropbear",
+      "description": "Run a lightweight SSH server on your Kindle.",
+      "category": "Networking"
+    },
+    {
+      "id": "mosh",
+      "name": "Mosh",
+      "description": "Keep a remote terminal usable when Wi-Fi connections drop or change.",
+      "category": "Networking"
+    },
+    {
+      "id": "rsync",
+      "name": "rsync",
+      "description": "Synchronise files and folders locally or over SSH.",
+      "category": "Networking",
+      "icon": "images/rsync.png"
+    },
+    {
+      "id": "sshfs",
+      "name": "SSHFS",
+      "description": "Mount remote folders locally over SFTP.",
+      "category": "Networking"
+    },
+    {
+      "id": "netcat",
+      "name": "netcat",
+      "description": "Read and write data on TCP or UDP connections.",
+      "category": "Networking"
+    },
+    {
+      "id": "socat",
+      "name": "socat",
+      "description": "Relay data between sockets, serial ports and files.",
+      "category": "Networking"
+    },
+    {
+      "id": "openvpn",
+      "name": "OpenVPN",
+      "description": "Connect to a VPN with an OpenVPN configuration.",
+      "category": "Networking"
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "description": "Connect your Kindle to other devices on your Tailscale network.",
+      "category": "Networking",
+      "icon": "images/tailscale.svg"
+    },
+    {
+      "id": "tcpdump",
+      "name": "tcpdump",
+      "description": "Capture network traffic and inspect packet headers.",
+      "category": "Networking"
+    },
+    {
+      "id": "lftp",
+      "name": "lftp",
+      "description": "Browse remote servers and transfer files with FTP or SFTP.",
+      "category": "Networking",
+      "icon": "images/lftp.png"
+    },
+    {
+      "id": "nginx",
+      "name": "nginx",
+      "description": "Serve HTTP content or forward requests to another server.",
+      "category": "Networking",
+      "icon": "images/nginx.png"
+    },
+    {
+      "id": "python-httpie",
+      "name": "HTTPie",
+      "description": "Send HTTP requests and inspect responses from the command line.",
+      "category": "Networking",
+      "icon": "images/python-httpie.svg"
+    },
+    {
+      "id": "python-httpx",
+      "name": "HTTPX",
+      "description": "Send synchronous or asynchronous HTTP requests from Python.",
+      "category": "Networking",
+      "icon": "images/python-httpx.png"
+    },
+    {
+      "id": "python-websocket-client",
+      "name": "WebSocket client",
+      "description": "Connect to a WebSocket server from Python or the wsdump command.",
+      "category": "Networking"
+    },
+    {
+      "id": "bluez5-utils",
+      "name": "BlueZ tools",
+      "description": "Inspect Bluetooth devices and manage connections with BlueZ.",
+      "category": "Networking"
+    },
+    {
+      "id": "imagemagick",
+      "name": "ImageMagick",
+      "description": "Convert, resize and combine images from the command line.",
+      "category": "Utilities",
+      "icon": "images/imagemagick.png"
+    },
+    {
+      "id": "gzip",
+      "name": "gzip",
+      "description": "Compress files as .gz archives and decompress them with gunzip.",
+      "category": "Utilities"
+    },
+    {
+      "id": "xz",
+      "name": "XZ Utils",
+      "description": "Compress and decompress .xz and .lzma files.",
+      "category": "Utilities"
+    },
+    {
+      "id": "zstd",
+      "name": "Zstandard",
+      "description": "Compress and decompress .zst files with zstd.",
+      "category": "Utilities",
+      "icon": "images/zstd.png"
+    },
+    {
+      "id": "bzip2",
+      "name": "bzip2",
+      "description": "Compress and decompress .bz2 files.",
+      "category": "Utilities"
+    },
+    {
+      "id": "brotli",
+      "name": "Brotli",
+      "description": "Compress and decompress Brotli files from the command line.",
+      "category": "Utilities",
+      "icon": "images/brotli.svg"
+    },
+    {
+      "id": "lz4",
+      "name": "LZ4",
+      "description": "Compress and decompress files using LZ4.",
+      "category": "Utilities"
+    },
+    {
+      "id": "unzip",
+      "name": "UnZip",
+      "description": "List and extract files from ZIP archives.",
+      "category": "Utilities"
+    },
+    {
+      "id": "pigz",
+      "name": "pigz",
+      "description": "Compress gzip files using multiple processor cores.",
+      "category": "Utilities"
+    },
+    {
+      "id": "xxhash",
+      "name": "xxHash",
+      "description": "Calculate and verify file checksums with xxhsum.",
+      "category": "Utilities"
+    },
+    {
+      "id": "jq",
+      "name": "jq",
+      "description": "Filter, query and transform JSON on the command line.",
+      "category": "Utilities",
+      "icon": "images/jq.png"
+    },
+    {
+      "id": "binutils",
+      "name": "GNU Binutils",
+      "description": "Inspect object files, symbols and assembly with GNU binary tools.",
+      "category": "Development"
+    },
+    {
+      "id": "strace",
+      "name": "strace",
+      "description": "Trace system calls and signals while a program runs.",
+      "category": "Development"
+    },
+    {
+      "id": "ltrace",
+      "name": "ltrace",
+      "description": "Trace calls from a program to shared libraries.",
+      "category": "Development"
+    },
+    {
+      "id": "valgrind",
+      "name": "Valgrind",
+      "description": "Check native programs for memory errors and leaks.",
+      "category": "Development"
+    },
+    {
+      "id": "hyperfine",
+      "name": "hyperfine",
+      "description": "Benchmark shell commands and compare their execution times.",
+      "category": "Development"
+    },
+    {
+      "id": "the-silver-searcher",
+      "name": "The Silver Searcher",
+      "description": "Search source trees for matching code with the ag command.",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "libxml2",
+      "name": "xmllint",
+      "description": "Parse, validate and format XML files.",
+      "category": "Development"
+    },
+    {
+      "id": "libxslt",
+      "name": "xsltproc",
+      "description": "Apply XSLT stylesheets to XML documents.",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-setuptools",
+      "name": "setuptools",
+      "description": "Build and package Python projects.",
+      "category": "Development"
+    },
+    {
+      "id": "python-serial",
+      "name": "pySerial",
+      "description": "Open serial connections from Python or the miniterm console.",
+      "category": "Device tools",
+      "icon": "images/python-serial.png"
+    },
+    {
+      "id": "python-jsonschema",
+      "name": "jsonschema",
+      "description": "Check JSON documents against a JSON Schema.",
+      "category": "Development"
+    },
+    {
+      "id": "python-yamllint",
+      "name": "yamllint",
+      "description": "Check YAML files for syntax errors and formatting issues.",
+      "category": "Development"
+    },
+    {
+      "id": "python-pygments",
+      "name": "Pygments",
+      "description": "Highlight source code for the terminal or for HTML output.",
+      "category": "Development",
+      "icon": "images/python-pygments.png"
+    },
+    {
+      "id": "python-pyelftools",
+      "name": "pyelftools",
+      "description": "Inspect ELF binaries and DWARF debugging information from Python.",
+      "category": "Development"
+    },
+    {
+      "id": "python-fonttools",
+      "name": "FontTools",
+      "description": "Inspect, convert and subset OpenType and TrueType fonts.",
+      "category": "Development",
+      "icon": "images/python-fonttools.png"
+    },
+    {
+      "id": "python-pyqt5",
+      "name": "PyQt5",
+      "description": "Build Qt interfaces in Python and compile Qt Designer forms.",
+      "category": "Development"
+    },
+    {
+      "id": "qt5declarative",
+      "name": "Qt Quick tools",
+      "description": "Launch QML interfaces and run Qt Quick tests on the device.",
+      "category": "Development",
+      "icon": "images/qt5declarative.png"
+    },
+    {
+      "id": "python-chardet",
+      "name": "chardet",
+      "description": "Detect a text file’s character encoding with chardetect.",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-jmespath",
+      "name": "JMESPath",
+      "description": "Query and extract values from JSON with JMESPath expressions.",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-xmljson",
+      "name": "xmljson",
+      "description": "Convert XML documents to JSON from the terminal or Python.",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-flask",
+      "name": "Flask",
+      "description": "Build web applications in Python and run the Flask development server.",
+      "category": "Development",
+      "icon": "images/python-flask.svg"
+    },
+    {
+      "id": "python-uvicorn",
+      "name": "Uvicorn",
+      "description": "Serve Python ASGI applications over HTTP.",
+      "category": "Networking",
+      "icon": "images/python-uvicorn.png"
+    },
+    {
+      "id": "python-gunicorn",
+      "name": "Gunicorn",
+      "description": "Run Python WSGI web applications with the Gunicorn HTTP server.",
+      "category": "Networking",
+      "icon": "images/python-gunicorn.svg"
+    },
+    {
+      "id": "python-numpy",
+      "name": "NumPy",
+      "description": "Work with arrays and numerical calculations in Python.",
+      "category": "Development",
+      "icon": "images/python-numpy.svg"
+    },
+    {
+      "id": "python-pillow",
+      "name": "Pillow",
+      "description": "Open, edit and convert images from Python.",
+      "category": "Development",
+      "icon": "images/python-pillow.png"
+    },
+    {
+      "id": "dejavu",
+      "category": "Customisation"
+    },
+    {
+      "id": "font-awesome",
+      "category": "Customisation",
+      "icon": "images/font-awesome.svg"
+    },
+    {
+      "id": "fontconfig",
+      "category": "Customisation"
+    },
+    {
+      "id": "liberation",
+      "category": "Customisation"
+    },
+    {
+      "id": "dosfstools",
+      "category": "Device tools"
+    },
+    {
+      "id": "evemu",
+      "category": "Device tools"
+    },
+    {
+      "id": "kmod",
+      "category": "Device tools"
+    },
+    {
+      "id": "libcap-ng",
+      "category": "Device tools"
+    },
+    {
+      "id": "libevdev",
+      "category": "Device tools"
+    },
+    {
+      "id": "libfuse",
+      "category": "Device tools"
+    },
+    {
+      "id": "libfuse3",
+      "category": "Device tools"
+    },
+    {
+      "id": "util-linux",
+      "category": "Device tools"
+    },
+    {
+      "id": "xdotool",
+      "category": "Device tools"
+    },
+    {
+      "id": "ncurses",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "pcre",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "pcre2",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "shlock",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "vte",
+      "category": "Terminal tools"
+    },
+    {
+      "id": "mawk",
+      "category": "Programming languages",
+      "icon": "images/mawk.png"
+    },
+    {
+      "id": "dtc",
+      "category": "Development"
+    },
+    {
+      "id": "elfutils",
+      "category": "Development"
+    },
+    {
+      "id": "gdk-pixbuf",
+      "category": "Development"
+    },
+    {
+      "id": "harfbuzz",
+      "category": "Development"
+    },
+    {
+      "id": "icu",
+      "category": "Development"
+    },
+    {
+      "id": "libevent",
+      "category": "Development"
+    },
+    {
+      "id": "libglib2",
+      "category": "Development"
+    },
+    {
+      "id": "libgtk3",
+      "category": "Development",
+      "icon": "images/libgtk3.png"
+    },
+    {
+      "id": "pango",
+      "category": "Development"
+    },
+    {
+      "id": "pax-utils",
+      "category": "Development"
+    },
+    {
+      "id": "poke",
+      "category": "Development"
+    },
+    {
+      "id": "protobuf",
+      "category": "Development"
+    },
+    {
+      "id": "python-babel",
+      "category": "Development",
+      "icon": "images/python-babel.png"
+    },
+    {
+      "id": "python-fastapi",
+      "category": "Development",
+      "icon": "images/python-fastapi.png"
+    },
+    {
+      "id": "python-fbink",
+      "category": "Development"
+    },
+    {
+      "id": "python-future",
+      "category": "Development",
+      "icon": "images/python-future.png"
+    },
+    {
+      "id": "python-rich",
+      "category": "Development"
+    },
+    {
+      "id": "python-textual",
+      "category": "Development"
+    },
+    {
+      "id": "trace-cmd",
+      "category": "Development"
+    },
+    {
+      "id": "gensio",
+      "category": "Networking"
+    },
+    {
+      "id": "ntp",
+      "category": "Networking"
+    },
+    {
+      "id": "python-netaddr",
+      "category": "Networking"
+    },
+    {
+      "id": "python-websockets",
+      "category": "Networking",
+      "icon": "images/python-websockets.svg"
+    },
+    {
+      "id": "ser2net",
+      "category": "Networking"
+    },
+    {
+      "id": "tftpd",
+      "category": "Networking"
+    },
+    {
+      "id": "udhcpd",
+      "category": "Networking"
+    },
+    {
+      "id": "usbnet-autoip",
+      "category": "Networking"
+    },
+    {
+      "id": "x11vnc",
+      "category": "Networking"
+    },
+    {
+      "id": "libfribidi",
+      "category": "Utilities"
+    },
+    {
+      "id": "libpng",
+      "category": "Utilities"
+    },
+    {
+      "id": "libzip",
+      "category": "Utilities"
+    },
+    {
+      "id": "nettle",
+      "category": "Utilities"
+    },
+    {
+      "id": "pixz",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-charset-normalizer",
+      "category": "Utilities"
+    },
+    {
+      "id": "python-markdown-it-py",
+      "category": "Utilities",
+      "icon": "images/python-markdown-it-py.svg"
+    },
+    {
+      "id": "python-unidecode",
+      "category": "Utilities"
+    }
+  ],
+  "hiddenPackages": [
+    "at-spi2-core",
+    "bdwgc",
+    "ca-certificates",
+    "cairo",
+    "cjson",
+    "dbus",
+    "double-conversion",
+    "eboard",
+    "expat",
+    "freetype",
+    "gmp",
+    "gnutls",
+    "gobject-introspection",
+    "jpeg-turbo",
+    "libatomic-ops",
+    "libepoxy",
+    "libffi",
+    "libpcap",
+    "libpthread-stubs",
+    "libsodium",
+    "libtasn1",
+    "libtraceevent",
+    "libtracefs",
+    "libunwind",
+    "libvncserver",
+    "libxcb",
+    "libxcrypt",
+    "libxkbcommon",
+    "libyaml",
+    "lzo",
+    "oniguruma",
+    "pixman",
+    "popt",
+    "python-aniso8601",
+    "python-annotated-doc",
+    "python-annotated-types",
+    "python-anyio",
+    "python-apispec",
+    "python-asn1crypto",
+    "python-attrs",
+    "python-bcrypt",
+    "python-beautifulsoup4",
+    "python-betamax",
+    "python-blinker",
+    "python-boto3",
+    "python-botocore",
+    "python-cachelib",
+    "python-certifi",
+    "python-cffi",
+    "python-click",
+    "python-cryptography",
+    "python-cssselect",
+    "python-dateutil",
+    "python-defusedxml",
+    "python-fastapi-sessions",
+    "python-flask-babel",
+    "python-flask-caching",
+    "python-flask-cors",
+    "python-flask-expects-json",
+    "python-flask-jsonrpc",
+    "python-flask-login",
+    "python-flask-restx",
+    "python-flask-smorest",
+    "python-flask-sqlalchemy",
+    "python-flask-wtf",
+    "python-gobject",
+    "python-h11",
+    "python-html5lib",
+    "python-httpcore",
+    "python-idna",
+    "python-ifaddr",
+    "python-ioctl-opt",
+    "python-itsdangerous",
+    "python-jinja2",
+    "python-jsonschema-specifications",
+    "python-kmod",
+    "python-libevdev",
+    "python-lxml",
+    "python-markupsafe",
+    "python-marshmallow",
+    "python-mdit-py-plugins",
+    "python-mdurl",
+    "python-multidict",
+    "python-mypy-extensions",
+    "python-netifaces",
+    "python-networkx",
+    "python-oauthlib",
+    "python-packaging",
+    "python-paramiko",
+    "python-pathspec",
+    "python-platformdirs",
+    "python-pycairo",
+    "python-pycparser",
+    "python-pydantic",
+    "python-pydantic-core",
+    "python-pyjwt",
+    "python-pynacl",
+    "python-pyopenssl",
+    "python-pyqt5-sip",
+    "python-pysocks",
+    "python-pytz",
+    "python-pyyaml",
+    "python-referencing",
+    "python-requests",
+    "python-requests-oauthlib",
+    "python-requests-toolbelt",
+    "python-rpds-py",
+    "python-s3transfer",
+    "python-simplejson",
+    "python-six",
+    "python-slpp",
+    "python-soupsieve",
+    "python-sqlalchemy",
+    "python-starlette",
+    "python-termcolor",
+    "python-toml",
+    "python-typeguard",
+    "python-typing-extensions",
+    "python-typing-inspect",
+    "python-typing-inspection",
+    "python-uhid",
+    "python-ujson",
+    "python-urllib3",
+    "python-wand",
+    "python-webargs",
+    "python-webencodings",
+    "python-werkzeug",
+    "python-wtforms",
+    "python-zeroconf",
+    "qt5-ereader-platform",
+    "qt5-gtk",
+    "qt5-xcb",
+    "qt5base",
+    "qt5quickcontrols",
+    "qt5quickcontrols2",
+    "qt5svg",
+    "qt5websockets",
+    "readline",
+    "toolchain-libatomic",
+    "toolchain-libstdcpp",
+    "usbnet-helper",
+    "xcb-proto",
+    "xcb-util",
+    "xcb-util-image",
+    "xcb-util-keysyms",
+    "xcb-util-renderutil",
+    "xcb-util-wm",
+    "xlib-libx11",
+    "xlib-libxau",
+    "xlib-libxdamage",
+    "xlib-libxdmcp",
+    "xlib-libxext",
+    "xlib-libxfixes",
+    "xlib-libxi",
+    "xlib-libxinerama",
+    "xlib-libxrandr",
+    "xlib-libxrender",
+    "xlib-libxtst",
+    "zlib-ng"
+  ]
+}

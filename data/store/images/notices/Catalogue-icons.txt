@@ -1,0 +1,237 @@
+Catalogue icon credits
+
+bash.png
+© 2016 Free Software Foundation. Designed by ProspectOne, art direction Justin Dorfman.
+Free Art License 1.3.
+https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/PNG/128x128.png
+
+brotli.svg
+The Brotli Authors. MIT. Original project mark.
+https://github.com/google/brotli/blob/v1.2.0/docs/brotli.svg
+
+font-awesome.svg
+Font Awesome 4.7.0 brand glyph U+F2B4, exported from the upstream SVG font. Copyright
+Dave Gandy 2016. SIL Open Font License 1.1, included in SIL-OFL-1.1.txt.
+https://github.com/FortAwesome/Font-Awesome/blob/v4.7.0/fonts/fontawesome-webfont.svg
+
+git.svg
+Git Logo by Jason Long. Creative Commons Attribution 3.0 Unported. Original orange Git
+logomark, unchanged. Git is a trademark of Software Freedom Conservancy.
+https://git-scm.com/community/logos
+https://git-scm.com/images/logos/downloads/Git-Icon-1788C.svg
+https://creativecommons.org/licenses/by/3.0/
+
+htop.svg
+htop contributors, originally authored by Hisham H. Muhammad. GNU GPL 2.0 or later. The
+SVG itself is the supplied editable source.
+https://github.com/htop-dev/htop/blob/3.5.1/htop.svg
+
+imagemagick.png
+ImageMagick Studio LLC. ImageMagick License. Original 128 px AppImage icon.
+https://github.com/ImageMagick/ImageMagick/blob/7.1.2-26/app-image/icon.png
+
+jq.png
+jq contributors and Stephen Dolan. Original documentation icon under CC BY 3.0.
+https://github.com/jqlang/jq/blob/jq-1.8.2/docs/public/icon.png
+https://creativecommons.org/licenses/by/3.0/
+
+k2.svg
+The K2 launcher icon is by katadelos. The MIT notice is included in the SVG.
+https://github.com/katadelos/k2/blob/f9cf25a9694d80b749ca55383066984f640e2e04/integration/k2.svg
+
+koreader.png
+The KOReader project icon is by Qingping Hou (@houqp), licensed under CC BY 3.0. The
+original notice accompanies the artwork in koreader.LICENSE.txt.
+https://github.com/koreader/koreader/blob/master/resources/koreader.png
+
+kppmods-koreader.svg
+Qingping Hou (@houqp), CC BY 3.0. The extension replaces the original teal with black
+and distributes this SVG beside its rendered PNG.
+https://github.com/katadelos/kindle-sdk/blob/f7d3beebf417d369e1ea44d319cb81d9172ee752/package/kppmods-koreader/src/assets/koreader.svg
+
+kppmods-supernet.svg
+© 2026 katadelos, MIT. The Kindle extension registers this image for its SSH button.
+https://github.com/katadelos/supernet/blob/7ba2e3929846b4035477c36cd7679c43a56900e4/integration/kppmods/assets/terminal.svg
+
+lftp.png
+Alexander V. Lukyanov and lftp contributors. GPL-3.0-or-later. Original 48 px desktop
+icon from contrib/lftp-icon.png.
+https://lftp.yar.ru/ftp/lftp-4.9.3.tar.xz
+
+libcurl.svg
+The curl project. Logo by Adrian Burcea (Soft Dreams), with refinements by vsz. The
+project permits use of its images to identify curl.
+https://curl.se/logo/
+https://curl.se/logo/curl-symbol.svg
+
+libgtk3.png
+GTK project. Original 48-pixel GTK Inspector logo from the GTK 3.24.51 source,
+gtk/inspector/logo.png. The library release includes the GNU Library General Public
+License version 2.
+https://gitlab.gnome.org/GNOME/gtk/-/blob/3.24.51/gtk/inspector/logo.png
+https://www.gtk.org/
+
+mawk.png
+Mawk, © Thomas E. Dickey. Original icons/mawk144.png in mawk 1.3.4-20250131.
+The accompanying icons/mawk48.svg credits the artist and specifies the Creative
+Commons Attribution 3.0 Unported license.
+https://invisible-island.net/mawk/
+https://invisible-island.net/archives/mawk/mawk-1.3.4-20250131.tgz
+https://creativecommons.org/licenses/by/3.0/
+
+micropython.png
+MicroPython, Damien P. George and the MicroPython project. Official black-on-white
+avatar supplied by the MicroPython project’s GitHub organisation. The original square
+artwork was reduced proportionally and saved as PNG. The same M appears in the upstream
+release documentation.
+https://github.com/micropython.png
+https://github.com/micropython
+https://github.com/micropython/micropython/blob/v1.22.2/docs/static/favicon.ico
+
+nginx.png
+Igor Sysoev and Nginx, Inc. BSD-2-Clause. The Windows application icon converted from
+XPM.
+https://github.com/nginx/nginx/blob/release-1.30.3/src/os/win32/nginx_icon48.xpm
+
+python-babel.png
+Babel, © the Babel Team. Official Babel 2.17.0 documentation artwork,
+docs/_static/logo.png, proportionally reduced. BSD-3-Clause.
+https://babel.pocoo.org/
+https://github.com/python-babel/babel/blob/v2.17.0/docs/_static/logo.png
+
+python-fastapi.png
+FastAPI, © Sebastián Ramírez. Original fastapi 0.136.1 project icon,
+docs/en/docs/img/favicon.png. MIT. FastAPI is a registered trademark of Sebastián
+Ramírez.
+https://github.com/fastapi/fastapi/blob/0.136.1/docs/en/docs/img/favicon.png
+https://fastapi.tiangolo.com/about/
+
+python-flask.svg
+Flask icon, © Pallets. Original flask 3.1.3 documentation image,
+docs/_static/flask-icon.svg. BSD-3-Clause.
+https://github.com/pallets/flask/blob/3.1.3/docs/_static/flask-icon.svg
+https://flask.palletsprojects.com/en/stable/license/
+
+python-fonttools.png
+FontTools, © Just van Rossum and contributors. Green circular icon from the fonttools
+4.62.1 release, Icons/FontToolsIconGreenCircle.png, proportionally reduced. MIT.
+https://github.com/fonttools/fonttools/blob/4.62.1/Icons/FontToolsIconGreenCircle.png
+
+python-future.png
+python-future, © Python Charmers, Australia. Official future 1.0.0
+docs/_static/python-future-logo-textless-transparent.png, proportionally reduced. MIT.
+https://python-future.org/
+https://github.com/PythonCharmers/python-future/blob/v1.0.0/docs/_static/python-future-logo-textless-transparent.png
+
+python-gunicorn.svg
+Benoît Chesneau and Paul J. Davis. MIT. Original unicorn and shadow from the logo, shown
+without the wordmark.
+https://github.com/benoitc/gunicorn/blob/23.0.0/docs/logo/gunicorn.svg
+https://github.com/benoitc/gunicorn/blob/23.0.0/docs/site/images/favicon.png
+
+python-httpie.svg
+Jakub Roztocil. BSD-3-Clause. Original blue symbol from the CLI logo, shown without the
+wordmark.
+https://github.com/httpie/cli/blob/3.2.4/docs/httpie-logo.svg
+https://github.com/httpie/cli/blob/3.2.4/docs/packaging/windows-chocolatey/httpie.nuspec
+
+python-httpx.png
+Encode OSS Ltd. BSD-3-Clause. Project butterfly logo resized proportionally.
+https://github.com/encode/httpx/blob/0.28.1/docs/img/butterfly.png
+
+python-markdown-it-py.svg
+ExecutableBookProject. MIT. Original project icon.
+https://github.com/executablebooks/markdown-it-py/blob/v4.0.0/docs/_static/markdown-it-py.svg
+
+python-numpy.svg
+NumPy logomark by Isabela Presedo-Floyd, © NumPy Developers. Original NumPy 2.4.0
+branding/logo/logomark/numpylogoicon.svg. Project distribution BSD-3-Clause. NumPy is a
+project of NumFOCUS.
+https://numpy.org/press-kit/
+https://numpy.org/news/#numpy-has-a-new-logo
+https://github.com/numpy/numpy/blob/v2.4.0/branding/logo/logomark/numpylogoicon.svg
+
+python-pillow.png
+Pillow logo designed by Alastair Houghton. Pillow, © Jeffrey A. Clark and contributors.
+Original Pillow 12.0.0 docs/resources/favicon.ico, exported from the largest frame at
+its original proportions. MIT-CMU.
+https://github.com/python-pillow/Pillow/blob/12.0.0/docs/resources/favicon.ico
+https://github.com/python-pillow/pillow-logo
+https://pillow.readthedocs.io/en/stable/about.html
+
+python-pygments.png
+Pygments project, © the Pygments authors. Pygments 2.20.0 doc/_static/logo_only.png,
+proportionally reduced. BSD-2-Clause.
+https://github.com/pygments/pygments/blob/2.20.0/doc/_static/logo_only.png
+https://pygments.org/docs/authors/
+
+python-serial.png
+© 2001–2020 Chris Liechti, BSD 3-Clause. pySerial explicitly selects this image as its
+HTML and LaTeX logo.
+https://github.com/pyserial/pyserial/blob/v3.5/documentation/pyserial.png
+
+python-uvicorn.png
+Encode OSS Ltd. BSD-3-Clause. Project unicorn logo resized proportionally.
+https://github.com/Kludex/uvicorn/blob/0.46.0/docs/uvicorn.png
+
+python-websockets.svg
+Aymeric Augustin and contributors. BSD-3-Clause. Original standalone icon.
+https://github.com/python-websockets/websockets/blob/16.0/logo/icon.svg
+
+python3.svg
+Python logo, designed by Tim Parkin for the Python Software Foundation. Python and the
+Python logo are trademarks or registered trademarks of the Python Software Foundation.
+Original CPython 3.14.7 PC/icons/logo.svg. The Python trademark usage policy permits the
+unaltered logo to identify the Python language.
+https://www.python.org/community/logos/
+https://www.python.org/psf/trademarks/
+https://github.com/python/cpython/blob/v3.14.7/PC/icons/logo.svg
+
+qt5declarative.png
+Qt QML runtime tools icon, The Qt Company and contributors. Unchanged PNG shipped in the
+Qt Declarative source, tools/qml/resources/qml-64.png. The qml tool is licensed under
+GPLv3 with The Qt Company GPL Exception 1.0, supplied in full. Qt and Qt Quick are
+registered trademarks of The Qt Company Ltd and its subsidiaries.
+https://code.qt.io/cgit/qt/qtdeclarative.git/tree/tools/qml/resources/qml-64.png?h=5.15
+https://www.qt.io/trademark/
+
+rsync.png
+The rsync project. GPL-3.0-or-later. Release website logo with its outer white margin
+trimmed and image resized proportionally.
+https://github.com/RsyncProject/rsync/blob/v3.5.0/rsync-web/newrsynclogo.jpg
+
+ruby.png
+Ruby Logo, copyright © 2006 Yukihiro Matsumoto. Creative Commons Attribution–ShareAlike
+2.5 Generic. The official logo kit’s ruby.png was proportionally reduced to a maximum of
+192 pixels.
+https://www.ruby-lang.org/en/about/logo/
+https://cache.ruby-lang.org/pub/misc/logo/ruby-logo-kit.zip
+https://creativecommons.org/licenses/by-sa/2.5/
+
+sqlite.png
+SQLite project, Hwaci. SQLite and its logo are registered trademarks. Original 144 × 143
+standalone feather touch icon from the SQLite website, unchanged. The project’s
+public-domain contribution release covers documentation and other information published
+on sqlite.org.
+https://www.sqlite.org/images/apple-touch-icon.png
+https://www.sqlite.org/copyright-release.html
+https://www.sqlite.org/forum/forumpost/8b24aa8189
+
+tailscale.svg
+Tailscale Inc. and AUTHORS. BSD-3-Clause. Original web client icon.
+https://github.com/tailscale/tailscale/blob/v1.78.1/client/web/src/assets/icons/tailscale-icon.svg
+
+tmux.svg
+© 2015 Jason Long, ISC. The tmux logo directory has a separate designer credit and
+licence.
+https://github.com/tmux/tmux/blob/8a44aa94be59a4d6235004dfbc4683e69eb8e594/logo/tmux-logomark.svg
+
+vim.svg
+Shay Hill's vimlogo 1.1.0, following the classic design. The Vim licence expressly
+applies to this artwork.
+https://github.com/vim/vim/blob/v9.2.0943/runtime/vimlogo.svg
+
+zstd.png
+Meta Platforms, Inc. and affiliates. BSD-3-Clause. Original project mark with an invalid
+optional PNG background field removed.
+https://github.com/facebook/zstd/blob/v1.5.7/doc/images/zstd_logo86.png
