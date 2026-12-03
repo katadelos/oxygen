@@ -65,6 +65,7 @@ class DeviceJobs final : public QObject
     void identify(const QString &identity, const QString &session);
     void setFixture(const DeviceFixture &fixture);
     void setConnected(bool connected);
+    void checkAgentAvailability();
     bool simulated() const;
     AgentStatus agentStatus() const;
     const QVariantList &pairedDevices() const;
@@ -74,6 +75,7 @@ class DeviceJobs final : public QObject
   signals:
     void changed();
     void agentChanged();
+    void agentAvailable();
     void pairedDevicesChanged();
     void busyChanged();
     void wifiRead(const QString &peer, const QVariantMap &networks, const QString &error);

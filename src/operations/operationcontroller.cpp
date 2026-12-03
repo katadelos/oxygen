@@ -19,10 +19,19 @@ OperationController::OperationController(Preferences &preferences,
     m_advanceTimer.setSingleShot(true);
     m_reconnectTimer.setInterval(2s);
     connect(&m_advanceTimer, &QTimer::timeout, this, &OperationController::next);
-    connect(&m_reconnectTimer, &QTimer::timeout, this, [this] {
+    const auto canDiscover = [this] {
         const auto agent = m_jobs.agentStatus();
-        if (!m_jobs.busy() && !m_status.running() && !agent.connected && agent.error.isEmpty() &&
-            !m_management.canRetry()) {
+        return m_reconnectTimer.isActive() && !m_jobs.busy() && !m_status.running() &&
+               !agent.connected && agent.error.isEmpty() && !m_management.canRetry() &&
+               (agent.prepared || !m_jobs.pairedDevices().isEmpty());
+    };
+    connect(&m_reconnectTimer, &QTimer::timeout, this, [this, canDiscover] {
+        if (canDiscover()) {
+            m_jobs.checkAgentAvailability();
+        }
+    });
+    connect(&m_jobs, &DeviceJobs::agentAvailable, this, [this, canDiscover] {
+        if (canDiscover()) {
             runManagement();
         }
     });

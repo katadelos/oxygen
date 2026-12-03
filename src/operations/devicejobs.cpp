@@ -20,6 +20,7 @@
 #include <utility>
 
 struct DeviceJobs::Private {
+    static constexpr int idlePollMilliseconds = 250;
     DeviceJobs *owner;
     DeviceSession &devices;
     bool physical, shuttingDown = false;
@@ -143,21 +144,8 @@ struct DeviceJobs::Private {
         });
     }
 
-    void initialize()
+    AgentServices agentServices()
     {
-        std::unique_ptr<AgentTransport> transport;
-        if (physical) {
-            transport = std::make_unique<SshConnection>(jobCancellation);
-        } else {
-            try {
-                auto simulated = std::make_unique<SimulatedDevice>(dataRoot);
-                simulation = simulated.get();
-                transport = std::move(simulated);
-            } catch (const StorageFailure &failure) {
-                simulationError = failure.message;
-                return;
-            }
-        }
         AgentServices services;
         services.dataRoot = dataRoot;
         services.pairingsChanged = [this] { publishPairedDevices(); };
@@ -202,33 +190,40 @@ struct DeviceJobs::Private {
         services.stopServing = [this] {
             QMetaObject::invokeMethod(owner, [this] { artifacts.stopServing(); });
         };
-        agent = std::make_unique<AgentClient>(
-            std::move(transport),
-            std::move(services),
-            [this](const AgentStatus &state, const DownloadStatus &downloads) {
-                auto token = jobCancellation;
-                QMetaObject::invokeMethod(owner, [this, state, downloads, token] {
-                    if (token != cancellation) {
-                        return;
-                    }
-                    const bool wasBusy = owner->busy();
-                    agentState = state;
-                    if (owner->busy() != wasBusy) {
-                        emit owner->busyChanged();
-                    }
-                    downloadState = downloads;
-                    emit owner->agentChanged();
-                    emit owner->changed();
-                });
-            });
-        publishPairedDevices();
+        return services;
+    }
+
+    void publishAgentStatus(const AgentStatus &state, const DownloadStatus &downloads)
+    {
+        if (state.connected && !poller->isActive()) {
+            poller->start();
+        } else if (!state.connected && poller->isActive()) {
+            poller->stop();
+        }
+        QMetaObject::invokeMethod(owner, [this, state, downloads, token = jobCancellation] {
+            if (token != cancellation) {
+                return;
+            }
+            const bool wasBusy = owner->busy();
+            agentState = state;
+            if (owner->busy() != wasBusy) {
+                emit owner->busyChanged();
+            }
+            downloadState = downloads;
+            emit owner->agentChanged();
+            emit owner->changed();
+        });
+    }
+
+    void configurePolling()
+    {
         poller = new QTimer(worker);
-        poller->setInterval(250);
+        poller->setInterval(idlePollMilliseconds);
         QObject::connect(poller, &QTimer::timeout, worker, [this] {
-            if (poller->interval() != 250) {
+            if (poller->interval() != idlePollMilliseconds) {
                 const auto channel = shellChannel.lock();
                 if (!channel || channel->stopped) {
-                    poller->setInterval(250);
+                    poller->setInterval(idlePollMilliseconds);
                 }
             }
             if (jobCancellation->load()) {
@@ -242,7 +237,31 @@ struct DeviceJobs::Private {
                 agent->cancel();
             }
         });
-        poller->start();
+    }
+
+    void initialize()
+    {
+        std::unique_ptr<AgentTransport> transport;
+        if (physical) {
+            transport = std::make_unique<SshConnection>(jobCancellation);
+        } else {
+            try {
+                auto simulated = std::make_unique<SimulatedDevice>(dataRoot);
+                simulation = simulated.get();
+                transport = std::move(simulated);
+            } catch (const StorageFailure &failure) {
+                simulationError = failure.message;
+                return;
+            }
+        }
+        configurePolling();
+        agent = std::make_unique<AgentClient>(
+            std::move(transport),
+            agentServices(),
+            [this](const AgentStatus &state, const DownloadStatus &downloads) {
+                publishAgentStatus(state, downloads);
+            });
+        publishPairedDevices();
     }
 
     void releaseJob()
@@ -467,7 +486,7 @@ DeviceJobs::DeviceJobs(bool physical, DeviceSession &devices, QObject *parent)
                             : QString{});
     });
     m_shell.startChannel = [d](const QString &peer, std::shared_ptr<ShellChannel> channel) {
-        QMetaObject::invokeMethod(d->worker, [d, peer, channel] {
+        QMetaObject::invokeMethod(d->worker, [d, peer, channel = std::move(channel)] {
             if (channel->stopped) {
                 return;
             }
@@ -755,6 +774,7 @@ void DeviceJobs::setFixture(const DeviceFixture &fixture)
         if (d->simulation) {
             try {
                 d->simulation->setFixture(fixture);
+                d->poller->stop();
                 if (fixture.agent.paired) {
                     d->publishPairedDevices();
                 }
@@ -804,5 +824,21 @@ void DeviceJobs::setConnected(bool connected)
             d->simulation->setConnected(connected);
             d->agent->poll();
         }
+    });
+}
+
+void DeviceJobs::checkAgentAvailability()
+{
+    auto *d = m_private.get();
+    const auto token = d->cancellation;
+    QMetaObject::invokeMethod(d->worker, [d, token] {
+        if (token->load() || !d->agent || !d->agent->transportAvailable()) {
+            return;
+        }
+        QMetaObject::invokeMethod(d->owner, [d, token] {
+            if (token == d->cancellation) {
+                emit d->owner->agentAvailable();
+            }
+        });
     });
 }
