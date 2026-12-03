@@ -76,9 +76,20 @@ void AgentClient::publish(const QString &summary)
 
 void AgentClient::fail(const QString &message)
 {
-    m_status.error = message;
     m_status.reconnecting = false;
+    closeTransport();
+    reportError(message);
+}
+
+void AgentClient::closeTransport()
+{
     m_transport->disconnect();
+    m_status.clearConnection();
+}
+
+void AgentClient::reportError(const QString &message)
+{
+    m_status.error = message;
     publish();
     throw StorageFailure{message};
 }
@@ -86,6 +97,12 @@ void AgentClient::fail(const QString &message)
 DownloadStatus AgentClient::downloads() const
 {
     return m_downloadStatus;
+}
+
+bool PreparedApps::readerOnly(const QStringList &apps, const QStringList &sdkPackages)
+{
+    return sdkPackages.isEmpty() && !apps.isEmpty() &&
+           apps.count(AppCatalog::KOReaderId) == apps.size();
 }
 
 PreparedApps AgentClient::prepareDownloads(const QStringList &apps, const QStringList &sdkPackages)
@@ -99,8 +116,16 @@ PreparedApps AgentClient::prepareDownloads(const QStringList &apps, const QStrin
         auto prepared =
             m_services.prepareApps(apps, m_status.platform, m_upstream, directory, sdkPackages);
         check();
-        m_status.availablePackages = prepared.availablePackages;
-        m_status.catalogueKnown = true;
+        if (!PreparedApps::readerOnly(apps, sdkPackages)) {
+            m_status.availablePackages = prepared.availablePackages;
+            m_status.catalogueKnown = true;
+        }
+        for (const auto &app : apps) {
+            if (app != AppCatalog::KOReaderId && !m_status.availablePackages.contains(app)) {
+                throw StorageFailure{
+                    tr("%1 is not available in this Kindle’s package feed.").arg(app)};
+            }
+        }
         m_downloadStatus = {false, true, {}, {}};
         publish();
         return prepared;
@@ -117,7 +142,7 @@ PreparedApps AgentClient::prepareDownloads(const QStringList &apps, const QStrin
 
 void AgentClient::cancel()
 {
-    m_transport->disconnect();
+    closeTransport();
     m_services.stopServing();
     m_downloadStatus.busy = false;
     m_status.reconnecting = false;
@@ -150,8 +175,8 @@ AgentTransport &AgentClient::pairedTransport(const QString &peer)
 
 void AgentClient::poll()
 {
-    if (!m_transport->poll() && m_status.verified && !m_status.restoringStorage) {
-        m_status.verified = false;
+    if (!m_transport->poll() && m_status.verified) {
+        m_status.clearConnection();
         publish();
     }
 }
@@ -265,7 +290,7 @@ bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
                                                .toObject()
                                                .value("packages")
                                                .toArray());
-    m_status.installedApps.clear();
+    m_status.clearInventory();
     m_status.requestedApps = stringList(saved.value("requestedApps").toArray());
     m_status.summary = tr("Open Oxygen in your Kindle library to connect for device management.");
     return true;
@@ -380,7 +405,7 @@ AgentStatus AgentClient::state() const
     auto result = m_status;
     result.connected = m_transport->connected();
     if (!result.connected) {
-        result.installedApps.clear();
+        result.clearConnection();
     }
     result.appsInstalled = result.connected && requestedAppsInstalled();
     result.finished = m_status.setupComplete && !m_status.restoringStorage;
@@ -502,8 +527,9 @@ void AgentClient::installReader(const PreparedApps &downloads)
     auto result = runReaderScript("prepare");
     if (result.exitCode == GoldCommand::ReaderNeedsArchive) {
         if (downloads.readerArchive.isEmpty() || !QFileInfo::exists(downloads.readerArchive)) {
-            fail(tr("The downloaded KOReader archive is missing. Download the apps again before "
-                    "setup."));
+            throw StorageFailure{
+                tr("The downloaded KOReader archive is missing. Download the apps again before "
+                   "setup.")};
         }
         publish(tr("Transferring KOReader to your Kindle…"));
         result = runSdk({"/bin/sh", "-c", "umask 077; cat > /mnt/us/gold/oxygen-koreader.zip"},
@@ -517,9 +543,7 @@ void AgentClient::installReader(const PreparedApps &downloads)
         }
     }
     if (result.exitCode) {
-        fail(tr("KOReader setup failed: %1").arg(QString::fromUtf8(result.error).trimmed()));
-    }
-    if (!m_status.installedApps.contains(AppCatalog::KOReaderId)) {
-        m_status.installedApps.append(AppCatalog::KOReaderId);
+        throw StorageFailure{
+            tr("KOReader setup failed: %1").arg(QString::fromUtf8(result.error).trimmed())};
     }
 }

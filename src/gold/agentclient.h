@@ -13,7 +13,7 @@ namespace GoldCommand
 {
 inline constexpr char SdkRunner[] = "/mnt/us/.eink-sdk/control/run";
 inline constexpr char SdkPackage[] = "/mnt/us/.eink-sdk/control/package";
-inline constexpr char ListInstalled[] = "installed";
+inline constexpr char PackageStatus[] = "/mnt/us/.eink-sdk/opkg/status";
 inline constexpr char InstallFeed[] = "install-feed";
 inline constexpr char SetupStatus[] = "setup-status";
 inline constexpr char FinishSetup[] = "setup-finish";
@@ -26,6 +26,7 @@ inline constexpr int ReaderNeedsArchive = 3;
 class QTemporaryDir;
 
 struct PreparedApps {
+    static bool readerOnly(const QStringList &apps, const QStringList &sdkPackages);
     QStringList availablePackages;
     QString sdkDirectory;
     QString readerArchive;
@@ -63,7 +64,7 @@ class AgentClient
     void prepareBundle(const SetupRequest &request);
     void connectPrepared();
     void connectPaired();
-    bool readyForManagement();
+    void requireManagement(const QString &session);
     void installApps(const QStringList &apps);
     void removeApp(const QString &app);
     void finishSetup();
@@ -75,6 +76,8 @@ class AgentClient
     void cancel();
     void reset();
     void poll();
+
+    bool transportAvailable() const { return m_transport->available(); }
     AgentTransport &pairedTransport(const QString &peer);
     AgentStatus state() const;
 
@@ -84,6 +87,8 @@ class AgentClient
     void publish(const QString &summary = {});
     void check() const;
     [[noreturn]] void fail(const QString &message);
+    [[noreturn]] void reportError(const QString &message);
+    void closeTransport();
     PreparedApps prepareDownloads(const QStringList &apps, const QStringList &sdkPackages = {});
     bool requestedAppsInstalled() const;
     void preparePairingDirectory();
@@ -105,6 +110,7 @@ class AgentClient
                                   const QString &inputFile = {});
     AgentTransport::Endpoint sshEndpoint() const;
     void readInstalledSystem();
+    void changeApps(const std::function<void()> &action);
     void installPackages(const QStringList &packages);
     bool write(const QString &name, const QByteArray &data);
     QString path(const QString &name) const;

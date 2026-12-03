@@ -378,13 +378,14 @@ void OperationController::disconnect()
 
 void OperationController::uninstallApp(const QString &app)
 {
-    if (m_jobs.busy() || m_status.running() || !m_jobs.agentStatus().setupComplete) {
+    const auto agent = m_jobs.agentStatus();
+    if (m_jobs.busy() || m_status.running() || !agent.setupComplete ||
+        !agent.canRemove(app)) {
         return;
     }
-    runManagement([app](AgentClient &agent) {
-        if (agent.readyForManagement()) {
-            agent.removeApp(app);
-        }
+    runManagement([app, session = agent.session](AgentClient &client) {
+        client.requireManagement(session);
+        client.removeApp(app);
     });
 }
 
@@ -433,10 +434,10 @@ bool OperationController::installSelectedApps()
     if (m_jobs.busy()) {
         m_jobs.cancel();
     }
-    runManagement([apps = m_selection.selectedTools()](AgentClient &agent) {
-        if (agent.readyForManagement()) {
-            agent.installApps(apps);
-        }
+    runManagement([apps = m_selection.selectedTools(),
+                   session = m_jobs.agentStatus().session](AgentClient &agent) {
+        agent.requireManagement(session);
+        agent.installApps(apps);
     });
     return true;
 }

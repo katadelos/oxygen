@@ -4,6 +4,7 @@
 #include <QList>
 #include <QObject>
 #include <QStringList>
+#include <QVariantMap>
 
 struct SetupRequest {
     QString method;
@@ -65,6 +66,9 @@ struct AgentStatus {
     Q_PROPERTY(QString goldVersion MEMBER goldVersion)
     Q_PROPERTY(QString oxideVersion MEMBER oxideVersion)
     Q_PROPERTY(QStringList installedApps MEMBER installedApps)
+    Q_PROPERTY(bool inventoryKnown MEMBER inventoryKnown)
+    Q_PROPERTY(QVariantMap requiredBy MEMBER requiredBy)
+    Q_PROPERTY(QStringList essentialPackages MEMBER essentialPackages)
     Q_PROPERTY(QStringList requestedApps MEMBER requestedApps)
     Q_PROPERTY(QStringList availablePackages MEMBER availablePackages)
     Q_PROPERTY(QStringList expectedPackages MEMBER expectedPackages)
@@ -93,9 +97,39 @@ struct AgentStatus {
     QString goldVersion;
     QString oxideVersion;
     QStringList installedApps;
+    bool inventoryKnown = false;
+    QVariantMap requiredBy;
+    QStringList essentialPackages;
     QStringList requestedApps;
     QStringList availablePackages;
     QStringList expectedPackages;
+
+    bool isCore(const QString &id) const
+    {
+        return expectedPackages.contains(id) || essentialPackages.contains(id);
+    }
+
+    bool canRemove(const QString &id) const
+    {
+        return inventoryKnown && installedApps.contains(id) && !isCore(id) &&
+               requiredBy.value(id).toStringList().isEmpty();
+    }
+
+    void clearInventory()
+    {
+        inventoryKnown = false;
+        installedApps.clear();
+        requiredBy.clear();
+        essentialPackages.clear();
+    }
+
+    void clearConnection()
+    {
+        connected = false;
+        verified = false;
+        appsInstalled = false;
+        clearInventory();
+    }
 };
 
 #endif

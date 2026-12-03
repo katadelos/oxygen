@@ -67,6 +67,11 @@ void ArtifactService::prepare(const QStringList &apps,
 {
     stop();
     m_done = std::move(done);
+    if (PreparedApps::readerOnly(apps, sdkPackages)) {
+        m_pending = 1;
+        m_reader.start(platform, directory);
+        return;
+    }
     const bool reader = apps.contains(AppCatalog::KOReaderId);
     // The catalogue and its SDK downloads form one task. KOReader can run alongside it.
     m_pending = reader ? 2 : 1;

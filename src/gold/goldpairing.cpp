@@ -221,16 +221,18 @@ void AgentClient::connectPaired()
     connectAgent();
 }
 
-bool AgentClient::readyForManagement()
+void AgentClient::requireManagement(const QString &session)
 {
     if (!m_transport->connected() || !m_status.verified) {
         connectPaired();
     }
-    if (!m_status.verified) {
+    if (!m_transport->connected() || !m_status.verified || !m_status.setupComplete) {
         throw StorageFailure{QCoreApplication::translate(
             "DeviceJobs", "Reconnect the paired Kindle and try again.")};
     }
-    return m_status.setupComplete;
+    if (session.isEmpty() || session != m_status.session) {
+        throw StorageFailure{tr("This Kindle belongs to a different Oxygen pairing.")};
+    }
 }
 
 bool AgentClient::reconnectToHostKey(const QStringList &directories, const QByteArray &key)

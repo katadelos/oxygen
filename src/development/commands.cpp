@@ -1,5 +1,6 @@
 #include "app/application.h"
 #include "devices/kindleusb.h"
+#include "gold/goldfiles.h"
 #include "simulator.h"
 #include "support/diagnosticlog.h"
 
@@ -10,6 +11,7 @@
 #include <QMetaEnum>
 #include <QMetaProperty>
 #include <QTimer>
+#include <QUuid>
 
 #include <algorithm>
 
@@ -103,6 +105,15 @@ QJsonObject applyFixture(Application &app, const QJsonObject &action)
     fixture.agent = fixtureProperties<AgentStatus>(value.value("agent").toObject());
     if (fixture.agent.deviceIdentity.isEmpty()) {
         fixture.agent.deviceIdentity = device.id;
+    }
+    if (fixture.agent.paired) {
+        if (!GoldFiles::validSession(fixture.agent.session)) {
+            fixture.agent.session = QUuid::createUuid().toString(QUuid::Id128);
+        }
+        if (fixture.agent.platform.isEmpty()) {
+            fixture.agent.platform =
+                AppCatalog::platformForDevice(fixture.agent.model, fixture.agent.firmware);
+        }
     }
     fixture.downloads = fixtureProperties<DownloadStatus>(value.value("downloads").toObject());
     fixture.progress = fixtureProperties<StorageProgress>(value.value("progress").toObject());

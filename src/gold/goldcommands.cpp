@@ -1,11 +1,13 @@
 #include "agentclient.h"
 #include "appcatalog.h"
+#include "catalog/opkgindex.h"
 #include "goldfiles.h"
 #include "storage/storageaccess.h"
 
 #include <QFile>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QScopeGuard>
 
 QJsonObject AgentClient::command(const QString &operation, bool acknowledge)
 {
@@ -48,19 +50,32 @@ AgentClient::runSdk(const QStringList &arguments, const QByteArray &input, const
 
 void AgentClient::readInstalledApps()
 {
-    const auto packages = runSdk({"/bin/sh", GoldCommand::SdkPackage, GoldCommand::ListInstalled});
-    if (packages.exitCode) {
-        fail(tr("Could not list installed packages: %1").arg(QString::fromUtf8(packages.error)));
+    try {
+        const auto packages = runSdk({"/bin/cat", GoldCommand::PackageStatus});
+        if (packages.exitCode) {
+            throw StorageFailure{tr("Could not list installed packages: %1")
+                                     .arg(QString::fromUtf8(packages.error).trimmed())};
+        }
+        auto inventory = OpkgIndex::installedInventory(packages.output);
+        if (!inventory) {
+            throw StorageFailure{tr("The Kindle’s installed package database is invalid.")};
+        }
+        const auto reader = runReaderScript("status");
+        if (reader.exitCode) {
+            throw StorageFailure{
+                tr("Could not inspect KOReader: %1").arg(QString::fromUtf8(reader.error))};
+        }
+        inventory->installed.removeAll(AppCatalog::KOReaderId);
+        if (reader.output.trimmed() == "installed") {
+            inventory->installed.append(AppCatalog::KOReaderId);
+        }
+        m_status.installedApps = std::move(inventory->installed);
+        m_status.essentialPackages = std::move(inventory->essential);
+        m_status.requiredBy = std::move(inventory->requiredBy);
+        m_status.inventoryKnown = true;
+    } catch (const StorageFailure &error) {
+        fail(error.message);
     }
-    auto installed = QString::fromUtf8(packages.output).split('\n', Qt::SkipEmptyParts);
-    const auto reader = runReaderScript("status");
-    if (reader.exitCode) {
-        fail(tr("Could not inspect KOReader: %1").arg(QString::fromUtf8(reader.error)));
-    }
-    if (reader.output.trimmed() == "installed") {
-        installed.append(AppCatalog::KOReaderId);
-    }
-    m_status.installedApps = std::move(installed);
 }
 
 void AgentClient::readStatus()
@@ -84,15 +99,15 @@ void AgentClient::readStatus()
 void AgentClient::readInstalledSystem()
 {
     const auto result = command(GoldCommand::SetupStatus);
-    readInstalledApps();
     const auto device = result.value("device").toObject();
     if (!result.value("installed").toBool() ||
         device.value("platform").toString() != m_status.platform ||
         !device.value("opkgInstalled").toBool() || !device.value("scriptletsInstalled").toBool()) {
         fail(tr("The Kindle’s offline installation is incomplete."));
     }
+    readInstalledApps();
     for (const auto &package : m_status.expectedPackages) {
-        if (!AppCatalog::find(package) && !m_status.installedApps.contains(package)) {
+        if (!m_status.installedApps.contains(package)) {
             fail(tr("The offline installation is missing %1.").arg(package));
         }
     }
@@ -111,6 +126,26 @@ void AgentClient::readInstalledSystem()
     m_status.setupComplete = result.value("finished").toBool();
 }
 
+void AgentClient::changeApps(const std::function<void()> &action)
+{
+    command(GoldCommand::BeginApps);
+    QString error;
+    try {
+        action();
+    } catch (const StorageFailure &failure) {
+        if (!m_transport->connected()) {
+            fail(failure.message);
+        }
+        error = failure.message;
+    }
+    // opkg may have installed or removed some packages before returning an error.
+    command(GoldCommand::EndApps);
+    readInstalledApps();
+    if (!error.isEmpty()) {
+        reportError(error);
+    }
+}
+
 void AgentClient::installApps(const QStringList &apps)
 {
     check();
@@ -120,21 +155,31 @@ void AgentClient::installApps(const QStringList &apps)
     }
     const auto downloads = prepareDownloads(apps);
     m_status.requestedApps = apps;
-    readStatus();
-    const auto packages = AppCatalog::packages(apps);
+    auto packages = apps;
+    packages.removeAll(AppCatalog::KOReaderId);
+    packages.removeDuplicates();
+    const auto stopServing = qScopeGuard([&] {
+        if (!packages.isEmpty()) {
+            m_services.stopServing();
+        }
+    });
     if (!packages.isEmpty()) {
         m_services.servePackages(m_status.session);
     }
-    command(GoldCommand::BeginApps);
-    if (!packages.isEmpty()) {
-        installPackages(packages);
+    changeApps([&] {
+        if (!packages.isEmpty()) {
+            installPackages(packages);
+        }
+        if (apps.contains(AppCatalog::KOReaderId)) {
+            installReader(downloads);
+        }
+    });
+    for (const auto &app : apps) {
+        if (!m_status.installedApps.contains(app)) {
+            reportError(tr("The package installation is missing %1.").arg(app));
+        }
     }
-    if (apps.contains(AppCatalog::KOReaderId)) {
-        installReader(downloads);
-    }
-    command(GoldCommand::EndApps);
     savePairing();
-    m_services.stopServing();
     publish(tr("Your selected apps are installed."));
 }
 
@@ -147,14 +192,8 @@ void AgentClient::installPackages(const QStringList &packages)
             "/bin/sh", GoldCommand::SdkPackage, GoldCommand::InstallFeed, m_upstream, mirror} +
         packages);
     if (result.exitCode) {
-        fail(tr("Package installation failed: %1")
-                 .arg(QString::fromUtf8(result.error + result.output).trimmed()));
-    }
-    readStatus();
-    for (const auto &package : packages) {
-        if (!m_status.installedApps.contains(package)) {
-            fail(tr("The package installation is missing %1.").arg(package));
-        }
+        throw StorageFailure{tr("Package installation failed: %1")
+                                 .arg(QString::fromUtf8(result.error + result.output).trimmed())};
     }
 }
 
@@ -162,32 +201,38 @@ void AgentClient::removeApp(const QString &app)
 {
     check();
     m_status.error.clear();
-    if (!m_status.setupComplete || !m_status.verified || !m_transport->connected() ||
-        !m_status.installedApps.contains(app)) {
+    if (!m_status.setupComplete || !m_status.verified || !m_transport->connected()) {
         fail(tr("Reconnect your paired Kindle before removing apps."));
     }
-    if (!AppCatalog::find(app)) {
-        fail(tr("This app is not in the Oxygen catalogue."));
+    if (!OpkgIndex::validPackageName(app)) {
+        reportError(tr("This package cannot be removed from the Kindle."));
     }
-    command(GoldCommand::BeginApps);
-    if (app == AppCatalog::KOReaderId) {
-        const auto result = runReaderScript("remove");
-        if (result.exitCode) {
-            fail(tr("Could not uninstall KOReader: %1").arg(QString::fromUtf8(result.error)));
+    readInstalledApps();
+    if (!m_status.canRemove(app)) {
+        const auto parents = m_status.requiredBy.value(app).toStringList();
+        reportError(parents.isEmpty() ? tr("This package cannot be removed from the Kindle.")
+                                      : tr("%1 is required by %2.").arg(app, parents.join(", ")));
+    }
+    changeApps([&] {
+        if (app == AppCatalog::KOReaderId) {
+            const auto result = runReaderScript("remove");
+            if (result.exitCode) {
+                throw StorageFailure{
+                    tr("Could not uninstall KOReader: %1").arg(QString::fromUtf8(result.error))};
+            }
+            return;
         }
-    } else {
         const auto result =
             runSdk({"opkg", "-f", "/mnt/us/.eink-sdk/opkg/opkg.conf", "remove", app});
         if (result.exitCode) {
-            fail(tr("Package removal failed: %1")
-                     .arg(QString::fromUtf8(result.error + result.output).trimmed()));
+            throw StorageFailure{
+                tr("Package removal failed: %1")
+                    .arg(QString::fromUtf8(result.error + result.output).trimmed())};
         }
-    }
-    readStatus();
+    });
     if (m_status.installedApps.contains(app)) {
-        fail(tr("The app is still installed. Try again."));
+        reportError(tr("The app is still installed. Try again."));
     }
-    command(GoldCommand::EndApps);
     publish(tr("App uninstalled."));
 }
 
@@ -210,7 +255,7 @@ void AgentClient::finishSetup()
     m_status.setupComplete = true;
     savePairing();
     m_services.stopServing();
-    m_transport->disconnect();
+    closeTransport();
     publish(m_status.restoringStorage
                 ? tr("Restarting your Kindle. Keep the USB cable connected…")
                 : tr("Setup is complete. Your apps are in the Kindle library."));
@@ -226,9 +271,8 @@ void AgentClient::disconnect()
     if (!command(GoldCommand::Disconnect, true).value("disconnected").toBool()) {
         fail(tr("The Kindle did not close device management."));
     }
-    m_transport->disconnect();
+    closeTransport();
     m_services.stopServing();
-    m_status.verified = false;
     publish(tr("Disconnected. Open Oxygen on your Kindle to manage it again."));
 }
 

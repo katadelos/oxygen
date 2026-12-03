@@ -12,7 +12,6 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QUuid>
 
 namespace
 {
@@ -140,28 +139,65 @@ AgentTransport::Result SimulatedDevice::runReader(const QString &action)
     return {};
 }
 
+QStringList SimulatedDevice::installedPackages() const
+{
+    auto packages = m_agent.expectedPackages + m_agent.installedApps;
+    packages.removeAll(AppCatalog::KOReaderId);
+    packages.removeDuplicates();
+    return packages;
+}
+
+QByteArray SimulatedDevice::packageStatus() const
+{
+    QByteArray status;
+    for (const auto &name : installedPackages()) {
+        status += "Package: " + name.toUtf8() +
+                  "\nVersion: 1.0\nArchitecture: " + m_agent.platform.toUtf8() +
+                  "\nStatus: install ok installed\n";
+        const auto dependencies = m_dependencies.value(name);
+        if (!dependencies.isEmpty()) {
+            status += "Depends: " + dependencies.join(", ").toUtf8() + '\n';
+        }
+        if (m_agent.essentialPackages.contains(name)) {
+            status += "Essential: yes\n";
+        }
+        status += '\n';
+    }
+    return status;
+}
+
 AgentTransport::Result SimulatedDevice::runSdk(const QStringList &args,
                                                const AgentTransport::Event &event)
 {
     auto &installed = m_agent.installedApps;
-    if (args.value(1) == GoldCommand::SdkPackage) {
-        if (args.value(2) == GoldCommand::ListInstalled) {
-            auto packages = m_agent.expectedPackages + installed;
-            packages.removeAll(AppCatalog::KOReaderId);
-            packages.removeDuplicates();
-            return {0, packages.join('\n').toUtf8(), {}};
-        }
-        if (args.value(2) == GoldCommand::InstallFeed) {
-            installed += args.mid(5);
-            installed.removeDuplicates();
-            if (event) {
-                event(QJsonObject{{"message", "Installing apps"}});
+    if (args == QStringList{"/bin/cat", GoldCommand::PackageStatus}) {
+        return {0, packageStatus(), {}};
+    }
+    if (args.value(1) == GoldCommand::SdkPackage && args.value(2) == GoldCommand::InstallFeed) {
+        auto pending = args.mid(5);
+        while (!pending.isEmpty()) {
+            const auto package = pending.takeLast();
+            if (!installed.contains(package) && !m_agent.expectedPackages.contains(package)) {
+                installed.append(package);
+                pending.append(m_dependencies.value(package));
             }
-            return {};
         }
+        if (event) {
+            event(QJsonObject{{"message", "Installing apps"}});
+        }
+        return {};
     }
     if (args.value(0) == "opkg" && args.value(3) == "remove") {
-        installed.removeAll(args.value(4));
+        const auto name = args.value(4);
+        if (m_agent.isCore(name)) {
+            return {1, {}, "Package is part of the installed system."};
+        }
+        for (const auto &parent : installedPackages()) {
+            if (m_dependencies.value(parent).contains(name)) {
+                return {1, {}, "Package is required by " + parent.toUtf8()};
+            }
+        }
+        installed.removeAll(name);
         return {};
     }
     if (args.value(0) == "/bin/sh" && args.value(1) == "-s") {
@@ -175,12 +211,6 @@ AgentTransport::Result SimulatedDevice::runSdk(const QStringList &args,
 
 void SimulatedDevice::savePairing()
 {
-    if (!GoldFiles::validSession(m_agent.session)) {
-        m_agent.session = QUuid::createUuid().toString(QUuid::Id128);
-    }
-    if (m_agent.platform.isEmpty()) {
-        m_agent.platform = AppCatalog::platformForDevice(m_agent.model, m_agent.firmware);
-    }
     const QDir directory(QDir(m_dataRoot).filePath("setup/" + m_agent.session));
     const QJsonObject desktop{{"schema", 1},
                               {"session", m_agent.session},
@@ -269,6 +299,14 @@ void SimulatedDevice::addWifiNetwork(const QString &peer,
 void SimulatedDevice::setFixture(const DeviceFixture &fixture)
 {
     m_agent = fixture.agent;
+    m_dependencies.clear();
+    for (auto it = m_agent.requiredBy.cbegin(); it != m_agent.requiredBy.cend(); ++it) {
+        for (const auto &parent : it.value().toStringList()) {
+            if (it.key() != AppCatalog::KOReaderId && parent != AppCatalog::KOReaderId) {
+                m_dependencies[parent].append(it.key());
+            }
+        }
+    }
     if (!m_agent.deviceIdentity.isEmpty()) {
         m_hostKey = QByteArray("ssh-ed25519 ") +
                     ("simulated host " + m_agent.deviceIdentity.toUtf8()).toBase64();

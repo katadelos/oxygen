@@ -774,7 +774,7 @@ void DeviceJobs::setFixture(const DeviceFixture &fixture)
     const bool wasBusy = busy();
     d->agentState = fixture.agent;
     if (!d->agentState.connected) {
-        d->agentState.installedApps.clear();
+        d->agentState.clearConnection();
     }
     d->downloadState = fixture.downloads;
     if (!d->completion) {
@@ -793,6 +793,11 @@ void DeviceJobs::setConnected(bool connected)
     auto *d = m_private.get();
     if (d->physical) {
         return;
+    }
+    if (!connected && d->agentState.connected) {
+        d->agentState.clearConnection();
+        emit agentChanged();
+        emit changed();
     }
     QMetaObject::invokeMethod(d->worker, [d, connected] {
         if (d->simulation) {

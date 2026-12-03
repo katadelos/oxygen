@@ -42,6 +42,8 @@ class SimulatedDevice final : public AgentTransport
   private:
     void check() const;
     QJsonObject status() const;
+    QStringList installedPackages() const;
+    QByteArray packageStatus() const;
     Result runReader(const QString &action);
     Result runSdk(const QStringList &args, const Event &event);
     void savePairing();
@@ -53,6 +55,7 @@ class SimulatedDevice final : public AgentTransport
     QString m_dataRoot;
     QByteArray m_hostKey;
     AgentStatus m_agent;
+    QHash<QString, QStringList> m_dependencies;
     QString m_commandError;
     QHash<QString, QVariantList> m_wifiProfiles;
     bool m_available = true;
