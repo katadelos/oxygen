@@ -31,6 +31,7 @@ QtObject {
     readonly property int sectionGap: 24
     readonly property int rowHeight: 52
     readonly property int appRowHeight: 78
+    readonly property int featuredAppRowHeight: 100
     readonly property int pageWidth: 700
     readonly property int workspaceWidth: 960
     readonly property int pageTop: 30

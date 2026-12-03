@@ -1,49 +1,47 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import QtQml.Models
 
 FocusScope {
     id: root
     required property var categories
     required property string selected
-    required property bool featuredSelected
     property bool searching: false
     signal chosen(string category)
-    signal featuredChosen()
 
     implicitHeight: links.implicitHeight
-    readonly property int moreIndex: categories.length + 2
+    readonly property int featureGap: 12
+    readonly property int pillPadding: 12
+    readonly property int moreIndex: categories.length + 1
     readonly property int currentIndex: {
         if (searching) return -1;
-        if (featuredSelected) return 0;
-        if (!selected) return 1;
+        if (!selected) return 0;
         const index = categories.indexOf(selected);
-        return index < 0 ? -1 : index + 2;
+        return index < 0 ? -1 : index + 1;
     }
+    readonly property var widths: Array.from({length: moreIndex + 1},
+        (_, index) => Math.ceil(metrics.advanceWidth(title(index))) + 2 * pillPadding)
     readonly property var shown: fittedChoices()
-    readonly property var overflowCategories: categories.filter((category, index) => !shown.includes(index + 2))
+    readonly property var overflowCategories: categories.filter((category, index) => !shown.includes(index + 1))
 
     function title(index) {
         if (index === 0) return qsTr("Featured");
-        if (index === 1) return qsTr("All apps");
         if (index === moreIndex) return qsTr("More") + " ▾";
-        return categories[index - 2];
-    }
-    function choiceWidth(index) {
-        return Math.ceil(metrics.advanceWidth(title(index))) + 8;
+        return categories[index - 1];
     }
     function fittedChoices() {
         const all = Array.from({length: moreIndex}, (_, index) => index);
-        const cost = index => choiceWidth(index) + links.spacing;
-        if (categories.length === 0 || all.reduce((sum, index) => sum + cost(index), -links.spacing) <= width)
+        const cost = index => widths[index] + links.spacing;
+        if (!categories.length || all.reduce((sum, index) => sum + cost(index), featureGap - links.spacing) <= width)
             return all;
 
-        const result = [0, 1];
-        let remaining = width + links.spacing - cost(0) - cost(1) - cost(moreIndex);
-        const reserveCurrent = currentIndex >= 2 && cost(currentIndex) <= remaining;
+        const result = [0];
+        let remaining = width - widths[0] - featureGap - cost(moreIndex);
+        const reserveCurrent = currentIndex > 0 && cost(currentIndex) <= remaining;
         if (reserveCurrent) remaining -= cost(currentIndex);
-        for (let i = 2; i < moreIndex; ++i) {
+        for (let i = 1; i < moreIndex; ++i) {
             if (reserveCurrent && i === currentIndex) result.push(i);
             else if (cost(i) <= remaining) {
                 result.push(i);
@@ -54,15 +52,7 @@ FocusScope {
         return result;
     }
     function focusChoice(index) {
-        const link = choices.itemAt(index);
-        if (link?.visible) {
-            link.forceActiveFocus(Qt.TabFocusReason);
-        } else if (link && index >= 2 && index < moreIndex) {
-            const more = choices.itemAt(moreIndex);
-            more.forceActiveFocus(Qt.TabFocusReason);
-            overflowMenu.popup(more, 0, more.height);
-            overflowMenu.currentIndex = overflowCategories.indexOf(categories[index - 2]);
-        }
+        choices.itemAt(index)?.forceActiveFocus(Qt.TabFocusReason);
     }
     function moveFocus(index, step) {
         focusChoice(shown[Math.max(0, Math.min(shown.length - 1, shown.indexOf(index) + step))]);
@@ -72,9 +62,10 @@ FocusScope {
         id: metrics
         font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
     }
-    Flow {
+    RowLayout {
         id: links
-        width: parent.width; spacing: 12
+        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+        spacing: 7
         Repeater {
             id: choices
             model: root.moreIndex + 1
@@ -85,8 +76,9 @@ FocusScope {
                 readonly property bool current: root.currentIndex >= 0 && (index === root.currentIndex
                     || (more && !root.shown.includes(root.currentIndex)))
                 visible: root.shown.includes(index)
-                implicitWidth: root.choiceWidth(index); implicitHeight: 38
-                horizontalPadding: 4; verticalPadding: 0
+                Layout.rightMargin: index === 0 && root.categories.length ? root.featureGap : 0
+                implicitWidth: root.widths[index] || 0; implicitHeight: 32
+                horizontalPadding: root.pillPadding; verticalPadding: 0
                 text: root.title(index); font: metrics.font
                 focusPolicy: Qt.StrongFocus; hoverEnabled: true
                 Accessible.name: more ? qsTr("More categories") : text
@@ -95,8 +87,7 @@ FocusScope {
                 Accessible.selected: current
                 onClicked: {
                     if (more) overflowMenu.popup(link, 0, height);
-                    else if (index === 0) root.featuredChosen();
-                    else root.chosen(index === 1 ? "" : root.categories[index - 2]);
+                    else root.chosen(index === 0 ? "" : root.categories[index - 1]);
                 }
                 Keys.onLeftPressed: root.moveFocus(index, -1)
                 Keys.onRightPressed: root.moveFocus(index, 1)
@@ -113,16 +104,14 @@ FocusScope {
                 }
                 contentItem: Text {
                     text: link.text; textFormat: Text.PlainText; font: link.font
-                    color: link.current || link.hovered ? Theme.accent : Theme.secondary
+                    color: link.current ? Theme.paper : Theme.secondary
                     verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
                 }
-                background: Rectangle {
-                    color: "transparent"; radius: Theme.radius
-                    border.width: link.visualFocus ? 2 : 0; border.color: Theme.accent
-                    Rectangle {
-                        visible: link.current; color: Theme.accent; height: 2; radius: 1
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4 }
-                    }
+                background: ControlBackground {
+                    targetControl: link; radius: height / 2
+                    baseColor: link.current ? Theme.accent : Theme.control
+                    hoverColor: link.current ? Qt.darker(Theme.accent, 1.08) : Theme.pressed
+                    pressedColor: link.current ? Qt.darker(Theme.accent, 1.16) : Theme.border
                 }
             }
         }
@@ -152,7 +141,7 @@ FocusScope {
             delegate: MenuItem {
                 required property string modelData
                 text: modelData; checkable: true
-                checked: !root.searching && !root.featuredSelected && root.selected === modelData
+                checked: !root.searching && root.selected === modelData
                 onTriggered: {
                     overflowMenu.pendingCategory = modelData;
                     if (overflowMenu.visible) overflowMenu.close();

@@ -16,17 +16,21 @@ SurfacePage {
     readonly property string platform: oxygen.selection.devicePlatform
     readonly property bool busy: !oxygen.operation.canSelectApps
     readonly property bool canUninstall: !!oxygen.jobs.agent.setupComplete && !!oxygen.jobs.agent.connected
-    property bool featuredLanding: true
     property string category: ""
     property string query: ""
-    signal searchRequested()
     property string inspectedId: ""
+    signal searchRequested()
     readonly property var inspected: inspectedId ? apps.find(app => app.id === inspectedId) : null
     readonly property string searchTerm: query.trim().toLocaleLowerCase()
-    readonly property bool showingFeatured: featuredLanding && !searchTerm
+    readonly property bool searching: searchTerm.length > 0
+    readonly property bool showingFeatured: !category && !searching
     readonly property bool showHero: showingFeatured && featured.length > 0
-    readonly property var matches: {
-        if (!searchTerm) return browseApps;
+    readonly property var results: {
+        if (!searching) {
+            if (category) return browseApps.filter(app => app.category === category);
+            return browseApps.filter(app => app.recommendedOrder > 0 && !app.featuredOrder)
+                .sort((a, b) => a.recommendedOrder - b.recommendedOrder);
+        }
         const namePrefixes = [];
         const packagePrefixes = [];
         const others = [];
@@ -49,21 +53,9 @@ SurfacePage {
         for (const app of browseApps) present.add(app.category);
         return oxygen.selection.categories.filter(category => present.has(category));
     }
-    function appsForCategory(name) {
-        if (name === null)
-            return browseApps.filter(app => app.recommendedOrder > 0 && !app.featuredOrder)
-                .sort((a, b) => a.recommendedOrder - b.recommendedOrder);
-        return name ? matches.filter(app => app.category === name) : matches;
-    }
     onCategoriesChanged: if (category && !categories.includes(category)) category = ""
 
-    function openFeatured() {
-        featuredLanding = true;
-        category = "";
-        query = "";
-    }
     function browseCategory(name) {
-        featuredLanding = false;
         category = name;
         query = "";
     }
@@ -117,10 +109,6 @@ SurfacePage {
                     implicitWidth: 24; implicitHeight: 25; horizontalPadding: 0; verticalPadding: 0
                     quiet: true; text: "×"; font.pixelSize: 18
                     Accessible.name: qsTr("Clear search")
-                Connections {
-                    target: root
-                    function onSearchRequested() { search.forceActiveFocus(Qt.ShortcutFocusReason); }
-                }
                     onClicked: { root.query = ""; search.forceActiveFocus(); }
                 }
                 Shortcut {
@@ -129,6 +117,10 @@ SurfacePage {
                     onActivated: { search.forceActiveFocus(Qt.ShortcutFocusReason); search.selectAll(); }
                 }
                 Keys.onEscapePressed: root.query = ""
+                Connections {
+                    target: root
+                    function onSearchRequested() { search.forceActiveFocus(Qt.ShortcutFocusReason); }
+                }
             }
             ActionButton {
                 objectName: "appsDeviceButton"
@@ -148,55 +140,33 @@ SurfacePage {
     viewport: Component {
         Item {
             id: viewportItem
-            Rectangle {
-                id: railSurface
+            BrowseCategories {
+                id: categoryRail
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                height: categoryRail.implicitHeight
-                color: Theme.paper
-                Rectangle {
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                    height: 1; color: Theme.divider
-                }
-                BrowseCategories {
-                    id: categoryRail
-                    anchors.fill: parent
-                    anchors.leftMargin: root.contentGutter; anchors.rightMargin: root.contentGutter
-                    categories: root.categories; selected: root.category
-                    featuredSelected: root.showingFeatured
-                    searching: !!root.searchTerm
-                    onFeaturedChosen: root.openFeatured()
-                    onChosen: category => root.browseCategory(category)
-                }
+                anchors.leftMargin: root.contentGutter; anchors.rightMargin: root.contentGutter
+                anchors.topMargin: 14
+                categories: root.categories; selected: root.category
+                searching: root.searching
+                onChosen: category => root.browseCategory(category)
             }
             GridView {
                 id: catalogue
                 readonly property int columnSpacing: 32
                 readonly property int minimumColumnWidth: 336
                 readonly property real recommendationWidth: Math.min(width, 880)
-                readonly property var requestedCategory: root.searchTerm ? "" : root.featuredLanding ? null : root.category
-                property var displayedCategory: null
-                readonly property bool featuredResults: displayedCategory === null
-                readonly property var results: root.appsForCategory(displayedCategory)
-                readonly property int columns: !featuredResults && width >= 2 * minimumColumnWidth + columnSpacing ? 2 : 1
+                readonly property int columns: !root.showingFeatured && width >= 2 * minimumColumnWidth + columnSpacing ? 2 : 1
                 property real resultsOpacity: 1
-                anchors.top: railSurface.bottom; anchors.bottom: parent.bottom
+                anchors.top: categoryRail.bottom; anchors.topMargin: 10; anchors.bottom: parent.bottom
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.leftMargin: root.contentGutter; anchors.rightMargin: root.contentGutter
                 clip: true; pixelAligned: true; boundsBehavior: Flickable.StopAtBounds
                 cellWidth: Math.max(1, Math.floor(width / columns))
-                cellHeight: Theme.appRowHeight
-                model: results.length
+                cellHeight: root.showingFeatured ? Theme.featuredAppRowHeight : Theme.appRowHeight
+                model: root.results.length
                 reuseItems: true
-                onRequestedCategoryChanged: {
-                    if (Theme.animate) categoryFade.restart();
-                    else displayedCategory = requestedCategory;
-                    Qt.callLater(showBeginning);
-                }
-                SequentialAnimation {
-                    id: categoryFade
-                    NumberAnimation { target: catalogue; property: "resultsOpacity"; to: 0; duration: 70; easing.type: Easing.InQuad }
-                    ScriptAction { script: catalogue.displayedCategory = catalogue.requestedCategory }
-                    NumberAnimation { target: catalogue; property: "resultsOpacity"; to: 1; duration: 135; easing.type: Easing.OutCubic }
+                NumberAnimation on resultsOpacity {
+                    id: revealResults
+                    running: false; from: 0.45; to: 1; duration: 155; easing.type: Easing.OutCubic
                 }
                 function showBeginning() {
                     const headerColumn = headerItem as Column;
@@ -207,14 +177,14 @@ SurfacePage {
                 Component.onCompleted: Qt.callLater(showBeginning)
                 ScrollBar.vertical: ScrollBar {
                     parent: viewportItem
-                    anchors.top: parent.top; anchors.topMargin: railSurface.height
+                    anchors.top: parent.top; anchors.topMargin: catalogue.y
                     anchors.bottom: parent.bottom; anchors.right: parent.right
                     policy: ScrollBar.AsNeeded
                 }
                 header: Column {
                     id: gridHeader
                     width: catalogue.width
-                    topPadding: 16; bottomPadding: 6; spacing: 12
+                    topPadding: 4; bottomPadding: 6; spacing: 18
                     Item {
                         id: heroSlot
                         width: parent.width
@@ -239,35 +209,26 @@ SurfacePage {
                         }
                     }
                     RowLayout {
-                        visible: !catalogue.featuredResults || catalogue.results.length > 0
-                        width: catalogue.featuredResults ? catalogue.recommendationWidth : parent.width
+                        visible: !root.showingFeatured || root.results.length > 0
+                        width: parent.width
                         height: Math.max(32, implicitHeight); spacing: 10
                         opacity: catalogue.resultsOpacity
                         Text {
                             Layout.minimumWidth: 0
-                            text: catalogue.featuredResults ? qsTr("Recommended apps")
-                                : root.searchTerm ? qsTr("Search results") : catalogue.displayedCategory || qsTranslate("BrowseCategories", "All apps")
+                            text: root.searching ? qsTr("Search results")
+                                : root.category || qsTr("Recommended apps")
                             textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.ink
                             font.family: Theme.display; font.pixelSize: Theme.sectionSize
                             font.weight: Font.DemiBold; font.letterSpacing: -0.35
                             Accessible.role: Accessible.Heading
                         }
                         Text {
-                            visible: !catalogue.featuredResults
-                            text: catalogue.results.length.toLocaleString(Qt.locale(), "f", 0)
+                            visible: !root.showingFeatured
+                            text: root.results.length.toLocaleString(Qt.locale(), "f", 0)
                             font.family: Theme.body; font.pixelSize: Theme.captionSize; color: Theme.secondary
                             Accessible.name: qsTr("%1 packages").arg(text)
                         }
                         Item { Layout.fillWidth: true }
-                        ActionButton {
-                            objectName: "viewAllApps"
-                            visible: catalogue.featuredResults
-                            text: qsTr("View all apps"); quiet: true; implicitHeight: 32
-                            onClicked: {
-                                if (keyboardActivation) categoryRail.focusChoice(1);
-                                root.browseCategory("");
-                            }
-                        }
                     }
                     RowLayout {
                         visible: oxygen.selection.catalogLoading || !!oxygen.selection.catalogError
@@ -289,11 +250,11 @@ SurfacePage {
                         }
                     }
                     Text {
-                        visible: !catalogue.results.length && !oxygen.selection.catalogLoading
-                            && (!catalogue.featuredResults || !root.showHero)
+                        visible: !root.results.length && !oxygen.selection.catalogLoading
+                            && !root.showHero
                             && (root.apps.length > 0 || !oxygen.selection.catalogError)
                         width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                        text: catalogue.featuredResults && root.browseApps.length ? qsTr("No featured apps available.")
+                        text: root.showingFeatured && root.browseApps.length ? qsTr("No featured apps available.")
                             : root.searchTerm ? qsTr("No packages match “%1”.").arg(root.query.trim())
                             : qsTr("No packages available.")
                         color: Theme.secondary; font.family: Theme.body; font.pixelSize: Theme.bodySize
@@ -308,14 +269,15 @@ SurfacePage {
                     AppRow {
                         id: row
                         x: catalogue.columns === 2 && cell.index % 2 ? catalogue.columnSpacing / 2 : 0
-                        width: catalogue.featuredResults ? catalogue.recommendationWidth
+                        width: root.showingFeatured ? catalogue.recommendationWidth
                             : cell.width - (catalogue.columns === 2 ? catalogue.columnSpacing / 2 : 0)
                         height: parent.height
-                        app: catalogue.results[cell.index]
+                        app: root.results[cell.index]
+                        prominent: root.showingFeatured
                         selected: !!app && root.selectedIds.has(app.id)
                         busy: root.busy; showPlatforms: !root.platform
-                        mixedCategories: !catalogue.displayedCategory
-                        showDivider: cell.index + catalogue.columns < catalogue.results.length
+                        mixedCategories: root.searching || root.showingFeatured
+                        showDivider: cell.index + catalogue.columns < root.results.length
                         onFocusEntered: catalogue.positionViewAtIndex(cell.index, GridView.Contain)
                         onShowDetails: root.showDetails(row.app)
                         onSelectApp: root.selectApp(row.app)
@@ -323,6 +285,10 @@ SurfacePage {
                 }
                 Connections {
                     target: root
+                    function onCategoryChanged() {
+                        if (Theme.animate) revealResults.restart();
+                        Qt.callLater(catalogue.showBeginning);
+                    }
                     function onShowHeroChanged() { Qt.callLater(catalogue.showBeginning); }
                     function onSearchTermChanged() { Qt.callLater(catalogue.showBeginning); }
                 }
