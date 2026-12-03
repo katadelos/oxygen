@@ -76,6 +76,10 @@
         <translation>Öffne Oxygen in deiner Kindle-Bibliothek, um die Geräteverwaltung zu verbinden.</translation>
     </message>
     <message>
+        <source>%1 is not available in this Kindle’s package feed.</source>
+        <translation>%1 ist in der Paketquelle dieses Kindle nicht verfügbar.</translation>
+    </message>
+    <message>
         <source>This Kindle is already paired. Install apps from device management.</source>
         <translation>Dieser Kindle ist bereits gekoppelt. Installiere Apps über die Geräteverwaltung.</translation>
     </message>
@@ -160,10 +164,6 @@
         <translation>Verbinde deinen gekoppelten Kindle erneut, bevor du Apps entfernst.</translation>
     </message>
     <message>
-        <source>This app is not in the Oxygen catalogue.</source>
-        <translation>Diese App ist nicht im Oxygen-Katalog enthalten.</translation>
-    </message>
-    <message>
         <source>Reconnect your paired Kindle before disconnecting management.</source>
         <translation>Verbinde deinen gekoppelten Kindle erneut, bevor du die Verwaltung trennst.</translation>
     </message>
@@ -244,6 +244,10 @@
         <translation>Die installierten Pakete konnten nicht aufgelistet werden: %1</translation>
     </message>
     <message>
+        <source>The Kindle’s installed package database is invalid.</source>
+        <translation>Die Datenbank der installierten Pakete auf dem Kindle ist ungültig.</translation>
+    </message>
+    <message>
         <source>Could not inspect KOReader: %1</source>
         <translation>KOReader konnte nicht überprüft werden: %1</translation>
     </message>
@@ -254,6 +258,14 @@
     <message>
         <source>Package installation failed: %1</source>
         <translation>Die Paketinstallation ist fehlgeschlagen: %1</translation>
+    </message>
+    <message>
+        <source>This package cannot be removed from the Kindle.</source>
+        <translation>Dieses Paket kann nicht vom Kindle entfernt werden.</translation>
+    </message>
+    <message>
+        <source>%1 is required by %2.</source>
+        <translation>%1 wird von %2 benötigt.</translation>
     </message>
     <message>
         <source>Package removal failed: %1</source>
@@ -315,8 +327,124 @@
         <translation>Für diesen Kindle nicht verfügbar.</translation>
     </message>
     <message>
+        <source>Apply XSLT stylesheets to XML documents.</source>
+        <translation>Wende XSLT-Stylesheets auf XML-Dokumente an.</translation>
+    </message>
+    <message>
+        <source>Apply substitutions and other edits to a stream of text.</source>
+        <translation>Ersetze oder bearbeite Text in einem Datenstrom.</translation>
+    </message>
+    <message>
+        <source>Benchmark shell commands and compare their execution times.</source>
+        <translation>Miss und vergleiche die Laufzeiten von Shellbefehlen.</translation>
+    </message>
+    <message>
+        <source>Browse package information and manage installed software from the terminal.</source>
+        <translation>Sieh dir Paketinformationen an und verwalte installierte Software im Terminal.</translation>
+    </message>
+    <message>
         <source>Browse packages, install apps and manage your Kindle on the device.</source>
         <translation>Pakete durchsuchen, Apps installieren und deinen Kindle direkt auf dem Gerät verwalten.</translation>
+    </message>
+    <message>
+        <source>Browse remote servers and transfer files with FTP or SFTP.</source>
+        <translation>Durchsuche entfernte Server und übertrage Dateien mit FTP oder SFTP.</translation>
+    </message>
+    <message>
+        <source>Build Qt interfaces in Python and compile Qt Designer forms.</source>
+        <translation>Erstelle Qt-Oberflächen in Python und kompiliere Formulare aus Qt Designer.</translation>
+    </message>
+    <message>
+        <source>Build and package Python projects.</source>
+        <translation>Erstelle und paketiere Python-Projekte.</translation>
+    </message>
+    <message>
+        <source>Build web applications in Python and run the Flask development server.</source>
+        <translation>Erstelle Webanwendungen in Python und starte den Flask-Entwicklungsserver.</translation>
+    </message>
+    <message>
+        <source>Calculate and verify file checksums with xxhsum.</source>
+        <translation>Berechne und prüfe Datei-Prüfsummen mit xxhsum.</translation>
+    </message>
+    <message>
+        <source>Capture network traffic and inspect packet headers.</source>
+        <translation>Zeichne Netzwerkverkehr auf und untersuche Paketheader.</translation>
+    </message>
+    <message>
+        <source>Check JSON documents against a JSON Schema.</source>
+        <translation>Prüfe JSON-Dokumente anhand eines JSON-Schemas.</translation>
+    </message>
+    <message>
+        <source>Check YAML files for syntax errors and formatting issues.</source>
+        <translation>Prüfe YAML-Dateien auf Syntax- und Formatierungsfehler.</translation>
+    </message>
+    <message>
+        <source>Check native programs for memory errors and leaks.</source>
+        <translation>Prüfe native Programme auf Speicherfehler und Speicherlecks.</translation>
+    </message>
+    <message>
+        <source>Compare files and directories with diff and cmp.</source>
+        <translation>Vergleiche Dateien und Verzeichnisse mit diff und cmp.</translation>
+    </message>
+    <message>
+        <source>Compress and decompress .bz2 files.</source>
+        <translation>Komprimiere und entpacke .bz2-Dateien.</translation>
+    </message>
+    <message>
+        <source>Compress and decompress .xz and .lzma files.</source>
+        <translation>Komprimiere und entpacke Dateien im .xz- und .lzma-Format.</translation>
+    </message>
+    <message>
+        <source>Compress and decompress .zst files with zstd.</source>
+        <translation>Komprimiere und entpacke .zst-Dateien mit zstd.</translation>
+    </message>
+    <message>
+        <source>Compress and decompress Brotli files from the command line.</source>
+        <translation>Komprimiere und entpacke Brotli-Dateien über die Befehlszeile.</translation>
+    </message>
+    <message>
+        <source>Compress and decompress files using LZ4.</source>
+        <translation>Komprimiere und entpacke Dateien mit LZ4.</translation>
+    </message>
+    <message>
+        <source>Compress files as .gz archives and decompress them with gunzip.</source>
+        <translation>Komprimiere Dateien im .gz-Format und entpacke sie mit gunzip.</translation>
+    </message>
+    <message>
+        <source>Compress gzip files using multiple processor cores.</source>
+        <translation>Komprimiere Dateien im gzip-Format mit mehreren Prozessorkernen.</translation>
+    </message>
+    <message>
+        <source>Connect over SSH and transfer files with scp or SFTP.</source>
+        <translation>Stelle SSH-Verbindungen her und übertrage Dateien mit scp oder SFTP.</translation>
+    </message>
+    <message>
+        <source>Connect to a VPN with an OpenVPN configuration.</source>
+        <translation>Stelle mit einer OpenVPN-Konfiguration eine VPN-Verbindung her.</translation>
+    </message>
+    <message>
+        <source>Connect to a WebSocket server from Python or the wsdump command.</source>
+        <translation>Verbinde dich mit einem WebSocket-Server über Python oder den Befehl wsdump.</translation>
+    </message>
+    <message>
+        <source>Connect your Kindle to other devices on your Tailscale network.</source>
+        <translation>Verbinde deinen Kindle mit anderen Geräten in deinem Tailscale-Netzwerk.</translation>
+    </message>
+    <message>
+        <source>Convert XML documents to JSON from the terminal or Python.</source>
+        <translation>Konvertiere XML-Dokumente im Terminal oder mit Python in JSON.</translation>
+    </message>
+    <message>
+        <source>Convert, resize and combine images from the command line.</source>
+        <translation>Konvertiere und kombiniere Bilder oder ändere ihre Größe über die Befehlszeile.</translation>
+    </message>
+    <message>
+        <source>Create and extract archives with the libarchive command-line tools.</source>
+        <translation>Erstelle und entpacke Archive mit den Befehlszeilenwerkzeugen von libarchive.</translation>
+    </message>
+    <message>
+        <source>Create, query and inspect SQLite databases from the terminal.</source>
+        <translation>Erstelle, durchsuche und untersuche SQLite-Datenbanken im Terminal.</translation>
     </message>
     <message>
         <source>Customisation</source>
@@ -327,44 +455,437 @@
         <translation>Passe die Kindle-Oberfläche mit Erweiterungen und Verknüpfungen an.</translation>
     </message>
     <message>
+        <source>Detect a text file’s character encoding with chardetect.</source>
+        <translation>Ermittle die Zeichenkodierung einer Textdatei mit chardetect.</translation>
+    </message>
+    <message>
+        <source>Development</source>
+        <translation>Entwicklung</translation>
+    </message>
+    <message>
         <source>Device tools</source>
         <translation>Gerätewerkzeuge</translation>
+    </message>
+    <message>
+        <source>Display your TRMNL dashboards and images on your Kindle.</source>
+        <translation>Zeige deine TRMNL-Dashboards und Bilder auf deinem Kindle an.</translation>
+    </message>
+    <message>
+        <source>Download files and make HTTP requests from the terminal.</source>
+        <translation>Lade Dateien herunter und sende HTTP-Anfragen im Terminal.</translation>
+    </message>
+    <message>
+        <source>Draw text and images directly to the e-ink screen.</source>
+        <translation>Zeige Text und Bilder direkt auf dem E-Ink-Display an.</translation>
+    </message>
+    <message>
+        <source>Edit text and source code with a keyboard-driven terminal editor.</source>
+        <translation>Bearbeite Text und Quellcode mit einem per Tastatur bedienbaren Terminaleditor.</translation>
     </message>
     <message>
         <source>Edit text files in a terminal. Open it through kTerm or SSH.</source>
         <translation>Bearbeite Textdateien im Terminal. Öffne es über kTerm oder SSH.</translation>
     </message>
     <message>
+        <source>Extract cover images from Mobipocket and Kindle books.</source>
+        <translation>Extrahiere Titelbilder aus Mobipocket- und Kindle-Büchern.</translation>
+    </message>
+    <message>
+        <source>Filter records, select fields and generate reports from text files.</source>
+        <translation>Filtere Datensätze, wähle Felder aus und erstelle Berichte aus Textdateien.</translation>
+    </message>
+    <message>
+        <source>Filter, query and transform JSON on the command line.</source>
+        <translation>Filtere, durchsuche und transformiere JSON-Daten über die Befehlszeile.</translation>
+    </message>
+    <message>
+        <source>Find files by name, date or size and run commands on the results.</source>
+        <translation>Suche Dateien nach Name, Datum oder Größe und führe Befehle für die Treffer aus.</translation>
+    </message>
+    <message>
+        <source>Find lines matching a word or regular expression.</source>
+        <translation>Suche Zeilen, die einem Wort oder einem regulären Ausdruck entsprechen.</translation>
+    </message>
+    <message>
+        <source>Find which processes have a file or network socket open.</source>
+        <translation>Ermittle, welche Prozesse eine Datei oder einen Netzwerk-Socket geöffnet haben.</translation>
+    </message>
+    <message>
+        <source>Highlight source code for the terminal or for HTML output.</source>
+        <translation>Hebe Quellcode im Terminal oder in der HTML-Ausgabe farblich hervor.</translation>
+    </message>
+    <message>
+        <source>Identify file formats from their contents.</source>
+        <translation>Erkenne Dateiformate anhand ihres Inhalts.</translation>
+    </message>
+    <message>
+        <source>Inspect Bluetooth devices and manage connections with BlueZ.</source>
+        <translation>Untersuche Bluetooth-Geräte und verwalte Verbindungen mit BlueZ.</translation>
+    </message>
+    <message>
+        <source>Inspect ELF binaries and DWARF debugging information from Python.</source>
+        <translation>Untersuche ELF-Binärdateien und DWARF-Debuginformationen mit Python.</translation>
+    </message>
+    <message>
+        <source>Inspect I²C buses and communicate with connected devices.</source>
+        <translation>Untersuche I²C-Busse und kommuniziere mit den angeschlossenen Geräten.</translation>
+    </message>
+    <message>
+        <source>Inspect Mobipocket books and their metadata with mobitool and mobimeta.</source>
+        <translation>Untersuche Mobipocket-Bücher und ihre Metadaten mit mobitool und mobimeta.</translation>
+    </message>
+    <message>
+        <source>Inspect and control reader hardware from the terminal or Python.</source>
+        <translation>Untersuche und steuere die Hardware des E-Readers über das Terminal oder mit Python.</translation>
+    </message>
+    <message>
+        <source>Inspect certificates and test TLS connections with the openssl command.</source>
+        <translation>Prüfe Zertifikate und teste TLS-Verbindungen mit dem Befehl openssl.</translation>
+    </message>
+    <message>
+        <source>Inspect object files, symbols and assembly with GNU binary tools.</source>
+        <translation>Untersuche Objektdateien, Symbole und Assemblercode mit den GNU-Binärwerkzeugen.</translation>
+    </message>
+    <message>
         <source>Inspect running processes and memory use through kTerm or SSH.</source>
         <translation>Prüfe laufende Prozesse und die Speichernutzung über kTerm oder SSH.</translation>
+    </message>
+    <message>
+        <source>Inspect, convert and subset OpenType and TrueType fonts.</source>
+        <translation>Untersuche und konvertiere OpenType- und TrueType-Schriften oder erstelle Teilmengen ihrer Zeichen.</translation>
+    </message>
+    <message>
+        <source>Inspect, unpack and create Kindle update packages.</source>
+        <translation>Untersuche, entpacke und erstelle Updatepakete für den Kindle.</translation>
+    </message>
+    <message>
+        <source>Install and manage Python packages from the command line.</source>
+        <translation>Installiere und verwalte Python-Pakete über die Befehlszeile.</translation>
+    </message>
+    <message>
+        <source>Keep a remote terminal usable when Wi-Fi connections drop or change.</source>
+        <translation>Nutze dein entferntes Terminal auch nach einer WLAN-Unterbrechung oder einem Netzwechsel weiter.</translation>
     </message>
     <message>
         <source>Keep terminal sessions running and return to them through SSH.</source>
         <translation>Lass Terminalsitzungen weiterlaufen und greife später über SSH wieder darauf zu.</translation>
     </message>
     <message>
+        <source>Launch QML interfaces and run Qt Quick tests on the device.</source>
+        <translation>Starte QML-Oberflächen und führe Qt-Quick-Tests auf dem Gerät aus.</translation>
+    </message>
+    <message>
         <source>Launch your KUAL extensions from a touch-friendly menu.</source>
         <translation>Starte deine KUAL-Erweiterungen über ein Menü für den Touchscreen.</translation>
+    </message>
+    <message>
+        <source>List and extract files from ZIP archives.</source>
+        <translation>Liste die Dateien in ZIP-Archiven auf und entpacke sie.</translation>
+    </message>
+    <message>
+        <source>List files and folders as a directory tree.</source>
+        <translation>Zeige Dateien und Ordner als Verzeichnisbaum an.</translation>
+    </message>
+    <message>
+        <source>Manage SSH access over USB or Wi-Fi from K2.</source>
+        <translation>Verwalte in K2 den SSH-Zugriff über USB oder WLAN.</translation>
+    </message>
+    <message>
+        <source>Manage Supernet SSH access from the Kindle interface using KPP Mods.</source>
+        <translation>Verwalte den SSH-Zugriff von Supernet mit KPP Mods über die Kindle-Oberfläche.</translation>
+    </message>
+    <message>
+        <source>Manage files and process text with tools including ls, cp and sort.</source>
+        <translation>Verwalte Dateien und verarbeite Text mit Werkzeugen wie ls, cp und sort.</translation>
+    </message>
+    <message>
+        <source>Mount remote folders locally over SFTP.</source>
+        <translation>Binde entfernte Ordner über SFTP lokal ein.</translation>
+    </message>
+    <message>
+        <source>Networking</source>
+        <translation>Netzwerk</translation>
     </message>
     <message>
         <source>Open DRM-free EPUB books in the Kindle’s own reader.</source>
         <translation>Öffne EPUB-Bücher ohne DRM im integrierten Kindle-Reader.</translation>
     </message>
     <message>
+        <source>Open KOReader from a shortcut in the Kindle search bar.</source>
+        <translation>Öffne KOReader mit einem Kurzbefehl in der Suchleiste des Kindle.</translation>
+    </message>
+    <message>
+        <source>Open an interactive terminal on a serial port.</source>
+        <translation>Öffne ein interaktives Terminal an einer seriellen Schnittstelle.</translation>
+    </message>
+    <message>
+        <source>Open serial connections from Python or the miniterm console.</source>
+        <translation>Öffne serielle Verbindungen mit Python oder der miniterm-Konsole.</translation>
+    </message>
+    <message>
+        <source>Open, edit and convert images from Python.</source>
+        <translation>Öffne, bearbeite und konvertiere Bilder mit Python.</translation>
+    </message>
+    <message>
+        <source>Packages</source>
+        <translation>Pakete</translation>
+    </message>
+    <message>
+        <source>Page through long text files and search their contents.</source>
+        <translation>Blättere durch lange Textdateien und durchsuche ihren Inhalt.</translation>
+    </message>
+    <message>
+        <source>Parse, validate and format XML files.</source>
+        <translation>Analysiere, validiere und formatiere XML-Dateien.</translation>
+    </message>
+    <message>
+        <source>Programming languages</source>
+        <translation>Programmiersprachen</translation>
+    </message>
+    <message>
+        <source>Query and extract values from JSON with JMESPath expressions.</source>
+        <translation>Durchsuche JSON-Daten mit JMESPath-Ausdrücken und extrahiere Werte.</translation>
+    </message>
+    <message>
         <source>Read EPUB, PDF and more with a reader made for e-ink.</source>
         <translation>Lies EPUB, PDF und mehr mit einer für E-Ink entwickelten Lese-App.</translation>
+    </message>
+    <message>
+        <source>Read and write data on TCP or UDP connections.</source>
+        <translation>Lies und schreibe Daten über TCP- oder UDP-Verbindungen.</translation>
     </message>
     <message>
         <source>Reading</source>
         <translation>Lesen</translation>
     </message>
     <message>
+        <source>Relay data between sockets, serial ports and files.</source>
+        <translation>Leite Daten zwischen Sockets, seriellen Schnittstellen und Dateien weiter.</translation>
+    </message>
+    <message>
+        <source>Run Python WSGI web applications with the Gunicorn HTTP server.</source>
+        <translation>Betreibe Python-WSGI-Webanwendungen mit dem HTTP-Server Gunicorn.</translation>
+    </message>
+    <message>
+        <source>Run Python scripts or open an interactive Python prompt on your Kindle.</source>
+        <translation>Führe Python-Skripte aus oder öffne eine interaktive Python-Konsole auf deinem Kindle.</translation>
+    </message>
+    <message>
+        <source>Run Python scripts with a compact interpreter on your Kindle.</source>
+        <translation>Führe Python-Skripte mit einem kompakten Interpreter auf deinem Kindle aus.</translation>
+    </message>
+    <message>
+        <source>Run Ruby scripts on your Kindle.</source>
+        <translation>Führe Ruby-Skripte auf deinem Kindle aus.</translation>
+    </message>
+    <message>
+        <source>Run a lightweight SSH server on your Kindle.</source>
+        <translation>Betreibe einen schlanken SSH-Server auf deinem Kindle.</translation>
+    </message>
+    <message>
+        <source>Run shell scripts and work at an interactive Bash prompt.</source>
+        <translation>Führe Shellskripte aus und arbeite in einer interaktiven Bash-Sitzung.</translation>
+    </message>
+    <message>
+        <source>Save a PNG screenshot of the Kindle framebuffer.</source>
+        <translation>Speichere den Inhalt des Kindle-Framebuffers als PNG-Bild.</translation>
+    </message>
+    <message>
+        <source>Search files for matching text with the rg command.</source>
+        <translation>Durchsuche Dateien mit dem Befehl rg nach passenden Textstellen.</translation>
+    </message>
+    <message>
+        <source>Search source trees for matching code with the ag command.</source>
+        <translation>Durchsuche Quellcodeverzeichnisse mit dem Befehl ag nach passendem Code.</translation>
+    </message>
+    <message>
+        <source>See the progress and speed of data moving through a shell pipeline.</source>
+        <translation>Zeige Fortschritt und Geschwindigkeit der Datenübertragung in einer Shell-Pipeline an.</translation>
+    </message>
+    <message>
+        <source>Send HTTP requests and inspect responses from the command line.</source>
+        <translation>Sende HTTP-Anfragen und untersuche die Antworten über die Befehlszeile.</translation>
+    </message>
+    <message>
+        <source>Send synchronous or asynchronous HTTP requests from Python.</source>
+        <translation>Sende synchrone oder asynchrone HTTP-Anfragen mit Python.</translation>
+    </message>
+    <message>
+        <source>Serve HTTP content or forward requests to another server.</source>
+        <translation>Stelle Inhalte über HTTP bereit oder leite Anfragen an einen anderen Server weiter.</translation>
+    </message>
+    <message>
+        <source>Serve Python ASGI applications over HTTP.</source>
+        <translation>Stelle Python-ASGI-Anwendungen über HTTP bereit.</translation>
+    </message>
+    <message>
+        <source>Set breakpoints and inspect native programs in the GNU debugger.</source>
+        <translation>Setze Haltepunkte und untersuche native Programme mit dem GNU Debugger.</translation>
+    </message>
+    <message>
+        <source>Show hardware and operating system information in the terminal.</source>
+        <translation>Zeige Informationen zu Hardware und Betriebssystem im Terminal an.</translation>
+    </message>
+    <message>
+        <source>Synchronise files and folders locally or over SSH.</source>
+        <translation>Synchronisiere Dateien und Ordner lokal oder über SSH.</translation>
+    </message>
+    <message>
         <source>Terminal tools</source>
         <translation>Terminalwerkzeuge</translation>
     </message>
     <message>
+        <source>Trace calls from a program to shared libraries.</source>
+        <translation>Verfolge die Aufrufe eines Programms an gemeinsam genutzte Bibliotheken.</translation>
+    </message>
+    <message>
+        <source>Trace system calls and signals while a program runs.</source>
+        <translation>Verfolge Systemaufrufe und Signale während der Programmausführung.</translation>
+    </message>
+    <message>
+        <source>Track changes to files and work with Git repositories on your Kindle.</source>
+        <translation>Verfolge Dateiänderungen und arbeite mit Git-Repositories auf deinem Kindle.</translation>
+    </message>
+    <message>
         <source>Use a terminal on your Kindle with an on-screen keyboard.</source>
         <translation>Nutze ein Terminal mit Bildschirmtastatur auf deinem Kindle.</translation>
+    </message>
+    <message>
+        <source>Utilities</source>
+        <translation>Dienstprogramme</translation>
+    </message>
+    <message>
+        <source>Watch for files being created, changed or removed.</source>
+        <translation>Beobachte, wann Dateien erstellt, geändert oder gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>Watch the events produced by touchscreens, buttons and other input devices.</source>
+        <translation>Verfolge die Ereignisse von Touchscreens, Tasten und anderen Eingabegeräten.</translation>
+    </message>
+    <message>
+        <source>Work with arrays and numerical calculations in Python.</source>
+        <translation>Arbeite mit Arrays und führe numerische Berechnungen in Python durch.</translation>
+    </message>
+    <message>
+        <source>The app catalogue URL is invalid.</source>
+        <translation>Die URL des App-Katalogs ist ungültig.</translation>
+    </message>
+    <message>
+        <source>Could not load the app catalogue.</source>
+        <translation>Der App-Katalog konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>The app catalogue contains invalid data.</source>
+        <translation>Der App-Katalog enthält ungültige Daten.</translation>
+    </message>
+</context>
+<context>
+    <name>AppDetails</name>
+    <message>
+        <source>Package</source>
+        <translation>Paket</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <source>Kindle platforms</source>
+        <translation>Kindle-Plattformen</translation>
+    </message>
+    <message>
+        <source>Required by the Kindle system</source>
+        <translation>Für das Kindle-System erforderlich</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <source>Required by</source>
+        <translation>Benötigt von</translation>
+    </message>
+    <message>
+        <source>Installed on your Kindle.</source>
+        <translation>Auf deinem Kindle installiert.</translation>
+    </message>
+    <message>
+        <source>Compatible with your Kindle (%1).</source>
+        <translation>Mit deinem Kindle kompatibel (%1).</translation>
+    </message>
+    <message>
+        <source>Choose your model and firmware to check compatibility.</source>
+        <translation>Wähle dein Modell und die Firmwareversion, um die Kompatibilität zu prüfen.</translation>
+    </message>
+    <message>
+        <source>Connect a Kindle to check compatibility.</source>
+        <translation>Verbinde einen Kindle, um die Kompatibilität zu prüfen.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Uninstall</source>
+        <translation>Deinstallieren</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Abwählen</translation>
+    </message>
+    <message>
+        <source>Select for installation</source>
+        <translation>Zur Installation auswählen</translation>
+    </message>
+</context>
+<context>
+    <name>AppFeeds</name>
+    <message>
+        <source>The package feed address must be an HTTP or HTTPS directory.</source>
+        <translation>Die Adresse der Paketquelle muss auf ein HTTP- oder HTTPS-Verzeichnis verweisen.</translation>
+    </message>
+    <message>
+        <source>Could not refresh package indexes for %1.</source>
+        <translation>Die Paketindizes für %1 konnten nicht aktualisiert werden.</translation>
+    </message>
+    <message>
+        <source>Showing saved packages for %1.</source>
+        <translation>Die gespeicherte Paketliste für %1 wird angezeigt.</translation>
+    </message>
+</context>
+<context>
+    <name>AppRow</name>
+    <message>
+        <source>Details for %1</source>
+        <translation>Details zu %1</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Ausgewählt</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>Auswählen</translation>
+    </message>
+    <message>
+        <source>Deselect %1</source>
+        <translation>%1 abwählen</translation>
+    </message>
+    <message>
+        <source>Select %1 for installation</source>
+        <translation>%1 zur Installation auswählen</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installiert</translation>
+    </message>
+    <message>
+        <source>Availability unknown</source>
+        <translation>Verfügbarkeit unbekannt</translation>
     </message>
 </context>
 <context>
@@ -424,6 +945,10 @@
         <source>Automatic</source>
         <translation>Automatisch</translation>
     </message>
+    <message>
+        <source>Loading device compatibility…</source>
+        <translation>Kompatibilitätsdaten werden geladen…</translation>
+    </message>
 </context>
 <context>
     <name>ArtifactService</name>
@@ -457,6 +982,25 @@
     <message>
         <source>A setup package did not match the package feed.</source>
         <translation>Ein Einrichtungspaket stimmt nicht mit der Paketquelle überein.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowseCategories</name>
+    <message>
+        <source>All apps</source>
+        <translation>Alle Apps</translation>
+    </message>
+    <message>
+        <source>Featured</source>
+        <translation>Empfohlen</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Mehr</translation>
+    </message>
+    <message>
+        <source>More categories</source>
+        <translation>Weitere Kategorien</translation>
     </message>
 </context>
 <context>
@@ -510,17 +1054,6 @@
     <message>
         <source>Could not download the catalogs. Check your internet connection and try again.</source>
         <translation>Die Kataloge konnten nicht heruntergeladen werden. Prüfe deine Internetverbindung und versuche es erneut.</translation>
-    </message>
-</context>
-<context>
-    <name>CatalogWindow</name>
-    <message>
-        <source>Loading catalogs…</source>
-        <translation>Kataloge werden geladen…</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Erneut versuchen</translation>
     </message>
 </context>
 <context>
@@ -888,6 +1421,41 @@
     </message>
 </context>
 <context>
+    <name>FeaturedApp</name>
+    <message>
+        <source>Featured apps</source>
+        <translation>Vorgestellte Apps</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Ausgewählt</translation>
+    </message>
+    <message>
+        <source>Select app</source>
+        <translation>App auswählen</translation>
+    </message>
+    <message>
+        <source>Deselect %1</source>
+        <translation>%1 abwählen</translation>
+    </message>
+    <message>
+        <source>Select %1 for installation</source>
+        <translation>%1 zur Installation auswählen</translation>
+    </message>
+    <message>
+        <source>View details</source>
+        <translation>Details anzeigen</translation>
+    </message>
+    <message>
+        <source>Details for %1</source>
+        <translation>Details zu %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>%1 anzeigen</translation>
+    </message>
+</context>
+<context>
     <name>FilesystemAccess</name>
     <message>
         <source>A storage folder is unavailable or contains a symbolic link.</source>
@@ -1130,6 +1698,26 @@
         <translation>Dein Kindle</translation>
     </message>
     <message>
+        <source>Review selection</source>
+        <translation>Auswahl prüfen</translation>
+    </message>
+    <message>
+        <source>Manage apps</source>
+        <translation>Apps verwalten</translation>
+    </message>
+    <message>
+        <source>Device setup</source>
+        <translation>Gerät einrichten</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Loading device details…</source>
+        <translation>Gerätedetails werden geladen…</translation>
+    </message>
+    <message>
         <source>Connect your Kindle</source>
         <translation>Verbinde deinen Kindle</translation>
     </message>
@@ -1190,16 +1778,56 @@
         <translation>Einrichten und installieren</translation>
     </message>
     <message>
-        <source>Installed</source>
-        <translation>Installiert</translation>
-    </message>
-    <message>
         <source>Uninstall</source>
         <translation>Deinstallieren</translation>
     </message>
     <message>
-        <source>Uninstall %1</source>
-        <translation>%1 deinstallieren</translation>
+        <source>Search apps</source>
+        <translation>Apps suchen</translation>
+    </message>
+    <message>
+        <source>Search apps and packages</source>
+        <translation>Apps und Pakete suchen</translation>
+    </message>
+    <message>
+        <source>Clear search</source>
+        <translation>Suche löschen</translation>
+    </message>
+    <message>
+        <source>Review (%1)</source>
+        <translation>Auswahl prüfen (%1)</translation>
+    </message>
+    <message>
+        <source>Recommended apps</source>
+        <translation>Empfohlene Apps</translation>
+    </message>
+    <message>
+        <source>Search results</source>
+        <translation>Suchergebnisse</translation>
+    </message>
+    <message>
+        <source>%1 packages</source>
+        <translation>%1 Pakete</translation>
+    </message>
+    <message>
+        <source>View all apps</source>
+        <translation>Alle Apps anzeigen</translation>
+    </message>
+    <message>
+        <source>Loading package feeds…</source>
+        <translation>Paketquellen werden geladen…</translation>
+    </message>
+    <message>
+        <source>No featured apps available.</source>
+        <translation>Keine empfohlenen Apps verfügbar.</translation>
+    </message>
+    <message>
+        <source>No packages match “%1”.</source>
+        <translation>Keine Pakete für „%1“ gefunden.</translation>
+    </message>
+    <message>
+        <source>No packages available.</source>
+        <translation>Keine Pakete verfügbar.</translation>
     </message>
     <message>
         <source>Uninstall %1?</source>
@@ -1240,6 +1868,10 @@
     <message>
         <source>Check the full firmware version in your Kindle’s Device Info.</source>
         <translation>Prüfe die vollständige Firmware-Version in der Geräteinfo deines Kindle.</translation>
+    </message>
+    <message>
+        <source>Selected apps</source>
+        <translation>Ausgewählte Apps</translation>
     </message>
     <message>
         <source>Manage storage</source>
@@ -1598,6 +2230,21 @@
     </message>
 </context>
 <context>
+    <name>OpkgIndex</name>
+    <message>
+        <source>The package index contains an invalid record.</source>
+        <translation>Der Paketindex enthält einen ungültigen Eintrag.</translation>
+    </message>
+    <message>
+        <source>The package index exceeded its size limit.</source>
+        <translation>Der Paketindex überschreitet die zulässige Größe.</translation>
+    </message>
+    <message>
+        <source>Could not download the package index: %1</source>
+        <translation>Der Paketindex konnte nicht heruntergeladen werden: %1</translation>
+    </message>
+</context>
+<context>
     <name>PackageMirror</name>
     <message>
         <source>The app catalogue contains an invalid download.</source>
@@ -1622,14 +2269,6 @@
     <message>
         <source>Refreshing the app catalogue…</source>
         <translation>App-Katalog wird aktualisiert…</translation>
-    </message>
-    <message>
-        <source>The app catalogue exceeded its size limit.</source>
-        <translation>Der App-Katalog hat seine Größenbegrenzung überschritten.</translation>
-    </message>
-    <message>
-        <source>Could not download apps: %1</source>
-        <translation>Apps konnten nicht heruntergeladen werden: %1</translation>
     </message>
     <message>
         <source>Could not serve the package feed over USB: %1</source>
@@ -1843,6 +2482,21 @@
     <message>
         <source>Your Kindle will restart to load your apps into the library. Keep the USB cable connected until it returns and setup finishes.</source>
         <translation>Dein Kindle startet neu, um deine Apps in die Bibliothek zu laden. Lass das USB-Kabel angeschlossen, bis er wieder verbunden ist und die Einrichtung abgeschlossen ist.</translation>
+    </message>
+</context>
+<context>
+    <name>SelectionModel</name>
+    <message>
+        <source>Enter the Kindle firmware to check compatibility.</source>
+        <translation>Gib die Firmwareversion des Kindle ein, um die Kompatibilität zu prüfen.</translation>
+    </message>
+    <message>
+        <source>Availability on %1 is unknown until its package list loads.</source>
+        <translation>Ob das Paket für %1 verfügbar ist, lässt sich erst nach dem Laden der Paketliste feststellen.</translation>
+    </message>
+    <message>
+        <source>No build for %1.</source>
+        <translation>Für %1 ist keine Version verfügbar.</translation>
     </message>
 </context>
 <context>

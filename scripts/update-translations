@@ -43,9 +43,13 @@ for method in json.loads((args.data_dir / 'unlock-methods.json').read_text())['m
     messages.add(('UnlockMethod', method['detail']))
 for model in json.loads((args.data_dir / 'kindle-serials.json').read_text())['models']:
     messages.add(('Workflow', model['label']))
-for app in json.loads((args.data_dir / 'app-catalog.json').read_text())['apps']:
+store = json.loads((root / 'data/store/app-catalog.json').read_text())
+for category in store['categories']:
+    messages.add(('AppCatalog', category))
+for app in store['apps']:
     for field in ('description', 'category'):
-        messages.add(('AppCatalog', app[field]))
+        if app.get(field):
+            messages.add(('AppCatalog', app[field]))
 
 # Free-function translation helpers use explicit Qt contexts. Discover their
 # owning source so moved/deleted service files cannot leave stale extraction paths.
