@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import QtQml.Models
 
 FocusScope {
@@ -12,8 +11,6 @@ FocusScope {
     signal chosen(string category)
 
     implicitHeight: links.implicitHeight
-    readonly property int featureGap: 12
-    readonly property int pillPadding: 12
     readonly property int moreIndex: categories.length + 1
     readonly property int currentIndex: {
         if (searching) return -1;
@@ -21,8 +18,6 @@ FocusScope {
         const index = categories.indexOf(selected);
         return index < 0 ? -1 : index + 1;
     }
-    readonly property var widths: Array.from({length: moreIndex + 1},
-        (_, index) => Math.ceil(metrics.advanceWidth(title(index))) + 2 * pillPadding)
     readonly property var shown: fittedChoices()
     readonly property var overflowCategories: categories.filter((category, index) => !shown.includes(index + 1))
 
@@ -33,12 +28,14 @@ FocusScope {
     }
     function fittedChoices() {
         const all = Array.from({length: moreIndex}, (_, index) => index);
+        const widths = Array.from({length: choices.count}, (_, index) => choices.itemAt(index)?.implicitWidth || 0);
+        if (widths.length !== moreIndex + 1 || widths.includes(0)) return [0];
         const cost = index => widths[index] + links.spacing;
-        if (!categories.length || all.reduce((sum, index) => sum + cost(index), featureGap - links.spacing) <= width)
+        if (!categories.length || all.reduce((sum, index) => sum + cost(index), -links.spacing) <= width)
             return all;
 
         const result = [0];
-        let remaining = width - widths[0] - featureGap - cost(moreIndex);
+        let remaining = width - widths[0] - cost(moreIndex);
         const reserveCurrent = currentIndex > 0 && cost(currentIndex) <= remaining;
         if (reserveCurrent) remaining -= cost(currentIndex);
         for (let i = 1; i < moreIndex; ++i) {
@@ -58,11 +55,7 @@ FocusScope {
         focusChoice(shown[Math.max(0, Math.min(shown.length - 1, shown.indexOf(index) + step))]);
     }
 
-    FontMetrics {
-        id: metrics
-        font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
-    }
-    RowLayout {
+    Row {
         id: links
         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
         spacing: 7
@@ -76,10 +69,10 @@ FocusScope {
                 readonly property bool current: root.currentIndex >= 0 && (index === root.currentIndex
                     || (more && !root.shown.includes(root.currentIndex)))
                 visible: root.shown.includes(index)
-                Layout.rightMargin: index === 0 && root.categories.length ? root.featureGap : 0
-                implicitWidth: root.widths[index] || 0; implicitHeight: 32
-                horizontalPadding: root.pillPadding; verticalPadding: 0
-                text: root.title(index); font: metrics.font
+                implicitWidth: Math.ceil(implicitContentWidth) + leftPadding + rightPadding; implicitHeight: 32
+                horizontalPadding: 12; verticalPadding: 0
+                text: root.title(index)
+                font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
                 focusPolicy: Qt.StrongFocus; hoverEnabled: true
                 Accessible.name: more ? qsTr("More categories") : text
                 Accessible.role: more ? Accessible.Button : Accessible.PageTab
