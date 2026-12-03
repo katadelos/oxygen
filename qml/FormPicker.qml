@@ -47,48 +47,20 @@ ComboBox {
     ToolTip.visible: hovered && fieldText.truncated && !popup.visible
     ToolTip.text: fieldText.text
     ToolTip.delay: 500
-    delegate: ItemDelegate {
-        id: option
+    delegate: DropdownItem {
         required property int index
-        width: control.popup.width - control.popup.leftPadding - control.popup.rightPadding
-        implicitHeight: Math.max(34, optionText.implicitHeight + topPadding + bottomPadding)
-        leftPadding: 10; rightPadding: 30
-        verticalPadding: 7
+        width: control.popup.availableWidth
         text: control.textAt(index)
+        choice: true; marked: control.currentIndex === index
         highlighted: control.highlightedIndex === index
-        hoverEnabled: true
-        Accessible.selected: control.currentIndex === index
-        indicator: Text {
-            anchors.right: parent.right; anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            visible: control.currentIndex === option.index
-            text: "✓"; color: Theme.accent
-            font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
-            Accessible.ignored: true
-        }
-        contentItem: Text {
-            id: optionText
-            text: option.text
-            textFormat: Text.PlainText
-            font.family: control.font.family; font.pixelSize: control.font.pixelSize
-            font.weight: option.index === control.currentIndex ? Font.Medium : Font.Normal
-            color: Theme.ink
-            wrapMode: Text.WordWrap
-            lineHeightMode: Text.FixedHeight; lineHeight: 20
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: ControlBackground {
-            targetControl: option
-            radius: 5
-            baseColor: option.highlighted ? Theme.tint : "transparent"
-            hoverColor: Theme.tint
-        }
+        Accessible.role: Accessible.ListItem
+        Accessible.selected: marked
     }
     popup: Popup {
         y: control.height + 4
         width: control.width
         implicitHeight: Math.min(360, contentItem.implicitHeight + topPadding + bottomPadding)
-        padding: 5; margins: 8
+        padding: 6; margins: 8
         popupType: Popup.Item
         contentItem: ListView {
             clip: true
@@ -99,15 +71,6 @@ ComboBox {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         }
-        background: Item {
-            Rectangle {
-                y: 2; width: parent.width; height: parent.height
-                radius: 9; color: Qt.alpha(Theme.ink, 0.09)
-            }
-            Rectangle {
-                anchors.fill: parent; radius: 9
-                color: Theme.paper; border.color: Theme.border
-            }
-        }
+        background: MenuSurface {}
     }
 }

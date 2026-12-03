@@ -86,7 +86,7 @@ FocusScope {
                 Accessible.selectable: !more
                 Accessible.selected: current
                 onClicked: {
-                    if (more) overflowMenu.popup(link, 0, height);
+                    if (more) overflowMenu.toggleBelow(link);
                     else root.chosen(index === 0 ? "" : root.categories[index - 1]);
                 }
                 Keys.onLeftPressed: root.moveFocus(index, -1)
@@ -116,18 +116,8 @@ FocusScope {
             }
         }
     }
-    Menu {
+    DropdownMenu {
         id: overflowMenu
-        popupType: Popup.Item
-        margins: 8
-        width: {
-            let widestItem = 0;
-            for (let i = 0; i < count; ++i)
-                widestItem = Math.max(widestItem, itemAt(i)?.implicitWidth || 0);
-            const viewport = Overlay.overlay?.width || root.width;
-            return Math.min(Math.ceil(widestItem + leftPadding + rightPadding),
-                            Math.max(0, viewport - 2 * margins));
-        }
         property string pendingCategory: ""
         function finishSelection() {
             if (!pendingCategory) return;
@@ -138,7 +128,7 @@ FocusScope {
         onClosed: finishSelection()
         Instantiator {
             model: root.overflowCategories
-            delegate: MenuItem {
+            delegate: DropdownItem {
                 required property string modelData
                 text: modelData; checkable: true
                 checked: !root.searching && root.selected === modelData

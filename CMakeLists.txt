@@ -116,6 +116,7 @@ qt_add_qml_module(oxygen
     VERSION 1.0
     QML_FILES
         qml/Main.qml qml/Sidebar.qml qml/Theme.qml qml/ActionButton.qml qml/ControlBackground.qml
+        qml/DropdownMenu.qml qml/DropdownItem.qml qml/MenuSurface.qml
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
         qml/AppRow.qml qml/AppTile.qml qml/FeaturedApp.qml qml/BrowseCategories.qml qml/AppsDevicePanel.qml qml/AppDetails.qml

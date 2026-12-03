@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Oxygen as App
 
@@ -105,7 +104,7 @@ App.SurfacePage {
                         implicitHeight: 32; horizontalPadding: 8
                         enabled: page.active || terminal.hasSelection
                         Accessible.name: qsTr("Edit")
-                        onClicked: editMenu.popup(edit, 0, height)
+                        onClicked: editMenu.toggleBelow(edit)
                         Keys.onDownPressed: click()
                     }
                     App.ActionButton {
@@ -140,12 +139,8 @@ App.SurfacePage {
                     }
                 }
 
-                Menu {
+                App.DropdownMenu {
                     id: editMenu
-                    popupType: Popup.Item
-                    margins: 8
-                    width: Math.min(Math.max(copyItem.implicitWidth, pasteItem.implicitWidth, clearItem.implicitWidth)
-                        + leftPadding + rightPadding, (Overlay.overlay?.width || page.width) - 2 * margins)
                     property bool returnToTerminal: false
                     function restoreFocus() {
                         if (!returnToTerminal) return;
@@ -159,43 +154,22 @@ App.SurfacePage {
                         else restoreFocus();
                     }
                     onClosed: restoreFocus()
-                    EditCommand {
-                        id: copyItem
+                    App.DropdownItem {
                         text: qsTr("Copy selection"); keyHint: Qt.platform.os === "osx" ? "⌘C" : "Ctrl+Shift+C"
                         enabled: terminal.hasSelection
                         onTriggered: editMenu.run(terminal.copySelection)
                     }
-                    EditCommand {
-                        id: pasteItem
+                    App.DropdownItem {
                         text: qsTr("Paste"); keyHint: Qt.platform.os === "osx" ? "⌘V" : "Ctrl+Shift+V"
                         enabled: page.active
                         onTriggered: editMenu.run(terminal.pasteClipboard)
                     }
-                    EditCommand {
-                        id: clearItem
+                    App.DropdownItem {
                         text: qsTr("Clear screen"); keyHint: Qt.platform.os === "osx" ? "⌃L" : "Ctrl+L"
                         enabled: page.active
                         onTriggered: editMenu.run(terminal.clearScreen)
                     }
                 }
-            }
-        }
-    }
-
-    component EditCommand: MenuItem {
-        id: command
-        required property string keyHint
-        Accessible.description: keyHint
-        contentItem: RowLayout {
-            spacing: 20
-            Text {
-                Layout.fillWidth: true
-                text: command.text; font: command.font; elide: Text.ElideRight
-                color: command.highlighted ? command.palette.highlightedText : command.palette.text
-            }
-            Text {
-                text: command.keyHint; font.family: Theme.body; font.pixelSize: Theme.captionSize
-                color: command.highlighted ? command.palette.highlightedText : Theme.secondary
             }
         }
     }
