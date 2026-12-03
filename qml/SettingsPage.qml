@@ -1,116 +1,86 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Templates as Templates
 import Oxygen as App
 
 SurfacePage {
-    id: root
     title: qsTr("Settings")
     showBack: false
-    maxContentWidth: Theme.workspaceWidth
 
-    readonly property var selectedChoice: methodPicker.model[methodPicker.currentIndex] || ({})
+    Section {
+        title: qsTr("General")
 
-    SettingsGroup {
         RowLayout {
             Layout.fillWidth: true; Layout.minimumHeight: Theme.rowHeight
-            Layout.leftMargin: Theme.panelInset; Layout.rightMargin: Theme.panelInset
+            Layout.leftMargin: 6; Layout.rightMargin: 6
             spacing: 16
-            SettingLabel { text: qsTr("Language") }
+            SettingLabel { Layout.fillWidth: true; text: qsTr("Language") }
             FormPicker {
                 objectName: "settingsLanguagePicker"
-                Layout.preferredWidth: 152
+                Layout.preferredWidth: 166
                 model: oxygen.preferences.languages
-                textRole: "name"; valueRole: "code"
-                currentValue: oxygen.preferences.language
+                textRole: "name"; valueRole: "code"; currentValue: oxygen.preferences.language
                 onActivated: {
                     if (oxygen.preferences.setLanguage(currentValue))
                         oxygen.preferences.acceptLanguage();
                 }
                 Accessible.name: qsTr("Language")
             }
-            Item { Layout.fillWidth: true }
         }
-        SettingsDivider {}
-        SettingsRow {
-            objectName: "settingsLogsButton"
-            text: qsTranslate("LogsPage", "Logs")
-            onClicked: oxygen.surface = App.Surface.Logs
-        }
-        SettingsDivider {}
-        SettingsRow {
+        Divider {}
+        NavigationRow {
             objectName: "settingsAboutButton"
-            lastRow: true
             text: qsTranslate("CreditsPage", "About Oxygen")
             onClicked: oxygen.surface = App.Surface.Credits
         }
     }
-    SettingsGroup {
-        SwitchDelegate {
-            id: developerMode
-            objectName: "developerModeToggle"
-            Layout.fillWidth: true
-            text: qsTranslate("DeveloperPanel", "Developer Mode")
-            checked: oxygen.developerMode
-            hoverEnabled: true; focusPolicy: Qt.StrongFocus
-            horizontalPadding: Theme.panelInset
-            implicitHeight: Math.max(Theme.rowHeight, contentItem.implicitHeight + Theme.panelInset)
-            onToggled: {
-                oxygen.setDeveloperMode(checked);
-                if (oxygen.developerMode)
-                    oxygen.surface = App.Surface.Developer;
-            }
-            contentItem: SettingLabel {
-                text: developerMode.text; rightPadding: 48
-            }
-            indicator: Rectangle {
-                x: developerMode.width - width - developerMode.rightPadding
-                y: Math.round((developerMode.height - height) / 2)
-                width: 34; height: 20; radius: 10
-                color: developerMode.checked ? Theme.accent : Theme.control
-                border.color: developerMode.checked ? Theme.accent : Theme.controlBorder
-                Rectangle {
-                    x: developerMode.checked ? parent.width - width - 3 : 3
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 14; height: 14; radius: 7
-                    color: developerMode.checked ? Theme.paper : Theme.secondary
-                }
-            }
-            background: SettingsRowBackground { control: developerMode; firstRow: true }
-            Accessible.name: text
-        }
-        SettingsDivider { visible: oxygen.developerMode }
-        SettingsRow {
-            objectName: "developerControlsButton"
-            visible: oxygen.developerMode
-            text: qsTranslate("Main", "Developer controls")
-            onClicked: oxygen.surface = App.Surface.Developer
-        }
-        SettingsDivider {}
-        SettingsRow {
+
+    Section {
+        title: qsTr("Kindle setup")
+
+        NavigationRow {
             id: advanced
             objectName: "advancedSettingsButton"
             text: qsTr("Advanced settings")
-            lastRow: !checked
+            detail: checked ? "" : qsTr("Unlock method, bundle server and storage preparation.")
             checkable: true
-            Accessible.checkable: true
-            Accessible.checked: checked
+            Accessible.expandable: true; Accessible.expanded: checked
+            Keys.onLeftPressed: event => {
+                if (checked) checked = false;
+                else event.accepted = false;
+            }
+            Keys.onRightPressed: event => {
+                if (!checked) checked = true;
+                else event.accepted = false;
+            }
         }
-        SettingsDivider { visible: advanced.checked }
-        ColumnLayout {
+        Divider { visible: advanced.checked }
+        GridLayout {
+            id: fields
+            readonly property bool stacked: width < 570
             visible: advanced.checked
-            Layout.fillWidth: true; Layout.maximumWidth: 600; Layout.alignment: Qt.AlignLeft
-            Layout.margins: Theme.panelInset
-            spacing: Theme.sectionGap
+            Layout.fillWidth: true; Layout.minimumWidth: 0
+            Layout.leftMargin: 6; Layout.rightMargin: 6; Layout.topMargin: 14
+            columns: stacked ? 1 : 2
+            columnSpacing: 20; rowSpacing: stacked ? 8 : 16
 
+            HelpText {
+                visible: oxygen.settingsLocked
+                Layout.columnSpan: fields.columns
+                text: qsTr("Setup options are fixed once installation has started.")
+            }
+            SettingLabel {
+                text: qsTr("Unlock method")
+                Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+                Layout.preferredWidth: fields.stacked ? -1 : 150
+                Layout.topMargin: fields.stacked ? 0 : 9
+            }
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.textGap
-                SettingLabel { Layout.fillWidth: true; text: qsTr("Unlock method") }
+                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 6
                 FormPicker {
                     id: methodPicker
-                    Layout.fillWidth: true; Layout.topMargin: Theme.textGap
+                    readonly property var choice: currentIndex >= 0 ? model[currentIndex] : null
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
                     model: oxygen.selection.methods; textRole: "name"; valueRole: "id"
                     enabled: !oxygen.settingsLocked && model.length > 1
                     currentValue: oxygen.selection.selectedMethod
@@ -118,59 +88,65 @@ SurfacePage {
                         ? qsTr("Automatic · %1").arg(oxygen.selection.methodName) : qsTr("Automatic")
                     onActivated: oxygen.setSelectedMethod(currentValue)
                     Accessible.name: qsTr("Unlock method")
+                    Accessible.description: [methodHelp.visible ? methodHelp.text : "", resetNotice.visible ? resetNotice.text : ""].filter(Boolean).join(" ")
                 }
                 HelpText {
-                    visible: oxygen.settingsLocked
-                    text: qsTr("Setup options are fixed once installation has started.")
+                    id: methodHelp
+                    visible: !!text && (!!oxygen.selection.selectedMethod || !oxygen.selection.methodName)
+                    text: methodPicker.choice?.detail || ""
                 }
                 HelpText {
-                    visible: text.length > 0 && (!!oxygen.selection.selectedMethod || !oxygen.selection.methodName)
-                    text: root.selectedChoice.detail || ""
-                }
-                HelpText {
-                    visible: !!root.selectedChoice.resetsDevice
+                    id: resetNotice
+                    visible: !!methodPicker.choice?.resetsDevice
                     text: qsTr("This method resets the Kindle and removes its books and settings.")
                     color: Theme.error
                 }
             }
+            Divider { Layout.columnSpan: fields.columns }
+            SettingLabel {
+                text: qsTr("Bundle server URL")
+                Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+                Layout.preferredWidth: fields.stacked ? -1 : 150
+                Layout.topMargin: fields.stacked ? 0 : 9
+            }
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.textGap
-                SettingLabel { Layout.fillWidth: true; text: qsTr("Bundle server URL") }
+                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 6
                 TextField {
                     id: bundleUrlField
                     objectName: "bundleUrlField"
                     readonly property string validationMessage: oxygen.preferences.bundleUrlError(text)
                     readonly property bool invalid: text.length > 0 && validationMessage.length > 0
-                    Layout.fillWidth: true; Layout.topMargin: Theme.textGap
-                    implicitHeight: Theme.controlHeight
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; implicitHeight: Theme.controlHeight
+                    enabled: !oxygen.settingsLocked
                     text: oxygen.preferences.bundleUrl
                     placeholderText: qsTr("http://192.168.1.109:80/oxygen-bundles/")
-                    enabled: !oxygen.settingsLocked
                     color: Theme.ink; placeholderTextColor: Theme.secondary
                     font.family: Theme.body; font.pixelSize: Theme.labelSize
-                    leftPadding: 14; rightPadding: 14; selectByMouse: true
+                    leftPadding: 13; rightPadding: 13; selectByMouse: true
                     background: Rectangle {
-                        color: bundleUrlField.enabled ? Theme.paper : Theme.disabled; radius: Theme.radius
+                        radius: Theme.radius; color: bundleUrlField.enabled ? Theme.paper : Theme.disabled
                         border.color: bundleUrlField.invalid ? Theme.error : bundleUrlField.activeFocus ? Theme.accent
                             : bundleUrlField.enabled ? Theme.controlBorder : Theme.border
                         border.width: bundleUrlField.activeFocus || bundleUrlField.invalid ? 2 : 1
                     }
                     onEditingFinished: {
-                        if (text.length === 0 || !validationMessage.length) {
-                            if (oxygen.setBundleUrl(text)) text = oxygen.preferences.bundleUrl;
-                        }
+                        if (!invalid && oxygen.setBundleUrl(text))
+                            text = Qt.binding(() => oxygen.preferences.bundleUrl);
                     }
                     Accessible.name: qsTr("Bundle server URL")
+                    Accessible.description: serverHelp.text
                 }
                 HelpText {
+                    id: serverHelp
                     text: bundleUrlField.invalid ? bundleUrlField.validationMessage
                         : qsTr("Oxygen downloads unlock files from this server. Use HTTPS or the local Oxygen feed.")
                     color: bundleUrlField.invalid ? Theme.error : Theme.secondary
                 }
             }
+            Divider { Layout.columnSpan: fields.columns }
             CheckRow {
-                Layout.fillWidth: true
+                Layout.columnSpan: fields.columns
+                Layout.fillWidth: true; Layout.minimumWidth: 0
                 padding: 0
                 text: qsTr("Skip filler preparation")
                 detail: qsTr("For networks that block automatic updates, or advanced workflows. Downloaded updates are still removed.")
@@ -182,71 +158,106 @@ SurfacePage {
         }
     }
 
+    Section {
+        title: qsTr("Diagnostics")
+
+        NavigationRow {
+            objectName: "settingsLogsButton"
+            text: qsTranslate("LogsPage", "Logs")
+            onClicked: oxygen.surface = App.Surface.Logs
+        }
+        Divider {}
+        SwitchDelegate {
+            id: developerMode
+            objectName: "developerModeToggle"
+            Layout.fillWidth: true; Layout.minimumWidth: 0
+            text: qsTranslate("DeveloperPanel", "Developer Mode")
+            checked: oxygen.developerMode
+            horizontalPadding: 6; verticalPadding: 10
+            implicitHeight: Math.max(Theme.rowHeight, implicitContentHeight + topPadding + bottomPadding)
+            hoverEnabled: true; focusPolicy: Qt.StrongFocus
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click(); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click(); }
+            onToggled: {
+                oxygen.setDeveloperMode(checked);
+                if (oxygen.developerMode) oxygen.surface = App.Surface.Developer;
+            }
+            contentItem: ColumnLayout {
+                spacing: Theme.textGap
+                SettingLabel { Layout.fillWidth: true; rightPadding: 48; text: developerMode.text }
+                HelpText { id: modeHelp; rightPadding: 48; text: qsTr("Preview Oxygen with a simulated Kindle.") }
+            }
+            indicator: Rectangle {
+                x: developerMode.width - width - developerMode.rightPadding
+                y: Math.round((developerMode.height - height) / 2)
+                width: 34; height: 20; radius: height / 2
+                color: developerMode.checked ? Theme.accent : Theme.control
+                border.color: developerMode.checked ? Theme.accent : Theme.controlBorder
+                Rectangle {
+                    x: developerMode.checked ? parent.width - width - 3 : 3
+                    anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 7
+                    color: developerMode.checked ? Theme.paper : Theme.secondary
+                }
+            }
+            background: ControlBackground { targetControl: developerMode }
+            Accessible.name: text; Accessible.description: modeHelp.text
+        }
+        Divider { visible: oxygen.developerMode }
+        NavigationRow {
+            objectName: "developerControlsButton"
+            visible: oxygen.developerMode
+            text: qsTranslate("Main", "Developer controls")
+            onClicked: oxygen.surface = App.Surface.Developer
+        }
+    }
+
+    component Section: ColumnLayout {
+        id: section
+        required property string title
+        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 0
+        Text {
+            Layout.fillWidth: true; Layout.bottomMargin: 6
+            text: section.title; textFormat: Text.PlainText; wrapMode: Text.Wrap
+            color: Theme.ink; font.family: Theme.display; font.pixelSize: Theme.sectionSize
+            font.weight: Font.DemiBold; Accessible.role: Accessible.Heading
+        }
+    }
+    component Divider: Rectangle {
+        Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider; Accessible.ignored: true
+    }
     component SettingLabel: Text {
-        font.family: Theme.body; font.weight: Font.DemiBold; font.pixelSize: Theme.keySize
-        textFormat: Text.PlainText; color: Theme.ink
-        wrapMode: Text.Wrap; lineHeightMode: Text.FixedHeight; lineHeight: 22
+        Layout.minimumWidth: 0; textFormat: Text.PlainText; wrapMode: Text.Wrap
+        color: Theme.ink; font.family: Theme.body; font.pixelSize: Theme.bodySize; font.weight: Font.Medium
         verticalAlignment: Text.AlignVCenter
     }
     component HelpText: Text {
+        Layout.fillWidth: true; Layout.minimumWidth: 0; textFormat: Text.PlainText
+        color: Theme.secondary; font.family: Theme.body; font.pixelSize: Theme.labelSize
+        wrapMode: Text.Wrap; lineHeight: 1.12
+    }
+    component NavigationRow: ItemDelegate {
+        id: link
+        property string detail: ""
         Layout.fillWidth: true; Layout.minimumWidth: 0
-        font.family: Theme.body; font.pixelSize: Theme.labelSize
-        textFormat: Text.PlainText; color: Theme.secondary
-        wrapMode: Text.Wrap; lineHeightMode: Text.FixedHeight; lineHeight: 20
-    }
-    component SettingsGroup: Rectangle {
-        default property alias rows: groupLayout.data
-        Layout.fillWidth: true
-        implicitHeight: groupLayout.implicitHeight + 2
-        radius: Theme.panelRadius; color: Theme.paper; border.color: Theme.border
-        data: ColumnLayout {
-            id: groupLayout
-            anchors.fill: parent; anchors.margins: 1
-            spacing: 0
-        }
-    }
-    component SettingsDivider: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1; color: Theme.divider
-    }
-    component SettingsRowBackground: Rectangle {
-        required property Templates.AbstractButton control
-        property bool firstRow: false
-        property bool lastRow: false
-        topLeftRadius: firstRow ? Theme.panelRadius - 1 : 0
-        topRightRadius: topLeftRadius
-        bottomLeftRadius: lastRow ? Theme.panelRadius - 1 : 0
-        bottomRightRadius: bottomLeftRadius
-        color: control.down ? Theme.pressed : control.hovered ? Theme.control : "transparent"
-        Rectangle {
-            anchors.fill: parent; anchors.margins: 2
-            visible: parent.control.visualFocus
-            radius: Theme.radius; color: "transparent"; border.width: 2; border.color: Theme.accent
-        }
-    }
-    component SettingsRow: ItemDelegate {
-        id: row
-        property bool lastRow: false
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.rowHeight, contentItem.implicitHeight + Theme.panelInset)
-        horizontalPadding: Theme.panelInset
+        implicitHeight: Math.max(Theme.rowHeight, implicitContentHeight + topPadding + bottomPadding)
+        horizontalPadding: 6; verticalPadding: 10
         hoverEnabled: true; focusPolicy: Qt.StrongFocus
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click(); }
         contentItem: RowLayout {
             spacing: 12
-            SettingLabel {
-                Layout.fillWidth: true; Layout.minimumWidth: 0
-                text: row.text
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: Theme.textGap
+                SettingLabel { Layout.fillWidth: true; text: link.text }
+                HelpText { visible: !!link.detail; text: link.detail }
             }
             Text {
-                text: "›"; color: Theme.secondary
-                font.family: Theme.body; font.pixelSize: Theme.sectionSize
-                rotation: row.checkable ? row.checked ? -90 : 90 : 0
+                text: "›"; color: Theme.secondary; font.family: Theme.body; font.pixelSize: Theme.sectionSize
+                rotation: link.checkable ? (link.checked ? -90 : 90) : 0
                 Accessible.ignored: true
             }
         }
-        background: SettingsRowBackground { control: row; lastRow: row.lastRow }
-        Accessible.name: text
+        background: ControlBackground { targetControl: link }
+        Accessible.name: text; Accessible.description: detail
     }
 }
