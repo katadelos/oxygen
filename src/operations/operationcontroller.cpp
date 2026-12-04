@@ -43,7 +43,7 @@ OperationController::OperationController(Preferences &preferences,
         fail(tr("The Kindle has not reconnected after restarting. Check its screen, then reconnect "
                 "the USB cable."));
     });
-    connect(&m_jobs, &DeviceJobs::busyChanged, this, &OperationController::changed);
+    connect(&m_jobs, &DeviceJobs::busyChanged, this, &OperationController::agentChanged);
     connect(&m_jobs, &DeviceJobs::agentChanged, this, &OperationController::agentChanged);
     connect(&m_jobs,
             &DeviceJobs::busyChanged,
@@ -61,7 +61,13 @@ OperationController::OperationController(Preferences &preferences,
         if (!m_reconnectTimer.isActive()) {
             m_reconnectTimer.start();
         }
-        if (!m_status.started() && device.identified()) {
+        const bool replacement = !m_status.running() && !m_devices.boundIdentity().isEmpty() &&
+                                 !m_devices.matchesBinding(device);
+        if (replacement) {
+            reset();
+            m_selection.reset();
+        }
+        if (!m_status.started() && (device.identified() || replacement)) {
             m_selection.setDevice(device.model, device.firmware);
         }
         if (!m_jobs.busy()) {
@@ -140,7 +146,7 @@ void OperationController::enter()
     m_status.error.clear();
     m_status.mismatch = {};
     if (m_status.complete()) {
-        emit changed();
+        agentChanged();
         return;
     }
     const auto &step = m_status.currentTask();
@@ -253,11 +259,13 @@ void OperationController::fail(const QString &error)
 void OperationController::agentChanged()
 {
     const auto agent = m_jobs.agentStatus();
-    if (agent.verified && !agent.deviceIdentity.isEmpty()) {
+    if (agent.connected && agent.verified && !agent.deviceIdentity.isEmpty()) {
         m_devices.bind(agent.deviceIdentity, agent.session, true);
         if (!m_status.started()) {
             m_selection.setDevice(agent.model, agent.firmware);
         }
+    } else if (agent.setupComplete && !agent.connected && !m_status.running() && !m_jobs.busy()) {
+        m_devices.bind(agent.deviceIdentity, agent.session, false);
     }
     emit changed();
 }

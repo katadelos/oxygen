@@ -72,6 +72,7 @@ class DeviceSession : public QObject
     const QString &boundIdentity() const { return m_boundIdentity; }
 
     void bind(const QString &identity, const QString &session, bool locked);
+    bool matchesBinding(const DeviceInfo &device) const;
 
     const DeviceInfo &current() const { return m_current; }
 
@@ -103,7 +104,6 @@ class DeviceSession : public QObject
     bool applySelection(const DeviceInfo &device);
     void updateSelection();
     void setCurrent(const DeviceInfo &device);
-    bool matchesBinding(const DeviceInfo &device) const;
     void applyConfirmedFirmware(QVariantList &devices);
     void applyEnteredMtpFirmware(QVariantList &devices);
     KindleDetector m_detector;

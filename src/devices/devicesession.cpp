@@ -149,6 +149,10 @@ void DeviceSession::bind(const QString &identity, const QString &session, bool l
 {
     m_boundIdentity = identity;
     m_boundSession = session;
+    if (m_locked && !locked) {
+        // A replacement may already be in the inventory, waiting for this lock.
+        scheduleRefresh();
+    }
     m_locked = locked;
     // An authenticated Gold connection can establish ownership before USB
     // storage returns. A previously selected reader must not keep that role.
