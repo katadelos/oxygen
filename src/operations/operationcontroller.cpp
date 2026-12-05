@@ -456,17 +456,20 @@ bool OperationController::installSelectedApps()
     if (m_jobs.busy()) {
         m_jobs.cancel();
     }
-    runManagement([apps = m_selection.selectedTools(),
-                   session = m_jobs.agentStatus().session](AgentClient &agent) {
-        agent.requireManagement(session);
-        agent.installApps(apps);
-    });
+    runManagement(
+        [apps = m_selection.selectedTools(),
+         session = m_jobs.agentStatus().session](AgentClient &agent) {
+            agent.requireManagement(session);
+            agent.installApps(apps);
+        },
+        QCoreApplication::translate("Recipe", "Installing your apps"));
     return true;
 }
 
-void OperationController::runManagement(DeviceJobs::AgentAction action)
+void OperationController::runManagement(DeviceJobs::AgentAction action, QString taskLabel)
 {
     m_managementWork = std::move(action);
+    m_management.taskLabel = std::move(taskLabel);
     m_management.error.clear();
     m_management.phase =
         m_managementWork ? ManagementStatus::Phase::Running : ManagementStatus::Phase::Discovering;
@@ -567,5 +570,5 @@ void OperationController::retryManagement()
     if (!m_managementWork && !m_reconnectTimer.isActive()) {
         m_reconnectTimer.start();
     }
-    runManagement(m_managementWork);
+    runManagement(m_managementWork, m_management.taskLabel);
 }

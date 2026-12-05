@@ -238,6 +238,7 @@ struct OperationStatus {
 struct ManagementStatus {
     Q_GADGET
     Q_PROPERTY(QString error MEMBER error)
+    Q_PROPERTY(QString activity READ activity)
     Q_PROPERTY(bool busy READ busy)
     Q_PROPERTY(bool canRetry READ canRetry)
   public:
@@ -249,6 +250,9 @@ struct ManagementStatus {
     };
     Phase phase = Phase::Idle;
     QString error;
+    QString taskLabel;
+
+    QString activity() const { return phase == Phase::Running ? taskLabel : QString{}; }
 
     bool busy() const { return phase == Phase::Discovering || phase == Phase::Running; }
 

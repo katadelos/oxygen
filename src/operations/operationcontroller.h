@@ -62,7 +62,7 @@ class OperationController : public QObject
     void changed();
 
   private:
-    void runManagement(DeviceJobs::AgentAction action = {});
+    void runManagement(DeviceJobs::AgentAction action = {}, QString taskLabel = {});
     void waitForStorage();
     void enter();
     void agentChanged();

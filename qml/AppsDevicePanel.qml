@@ -26,7 +26,9 @@ Dialog {
     readonly property bool invalid: oxygen.catalogs.available && !management && connected && hasFirmware
         && (!oxygen.selection.firmwareValid || (hasModel && (!oxygen.selection.compatible || !oxygen.selection.nativeSetup)))
     readonly property var downloads: oxygen.jobs.downloads
-    readonly property string operationError: oxygen.operation.management.error || oxygen.jobs.agent.error || downloads.error || ""
+    readonly property string activity: oxygen.operation.management.activity
+    readonly property string operationError: oxygen.operation.management.error
+        || (activity ? "" : oxygen.jobs.agent.error || downloads.error || "")
 
     readonly property var chosenApps: selectedIds.size ? oxygen.selection.tools.filter(app => selectedIds.has(app.id)) : []
     property var submission: null
@@ -34,7 +36,7 @@ Dialog {
         && (oxygen.jobs.agent.connected || managementBusy || oxygen.operation.management.canRetry)
     readonly property var reviewApps: currentSubmission ? submission.apps : chosenApps
     readonly property bool retryInstall: currentSubmission && oxygen.operation.management.canRetry
-    readonly property bool installDone: currentSubmission && !managementBusy && !operationError && oxygen.jobs.agent.inventoryKnown
+    readonly property bool installDone: currentSubmission && !managementBusy && !retryInstall && !operationError && oxygen.jobs.agent.inventoryKnown
         && submission.apps.every(app => oxygen.jobs.agent.installedApps.includes(app.id))
     readonly property bool chooseApps: !reviewApps.length && !inProgress && !managementBusy
 
@@ -231,7 +233,7 @@ Dialog {
                     PanelText {
                         id: progress
                         text: root.operationError || (root.downloads.busy ? root.downloads.summary
-                            : root.managementBusy ? oxygen.jobs.agent.summary : "")
+                            : root.activity ? oxygen.jobs.progress.message || root.activity : "")
                         color: root.operationError ? Theme.error : Theme.secondary
                     }
                     ActionButton {

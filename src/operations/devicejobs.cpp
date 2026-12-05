@@ -218,6 +218,9 @@ struct DeviceJobs::Private {
             if (owner->busy() != wasBusy) {
                 emit owner->busyChanged();
             }
+            if (downloadState.busy && !downloads.busy) {
+                progressState = {};
+            }
             downloadState = downloads;
             emit owner->agentChanged();
             emit owner->changed();
@@ -663,6 +666,7 @@ void DeviceJobs::runAgent(AgentAction action, Completion done)
 {
     auto *d = m_private.get();
     if (d->canStart(done)) {
+        d->progressState = {};
         d->start({}, [d, action = std::move(action)] { action(*d->agent); }, std::move(done));
     }
 }
