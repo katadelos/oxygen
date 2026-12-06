@@ -3,6 +3,7 @@
 #include "sshshell.h"
 #include "storage/storageaccess.h"
 
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHostAddress>
@@ -78,7 +79,7 @@ QHostAddress usbSourceAddress()
     return candidates.contains(source) ? source : QHostAddress{};
 }
 
-QString waitForUsbAddress(const Control &control)
+QHostAddress waitForUsbAddress(const Control &control)
 {
     QElapsedTimer timer;
     timer.start();
@@ -86,7 +87,7 @@ QString waitForUsbAddress(const Control &control)
         control.check();
         const auto source = usbSourceAddress();
         if (!source.isNull()) {
-            return source.toString();
+            return source;
         }
         if (timer.durationElapsed() >= std::chrono::minutes(3)) {
             throw StorageFailure{"Timed out waiting for a USB network route to the Kindle. "
@@ -170,8 +171,8 @@ class Session
         option(SSH_OPTIONS_HOST, endpoint.host.toUtf8().constData());
         option(SSH_OPTIONS_PORT, &port);
         // A socket opened during USB enumeration can stay on the default route.
-        const auto source = waitForUsbAddress(control);
-        option(SSH_OPTIONS_BINDADDR, source.toLatin1().constData());
+        m_sourceAddress = waitForUsbAddress(control);
+        option(SSH_OPTIONS_BINDADDR, m_sourceAddress.toString().toLatin1().constData());
         option(SSH_OPTIONS_USER, endpoint.user.toUtf8().constData());
         option(SSH_OPTIONS_TIMEOUT, &operationTimeoutSeconds);
         option(SSH_OPTIONS_HOSTKEYS, KindleSsh::HostKeyType);
@@ -198,6 +199,18 @@ class Session
 
     ssh_session get() const { return m_session.get(); }
 
+    bool hasUsbRoute()
+    {
+        // An idle TCP socket can stay established after its USB interface disappears.
+        if (m_nextRouteCheck.hasExpired()) {
+            if (usbSourceAddress() != m_sourceAddress) {
+                return false;
+            }
+            m_nextRouteCheck.setRemainingTime(std::chrono::seconds(1));
+        }
+        return true;
+    }
+
     void authenticate(const AgentTransport::Endpoint &endpoint, const Control &control)
     {
         require(!endpoint.knownHostsFile.isEmpty() &&
@@ -220,6 +233,8 @@ class Session
 
   private:
     std::unique_ptr<ssh_session_struct, decltype(&ssh_free)> m_session{nullptr, ssh_free};
+    QHostAddress m_sourceAddress;
+    QDeadlineTimer m_nextRouteCheck;
 
     void option(ssh_options_e name, const void *value)
     {
@@ -425,7 +440,7 @@ struct SshConnection::Private {
     bool pump(int timeout = pollMilliseconds)
     {
         control.check();
-        if (!session || !ssh_is_connected(session->get())) {
+        if (!connected() || !session->hasUsbRoute()) {
             return false;
         }
         const int result = ssh_event_dopoll(event.get(), timeout);
