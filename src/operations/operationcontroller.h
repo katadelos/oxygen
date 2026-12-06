@@ -6,6 +6,8 @@
 
 #include <QTimer>
 
+#include <optional>
+
 // Sole owner of journey position, retries, cancellation and completion.
 class OperationController : public QObject
 {
@@ -62,7 +64,17 @@ class OperationController : public QObject
     void changed();
 
   private:
-    void runManagement(DeviceJobs::AgentAction action = {}, QString taskLabel = {});
+    struct ManagementRequest {
+        enum Kind { Install, Remove, Disconnect };
+        Kind kind;
+        QString session;
+        QStringList apps;
+        QStringList remainingApps(const AgentStatus &agent) const;
+        bool needsRetry(const AgentStatus &agent) const;
+        void run(AgentClient &client) const;
+    };
+    void discoverPairedDevice();
+    void runManagement(ManagementRequest request);
     void waitForStorage();
     void enter();
     void agentChanged();
@@ -82,7 +94,7 @@ class OperationController : public QObject
     bool m_reserveStorage = false;
     ManagementStatus m_management;
     QString m_pairingError;
-    DeviceJobs::AgentAction m_managementWork;
+    std::optional<ManagementRequest> m_managementRequest;
     QTimer m_storageTimeout;
 };
 
