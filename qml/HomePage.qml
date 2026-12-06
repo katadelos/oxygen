@@ -8,6 +8,7 @@ SurfacePage {
     showBack: false
     title: qsTranslate("Sidebar", "Apps")
     readonly property var apps: oxygen.selection.tools
+    readonly property bool kindleConnected: oxygen.devices.devices.length > 0 || oxygen.jobs.agent.connected
     readonly property bool hasTarget: !!platform || oxygen.selection.modelIdentified
     readonly property var browseApps: hasTarget ? apps.filter(app => app.available || app.compatibilityUnknown) : apps
     readonly property var featured: browseApps.filter(app => app.featuredOrder > 0)
@@ -275,7 +276,8 @@ SurfacePage {
                         app: root.results[cell.index]
                         prominent: root.showingFeatured
                         selected: !!app && root.selectedIds.has(app.id)
-                        busy: root.busy; showPlatforms: !root.platform
+                        busy: root.busy; kindleConnected: root.kindleConnected
+                        showPlatforms: !root.kindleConnected || !root.platform
                         mixedCategories: root.searching || root.showingFeatured
                         showDivider: cell.index + catalogue.columns < root.results.length
                         onFocusEntered: catalogue.positionViewAtIndex(cell.index, GridView.Contain)
@@ -315,6 +317,7 @@ SurfacePage {
         active: !!root.inspectedId
         sourceComponent: AppDetails {
             app: root.inspected; devicePlatform: root.platform
+            kindleConnected: root.kindleConnected
             selected: root.selectedIds.has(root.inspectedId)
             busy: root.busy; canUninstall: root.canUninstall
             onSelectApp: root.selectApp(root.inspected)

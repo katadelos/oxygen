@@ -6,6 +6,7 @@ Dialog {
     id: dialog
     required property var app
     required property string devicePlatform
+    required property bool kindleConnected
     required property bool selected
     required property bool busy
     required property bool canUninstall
@@ -63,17 +64,17 @@ Dialog {
             Text {
                 Layout.fillWidth: true
                 text: {
+                    if (!dialog.kindleConnected) return qsTr("Connect a Kindle to check compatibility.");
                     if (dialog.app?.installed)
                         return dialog.app.isCore ? qsTr("Required by the Kindle system") : qsTr("Installed on your Kindle.");
                     if (dialog.app?.reason) return dialog.app.reason;
                     if (dialog.devicePlatform && dialog.app?.available)
                         return qsTr("Compatible with your Kindle (%1).").arg(dialog.devicePlatform);
-                    return oxygen.deviceConnected ? qsTr("Choose your model and firmware to check compatibility.")
-                        : qsTr("Connect a Kindle to check compatibility.");
+                    return qsTr("Choose your model and firmware to check compatibility.");
                 }
                 textFormat: Text.PlainText; wrapMode: Text.Wrap
                 font.family: Theme.body; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
-                color: dialog.app?.installed || (dialog.devicePlatform && dialog.app?.available)
+                color: dialog.kindleConnected && (dialog.app?.installed || (dialog.devicePlatform && dialog.app?.available))
                     ? Theme.success : Theme.secondary
             }
             RowLayout {

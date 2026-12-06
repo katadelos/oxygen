@@ -8,6 +8,7 @@ Item {
     required property var app
     required property bool selected
     required property bool busy
+    required property bool kindleConnected
     required property bool showPlatforms
     required property bool mixedCategories
     required property bool showDivider
@@ -39,7 +40,7 @@ Item {
         topPadding: 5; bottomPadding: 5
         focusPolicy: Qt.StrongFocus
         Accessible.name: qsTr("Details for %1").arg(row.app?.name || "")
-        Accessible.description: [row.summary, row.app?.reason].filter(Boolean).join(". ")
+        Accessible.description: [row.summary, row.kindleConnected ? row.app?.reason : ""].filter(Boolean).join(". ")
         onClicked: row.showDetails()
         onVisualFocusChanged: if (visualFocus) row.focusEntered()
         Keys.onReturnPressed: click()
@@ -103,7 +104,7 @@ Item {
         }
         Text {
             id: status
-            visible: !selectButton.visible && !!row.app
+            visible: row.kindleConnected && !selectButton.visible && !!row.app
             anchors.right: parent.right; anchors.rightMargin: selectButton.rightPadding
             anchors.baseline: selectButton.baseline
             width: parent.width - selectButton.leftPadding - selectButton.rightPadding
@@ -116,7 +117,8 @@ Item {
         Row {
             visible: row.showPlatforms && !!row.app?.platforms?.length
             anchors.right: parent.right; anchors.rightMargin: selectButton.rightPadding - 5
-            y: Math.min(parent.height - height, Math.ceil(status.visible ? status.y + status.implicitHeight
+            y: !selectButton.visible && !status.visible ? Math.round((parent.height - height) / 2)
+                : Math.min(parent.height - height, Math.ceil(status.visible ? status.y + status.implicitHeight
                 : selectButton.y + selectButton.height - selectButton.bottomPadding))
             readonly property PlatformDot hoveredDot: visible && pointer.hovered
                 ? childAt(pointer.point.position.x, pointer.point.position.y) as PlatformDot : null
