@@ -157,6 +157,21 @@ QString usbKindleIdForSerial(const QString &value)
                                    .left(32));
 }
 
+QString KindleStorageMetadata::parseFirmware(const QByteArray &bytes)
+{
+    // Stock filesystems_setup renders /etc/prettyversion.txt into the USB-visible
+    // system/version.txt, e.g. "Kindle 5.4.0 (206145 050)". The numbers in brackets
+    // are build metadata, not a device code. Only the dotted firmware is extracted.
+    QString content = QString::fromUtf8(bytes).trimmed();
+    if (content.startsWith(QChar::ByteOrderMark)) {
+        content.remove(0, 1);
+    }
+    static const QRegularExpression version(QStringLiteral(
+        "\\AKindle[ \\t]+([0-9]{1,2}(?:\\.[0-9]{1,2}){1,5})(?:[ \\t]+\\([^\\r\\n()]*\\))?\\z"));
+    const auto match = version.match(content);
+    return match.hasMatch() ? match.captured(1) : QString();
+}
+
 QString oxygenPairingSession(const QByteArray &metadata)
 {
     if (metadata.size() > KindleStorageMetadata::maxPairingBytes) {

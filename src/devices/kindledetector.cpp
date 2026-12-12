@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <tuple>
 #include <utility>
 
 namespace
@@ -33,21 +34,6 @@ bool userstoreFilesystem(const QByteArray &type)
     const QByteArray normalized = type.toLower();
     return normalized == "vfat" || normalized == "msdos" || normalized == "msdosfs" ||
            normalized == "fat" || normalized == "fat32" || normalized == "exfat";
-}
-
-QString parseFirmware(const QByteArray &bytes)
-{
-    // Stock filesystems_setup renders /etc/prettyversion.txt into the USB-visible
-    // system/version.txt, e.g. "Kindle 5.4.0 (206145 050)". The numbers in brackets
-    // are build metadata, not a device code. Only the dotted firmware is extracted.
-    QString content = QString::fromUtf8(bytes).trimmed();
-    if (content.startsWith(QChar::ByteOrderMark)) {
-        content.remove(0, 1);
-    }
-    static const QRegularExpression version(QStringLiteral(
-        "\\AKindle[ \\t]+([0-9]{1,2}(?:\\.[0-9]{1,2}){1,5})(?:[ \\t]+\\([^\\r\\n()]*\\))?\\z"));
-    const auto match = version.match(content);
-    return match.hasMatch() ? match.captured(1) : QString();
 }
 
 QString pairingSession(const QString &canonicalRoot)
@@ -77,34 +63,51 @@ QString pairingSession(const QString &canonicalRoot)
 
 } // namespace
 
-QVariantMap KindleDetector::inspectRoot(const QString &root, const QString &name, bool fixture)
+bool DeviceInfo::operator==(const DeviceInfo &other) const
+{
+    const auto fields = [](const DeviceInfo &d) {
+        return std::tie(d.id,
+                        d.connection,
+                        d.model,
+                        d.firmware,
+                        d.enteredFirmware,
+                        d.session,
+                        d.root,
+                        d.status,
+                        d.volume,
+                        d.transport,
+                        d.mounting,
+                        d.mountError,
+                        d.mountMessage,
+                        d.name,
+                        d.storageKey,
+                        d.statusText,
+                        d.fixture,
+                        d.firmwareFromSettings,
+                        d.metadata);
+    };
+    return fields(*this) == fields(other);
+}
+
+DeviceInfo KindleDetector::inspectRoot(const QString &root, const QString &name, bool fixture)
 {
     const QFileInfo rootInfo(root);
-    if (!rootInfo.isDir()) {
-        return {};
-    }
     const QString canonicalRoot = rootInfo.canonicalFilePath();
-    if (canonicalRoot.isEmpty()) {
+    if (!rootInfo.isDir() || canonicalRoot.isEmpty()) {
         return {};
     }
 
-    QVariantMap device{
-        {"id", (fixture ? QStringLiteral("fixture:") : QStringLiteral("mount:")) + canonicalRoot},
-        {"path", canonicalRoot},
-        {"name", name.isEmpty() ? QStringLiteral("Kindle") : name},
-        {"firmware", QString()},
-        {"modelId", QString()},
-        {"evidence", fixture ? QStringLiteral("fixture-path") : QStringLiteral("volume-label")},
-        {"status", QStringLiteral("missing-version")},
-        {"statusText",
-         KindleDetector::tr("Firmware could not be read. Reconnect your Kindle and make its "
-                            "storage available over USB.")},
-        {"fixture", fixture}};
-
-    const auto session = pairingSession(canonicalRoot);
-    if (!session.isEmpty()) {
-        device["oxygenSession"] = session;
-    }
+    DeviceInfo device;
+    device.id = (fixture ? "fixture:" : "mount:") + canonicalRoot;
+    device.root = canonicalRoot;
+    device.transport = StorageTransport::Filesystem;
+    device.name = name.isEmpty() ? QStringLiteral("Kindle") : name;
+    device.metadata["evidence"] = fixture ? "fixture-path" : "volume-label";
+    device.status = "missing-version";
+    device.statusText = KindleDetector::tr(
+        "Firmware could not be read. Reconnect your Kindle and make its storage available over USB.");
+    device.fixture = fixture;
+    device.session = pairingSession(canonicalRoot);
 
     const QFileInfo systemInfo(QDir(canonicalRoot).filePath(QStringLiteral("system")));
     const QFileInfo versionInfo(
@@ -112,48 +115,49 @@ QVariantMap KindleDetector::inspectRoot(const QString &root, const QString &name
     // Do not follow userstore links to other host files. Files are only opened as
     // bounded, regular-file reads, including when the same parser is used by a fixture.
     if (systemInfo.isSymLink() || versionInfo.isSymLink()) {
-        device["status"] = unreadableVersionStatus;
+        device.status = unreadableVersionStatus;
         return device;
     }
     if (!versionInfo.exists()) {
         return device;
     }
-    device["evidence"] = KindleStorageMetadata::versionFile;
+    device.metadata["evidence"] = KindleStorageMetadata::versionFile;
     QString rootPrefix = canonicalRoot;
     if (!rootPrefix.endsWith('/')) {
         rootPrefix += '/';
     }
     if (!versionInfo.isFile() || !versionInfo.canonicalFilePath().startsWith(rootPrefix) ||
         versionInfo.size() > KindleStorageMetadata::maxVersionBytes) {
-        device["status"] = invalidVersionStatus;
+        device.status = invalidVersionStatus;
         return device;
     }
 
     QFile file(versionInfo.absoluteFilePath());
     if (!file.open(QIODevice::ReadOnly)) {
-        device["status"] = unreadableVersionStatus;
+        device.status = unreadableVersionStatus;
         return device;
     }
     const QByteArray bytes = file.read(KindleStorageMetadata::maxVersionBytes + 1);
     if (file.error() != QFileDevice::NoError) {
-        device["status"] = unreadableVersionStatus;
+        device.status = unreadableVersionStatus;
         return device;
     }
-    const QString firmware =
-        bytes.size() <= KindleStorageMetadata::maxVersionBytes ? parseFirmware(bytes) : QString();
+    const QString firmware = bytes.size() <= KindleStorageMetadata::maxVersionBytes
+                                 ? KindleStorageMetadata::parseFirmware(bytes)
+                                 : QString();
     if (firmware.isEmpty()) {
-        device["status"] = invalidVersionStatus;
+        device.status = invalidVersionStatus;
         return device;
     }
-    device["firmware"] = firmware;
-    device["status"] = KindleStorageMetadata::readyStatus;
-    device["statusText"] = KindleDetector::tr("Firmware detected from your Kindle.");
+    device.firmware = firmware;
+    device.status = KindleStorageMetadata::readyStatus;
+    device.statusText = KindleDetector::tr("Firmware detected from your Kindle.");
     return device;
 }
 
 namespace
 {
-QVariantMap inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &usbDevices)
+DeviceInfo inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &usbDevices)
 {
     if (!volume.isValid() || !volume.isReady() || volume.isRoot()) {
         return {};
@@ -180,32 +184,32 @@ QVariantMap inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &us
         return {};
     }
     auto candidate = KindleDetector::inspectRoot(root, volume.name(), false);
-    if (candidate.isEmpty() ||
-        (!named && candidate.value("status").toString() != KindleStorageMetadata::readyStatus)) {
+    if (!candidate.present() ||
+        (!named && candidate.status != KindleStorageMetadata::readyStatus)) {
         return {};
     }
-    candidate["storageDevice"] = QString::fromLocal8Bit(volume.device());
+    candidate.volume = volume.device();
     if (usb != usbDevices.cend()) {
-        candidate["id"] = usb->id;
-        candidate["modelId"] = usb->modelId;
-        candidate["modelCode"] = usb->modelCode;
-        candidate["evidence"] = usb->id.startsWith("usb:") ? "usb-serial" : "usb-device";
-        candidate["connectionId"] = usb->connectionId;
-        candidate["usbRevision"] = usb->usbRevision;
+        candidate.id = usb->id;
+        candidate.model = usb->modelId;
+        candidate.connection = usb->connectionId;
+        candidate.metadata["modelCode"] = usb->modelCode;
+        candidate.metadata["evidence"] = usb->id.startsWith("usb:") ? "usb-serial" : "usb-device";
+        candidate.metadata["usbRevision"] = usb->usbRevision;
         const auto storageModel =
             usbKindleStorageModel(volume.device(), volume.fileSystemType(), *usb);
         if (!storageModel.modelId.isEmpty()) {
-            candidate["modelId"] = storageModel.modelId;
-            candidate["modelEvidence"] = storageModel.evidence;
-            candidate["storageBytes"] = storageModel.storageBytes;
+            candidate.model = storageModel.modelId;
+            candidate.metadata["modelEvidence"] = storageModel.evidence;
+            candidate.metadata["storageBytes"] = storageModel.storageBytes;
         }
     }
     return candidate;
 }
 
-QVariantList scanMountedDevices(const QList<UsbKindle> &usbDevices)
+QList<DeviceInfo> scanMountedDevices(const QList<UsbKindle> &usbDevices)
 {
-    QVariantList found;
+    QList<DeviceInfo> found;
     QSet<QString> visited;
     if (QThread::currentThread()->isInterruptionRequested()) {
         return {};
@@ -218,34 +222,28 @@ QVariantList scanMountedDevices(const QList<UsbKindle> &usbDevices)
         if (QThread::currentThread()->isInterruptionRequested()) {
             return {};
         }
-        if (candidate.isEmpty()) {
-            continue;
+        if (candidate.present() && !visited.contains(candidate.id)) {
+            visited.insert(candidate.id);
+            found.append(std::move(candidate));
         }
-        const QString id = candidate.value("id").toString();
-        if (visited.contains(id)) {
-            continue;
-        }
-        visited.insert(id);
-        found.append(candidate);
     }
     for (const auto &usb : usbDevices) {
         if (visited.contains(usb.id)) {
             continue;
         }
-        found.append(
-            QVariantMap{{"id", usb.id},
-                        {"name", "Kindle"},
-                        {"connectionId", usb.connectionId},
-                        {"usbRevision", usb.usbRevision},
-                        {"modelId", usb.modelId},
-                        {"modelCode", usb.modelCode},
-                        {"path", ""},
-                        {"firmware", ""},
-                        {"evidence", usb.id.startsWith("usb:") ? "usb-serial" : "usb-device"},
-                        {"status", "usb-only"}});
+        DeviceInfo device;
+        device.id = usb.id;
+        device.name = "Kindle";
+        device.connection = usb.connectionId;
+        device.model = usb.modelId;
+        device.status = "usb-only";
+        device.metadata = {{"usbRevision", usb.usbRevision},
+                           {"modelCode", usb.modelCode},
+                           {"evidence", usb.id.startsWith("usb:") ? "usb-serial" : "usb-device"}};
+        found.append(std::move(device));
     }
-    std::sort(found.begin(), found.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value("id").toString() < b.toMap().value("id").toString();
+    std::sort(found.begin(), found.end(), [](const DeviceInfo &a, const DeviceInfo &b) {
+        return a.id < b.id;
     });
     return found;
 }
@@ -269,11 +267,6 @@ KindleDetector::~KindleDetector()
     }
     // The worker captures only its inputs and result. It deletes itself on finish;
     // shutdown never waits for a filesystem call on an unresponsive USB device.
-}
-
-QVariantList KindleDetector::devices() const
-{
-    return m_devices;
 }
 
 void KindleDetector::invalidateScan()
@@ -321,7 +314,7 @@ void KindleDetector::refresh()
 
     struct Inventory {
         QList<UsbKindle> usb;
-        QVariantList devices;
+        QList<DeviceInfo> devices;
     };
 
     auto result = std::make_shared<Inventory>();
@@ -331,7 +324,7 @@ void KindleDetector::refresh()
             result->devices = scanMountedDevices(result->usb);
         } else {
             const auto device = inspectRoot(root, KindleDetector::tr("Kindle fixture"), true);
-            if (!device.isEmpty()) {
+            if (device.present()) {
                 result->devices.append(device);
             }
         }

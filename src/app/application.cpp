@@ -329,13 +329,8 @@ bool Application::deviceConnected() const
 QString Application::connectedDeviceName() const
 {
     const auto &agent = jobs()->agentStatus();
-    QString model = agent.connected ? agent.model : m_devices.current().model;
-    if (!agent.connected && !m_devices.current().present()) {
-        const auto inventory = m_devices.devices();
-        if (inventory.size() == 1) {
-            model = inventory.constFirst().toMap().value("modelId").toString();
-        }
-    }
+    const auto *reader = m_devices.observed();
+    const auto model = agent.connected ? agent.model : reader ? reader->model : QString{};
     const auto name = model == "UNKNOWN" ? QString() : kindleModelLabel(model);
     return name.isEmpty() ? QString()
                           : QCoreApplication::translate("Workflow", name.toUtf8().constData());
@@ -383,7 +378,7 @@ QString Application::compatibilityDetail() const
     }
     if (selection()->firmware().isEmpty()) {
         if (device.transport == StorageTransport::Mtp && device.storageReady()) {
-            return device.attributes.value("statusText").toString();
+            return device.statusText;
         }
         return translated("Make your Kindle’s storage available over USB so Oxygen can read its "
                           "firmware.");

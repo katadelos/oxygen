@@ -10,6 +10,7 @@ namespace KindleStorageMetadata
 inline constexpr char pairingFile[] = "gold/oxygen.json";
 inline constexpr QLatin1StringView pairingFiles[] = {QLatin1StringView(pairingFile),
                                                      QLatin1StringView(".oxygen-pairing.json")};
+QString parseFirmware(const QByteArray &bytes);
 inline constexpr char versionFile[] = "system/version.txt";
 inline constexpr qint64 maxPairingBytes = 4096;
 inline constexpr qint64 maxVersionBytes = 4096;

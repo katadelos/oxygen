@@ -456,6 +456,29 @@ QJsonObject SimulatorServer::state() const
     auto filler = jsonValue(QVariant::fromValue(fillerStatus)).toObject();
     filler.insert("action", fillerActionName(fillerStatus.action));
     filler.insert("progress", progress);
+    QJsonArray mounted;
+    for (const auto &device : m_app.devices()->devices()) {
+        auto fields = QJsonObject::fromVariantMap(device.metadata);
+        fields["id"] = device.id;
+        fields["connectionId"] = device.connection;
+        fields["modelId"] = device.model;
+        fields["name"] = device.name;
+        fields["firmware"] = device.firmware;
+        fields["firmwareFromSettings"] = device.firmwareFromSettings;
+        fields["enteredFirmware"] = device.enteredFirmware;
+        fields["oxygenSession"] = device.session;
+        fields["path"] = device.root;
+        fields["storageDevice"] = QString::fromLocal8Bit(device.volume);
+        fields["storageKey"] = device.storageKey;
+        fields["status"] = device.status;
+        fields["statusText"] = device.statusText;
+        fields["transport"] = device.transport == StorageTransport::Mtp ? "mtp" : "usb";
+        fields["fixture"] = device.fixture;
+        fields["mountBusy"] = device.mounting;
+        fields["mountError"] = device.mountError;
+        fields["mountMessage"] = device.mountMessage;
+        mounted.append(fields);
+    }
     return {{"selection", serializeSelection(*m_app.selection())},
             {"operation", jsonValue(QVariant::fromValue(operation->status()))},
             {"management", jsonValue(QVariant::fromValue(operation->management()))},
@@ -464,7 +487,7 @@ QJsonObject SimulatorServer::state() const
             {"filler", filler},
             {"progress", progress},
             {"device", jsonValue(QVariant::fromValue(m_app.devices()->current()))},
-            {"mountedKindles", QJsonArray::fromVariantList(m_app.devices()->devices())},
+            {"mountedKindles", mounted},
             {"pairedDevices", QJsonArray::fromVariantList(jobs->pairedDevices())},
             {"pairedDevice", QJsonObject::fromVariantMap(m_app.pairedDevice())},
             {"simulated", m_app.simulated()},

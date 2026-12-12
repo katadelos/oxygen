@@ -501,7 +501,7 @@ class DirectMtpSession final : public MtpSession, public StorageAccess
     struct Transfer {
         const StorageJobContext &context;
 
-        explicit Transfer(const StorageJobContext &context) : context(context) {}
+        explicit Transfer(const StorageJobContext &job) : context(job) {}
 
         QIODevice *file = nullptr;
         QByteArray bytes;
@@ -617,16 +617,8 @@ class DirectMtpSession final : public MtpSession, public StorageAccess
             const auto version = find(QLatin1StringView(KindleStorageMetadata::versionFile));
             if (version.id && !version.directory &&
                 version.size <= KindleStorageMetadata::maxVersionBytes) {
-                const auto text =
-                    QString::fromUtf8(read(version, KindleStorageMetadata::maxVersionBytes))
-                        .trimmed();
-                static const QRegularExpression pattern(
-                    "\\AKindle[ \\t]+([0-9]{1,2}(?:\\.[0-9]{1,2}){1,5})(?:[ "
-                    "\\t]+\\([^\\r\\n()]*\\))?\\z");
-                const auto match = pattern.match(text);
-                if (match.hasMatch()) {
-                    firmware = match.captured(1);
-                }
+                firmware = KindleStorageMetadata::parseFirmware(
+                    read(version, KindleStorageMetadata::maxVersionBytes));
             }
         } catch (const Failure &) {
             // Some devices filter system objects. An exact dotted DeviceVersion

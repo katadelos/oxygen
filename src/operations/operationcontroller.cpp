@@ -131,8 +131,7 @@ bool OperationController::start()
     m_status = {};
     m_status.plan = std::move(plan);
     m_status.position = 0;
-    m_status.firmwareEntered =
-        m_devices.current().attributes.value("firmwareFromSettings").toBool();
+    m_status.firmwareEntered = m_devices.current().firmwareFromSettings;
     enter();
     return true;
 }
@@ -162,7 +161,7 @@ void OperationController::enter()
                                  m_status.firmwareEntered,
                                  device.model,
                                  device.firmware,
-                                 device.attributes.value("firmwareFromSettings").toBool()};
+                                 device.firmwareFromSettings};
             fail(tr("The connected Kindle does not match the selected model and firmware."));
             return;
         }
@@ -568,8 +567,7 @@ bool OperationController::preview(int stage, int index)
     }
     reset();
     m_request = request();
-    m_status.firmwareEntered =
-        m_devices.current().attributes.value("firmwareFromSettings").toBool();
+    m_status.firmwareEntered = m_devices.current().firmwareFromSettings;
     QString error;
     m_status.plan = bootstrapPlan(m_selection, m_devices.transport(), &error);
     if (!error.isEmpty()) {

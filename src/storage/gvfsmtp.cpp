@@ -148,8 +148,8 @@ std::optional<GvfsMtpMount> mountedGvfsMtp(const UsbKindle &usb)
     mount->capacity = storage.capacity();
     mount->capacity.writable &= areas.first().isWritable();
     const auto metadata = KindleDetector::inspectRoot(mount->root, {}, false);
-    mount->firmware = metadata.value("firmware").toString();
-    mount->pairingSession = metadata.value("oxygenSession").toString();
+    mount->firmware = metadata.firmware;
+    mount->pairingSession = metadata.session;
     return mount;
 }
 

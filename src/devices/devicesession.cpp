@@ -5,31 +5,6 @@
 
 #include <utility>
 
-DeviceInfo DeviceInfo::fromVariant(const QVariantMap &value)
-{
-    DeviceInfo info;
-    info.attributes = value;
-    info.id = value.value("id").toString();
-    info.connection = value.value("connectionId").toString();
-    info.model = value.value("modelId").toString();
-    info.firmware = value.value("firmware").toString();
-    info.enteredFirmware = value.value("enteredFirmware").toString();
-    info.session = value.value("oxygenSession").toString();
-    info.root = value.value("path").toString();
-    info.volume = value.value("storageDevice").toString().toLocal8Bit();
-    info.status = value.value("status").toString();
-    if (value.value("transport") == MtpStorage::transportName) {
-        info.transport = StorageTransport::Mtp;
-    } else if (!info.root.isEmpty()) {
-        info.transport = StorageTransport::Filesystem;
-    }
-
-    info.mounting = value.value("mountBusy").toBool();
-    info.mountError = value.value("mountError").toString();
-    info.mountMessage = value.value("mountMessage").toString();
-    return info;
-}
-
 bool DeviceInfo::storageReady() const
 {
     return identified() &&
@@ -40,14 +15,13 @@ bool DeviceInfo::storageReady() const
 
 StorageBinding DeviceInfo::storageBinding() const
 {
-    return {id, attributes.value("storageKey").toString(), root, volume};
+    return {id, storageKey, root, volume};
 }
 
 bool DeviceInfo::sameStorage(const DeviceInfo &other) const
 {
     return id == other.id && connection == other.connection && transport == other.transport &&
-           root == other.root && volume == other.volume &&
-           attributes.value("storageKey") == other.attributes.value("storageKey") &&
+           root == other.root && volume == other.volume && storageKey == other.storageKey &&
            storageReady() == other.storageReady();
 }
 
@@ -101,24 +75,9 @@ void DeviceSession::setFixtureDevice(const DeviceInfo &device)
     }
     m_fixtureDevices.emplace();
     if (device.present()) {
-        auto fields = device.attributes;
-        fields.remove("enteredFirmware");
-        fields.insert("id", device.id);
-        fields.insert("connectionId", device.connection);
-        fields.insert("modelId", device.model);
-        fields.insert("firmware", device.firmware);
-        fields.insert("oxygenSession", device.session);
-        fields.insert("path", device.root);
-        fields.insert("storageDevice", QString::fromLocal8Bit(device.volume));
-        fields.insert("status", device.status);
-        fields.insert("transport",
-                      device.transport == StorageTransport::Mtp ? MtpStorage::transportName
-                                                                : "usb");
-        fields.insert("fixture", true);
-        fields.insert("mountBusy", device.mounting);
-        fields.insert("mountError", device.mountError);
-        fields.insert("mountMessage", device.mountMessage);
-        m_fixtureDevices->append(fields);
+        auto &reader = m_fixtureDevices->emplaceBack(device);
+        reader.enteredFirmware.clear();
+        reader.fixture = true;
     }
     update();
 }
@@ -141,8 +100,7 @@ void DeviceSession::refresh(bool retryMount)
 
 bool DeviceSession::matchesBinding(const DeviceInfo &device) const
 {
-    return (!m_boundSession.isEmpty() && device.session == m_boundSession) ||
-           (!m_boundIdentity.isEmpty() && device.id == m_boundIdentity);
+    return device.matches(m_boundIdentity, m_boundSession);
 }
 
 void DeviceSession::bind(const QString &identity, const QString &session, bool locked)
@@ -168,18 +126,18 @@ void DeviceSession::bind(const QString &identity, const QString &session, bool l
 
 bool DeviceSession::select(const QString &id)
 {
-    for (const auto &entry : std::as_const(m_devices)) {
-        const auto fields = entry.toMap();
-        if (fields.value("id") == id) {
-            const bool changedDevice = fields != m_current.attributes;
-            if (!applySelection(DeviceInfo::fromVariant(fields))) {
-                return false;
-            }
-            if (changedDevice) {
-                emit changed();
-            }
+    for (const auto &device : std::as_const(m_devices)) {
+        if (device.id != id) {
+            continue;
+        }
+        if (device == m_current) {
             return true;
         }
+        if (!applySelection(device)) {
+            return false;
+        }
+        emit changed();
+        return true;
     }
     return false;
 }
@@ -200,7 +158,7 @@ bool DeviceSession::applySelection(const DeviceInfo &device)
     }
     // The USB selection is known before discovery determines its transport.
     m_mtp.setDevice(device.transport == StorageTransport::Filesystem ? QString() : device.id);
-    if (m_current.attributes != device.attributes) {
+    if (m_current != device) {
         setCurrent(device);
         emit selected(device);
     }
@@ -216,29 +174,26 @@ void DeviceSession::setCurrent(const DeviceInfo &device)
     }
 }
 
-void DeviceSession::applyConfirmedFirmware(QVariantList &devices)
+void DeviceSession::applyConfirmedFirmware(QList<DeviceInfo> &devices)
 {
     if (m_confirmedFirmware.id.isEmpty()) {
         return;
     }
-    for (auto &entry : devices) {
-        auto fields = entry.toMap();
-        if (fields.value("id") != m_confirmedFirmware.id) {
+    for (auto &device : devices) {
+        if (device.id != m_confirmedFirmware.id) {
             continue;
         }
-        const auto model = fields.value("modelId").toString();
-        if (!fields.value("firmware").toString().isEmpty() ||
-            (!model.isEmpty() && model != m_confirmedFirmware.model)) {
+        if (!device.firmware.isEmpty() ||
+            (!device.model.isEmpty() && device.model != m_confirmedFirmware.model)) {
             m_confirmedFirmware = {};
             return;
         }
-        if (fields.value("path").toString().isEmpty()) {
+        if (device.root.isEmpty()) {
             return;
         }
-        if (model == m_confirmedFirmware.model && fields.value("status") == "missing-version") {
-            fields.insert("firmware", m_confirmedFirmware.version);
-            fields.insert("firmwareFromSettings", true);
-            entry = fields;
+        if (device.model == m_confirmedFirmware.model && device.status == "missing-version") {
+            device.firmware = m_confirmedFirmware.version;
+            device.firmwareFromSettings = true;
         } else {
             m_confirmedFirmware = {};
         }
@@ -250,7 +205,7 @@ void DeviceSession::applyConfirmedFirmware(QVariantList &devices)
     }
 }
 
-void DeviceSession::applyEnteredMtpFirmware(QVariantList &devices)
+void DeviceSession::applyEnteredMtpFirmware(QList<DeviceInfo> &devices)
 {
     if (m_enteredMtpFirmware.isEmpty()) {
         return;
@@ -258,18 +213,15 @@ void DeviceSession::applyEnteredMtpFirmware(QVariantList &devices)
     // Keep Device Info entries for this attachment. A reported version
     // supersedes the entry, even if the MTP metadata later disappears.
     const auto previous = std::exchange(m_enteredMtpFirmware, {});
-    for (auto &entry : devices) {
-        auto fields = entry.toMap();
-        const auto recorded = previous.constFind(fields.value("id").toString());
-        if (recorded == previous.cend() || fields.value("connectionId") != recorded->connection ||
-            fields.value("modelId") != recorded->model ||
-            !fields.value("firmware").toString().isEmpty()) {
+    for (auto &device : devices) {
+        const auto recorded = previous.constFind(device.id);
+        if (recorded == previous.cend() || device.connection != recorded->connection ||
+            device.model != recorded->model || !device.firmware.isEmpty()) {
             continue;
         }
-        m_enteredMtpFirmware.insert(recorded.key(), *recorded);
-        if (fields.value("transport") == MtpStorage::transportName) {
-            fields.insert("enteredFirmware", recorded->version);
-            entry = fields;
+        m_enteredMtpFirmware.insert(device.id, *recorded);
+        if (device.transport == StorageTransport::Mtp) {
+            device.enteredFirmware = recorded->version;
         }
     }
 }
@@ -278,21 +230,30 @@ void DeviceSession::update()
 {
     auto devices = m_fixtureDevices ? *m_fixtureDevices : m_detector.devices();
     if (m_physical) {
-        for (auto &entry : devices) {
-            auto device = entry.toMap();
-            const auto id = device.value("id").toString();
-            const auto connection = device.value("connectionId").toString();
-            if (device.value("path").toString().isEmpty()) {
-                device.insert(m_mtp.status(id, connection));
+        for (auto &device : devices) {
+            QVariantMap status;
+            if (device.root.isEmpty()) {
+                status = m_mtp.status(device.id, device.connection);
             }
-            device.insert(m_mounter.status(id, connection));
-            entry = device;
+            if (!status.isEmpty()) {
+                device.transport = StorageTransport::Mtp;
+                device.firmware = status.take("firmware").toString();
+                device.session = status.take("oxygenSession").toString();
+                device.storageKey = status.take("storageKey").toString();
+                device.status = status.take("status").toString();
+                device.statusText = status.take("statusText").toString();
+            }
+            status.insert(m_mounter.status(device.id, device.connection));
+            device.mounting = status.take("mountBusy").toBool();
+            device.mountMessage = status.take("mountMessage").toString();
+            device.mountError = status.take("mountError").toString();
+            device.metadata.insert(status);
         }
     }
     applyConfirmedFirmware(devices);
     applyEnteredMtpFirmware(devices);
     const bool different = devices != m_devices;
-    m_devices = devices;
+    m_devices = std::move(devices);
     const auto before = m_selected;
     updateSelection();
     if (different || before != m_selected) {
@@ -309,26 +270,33 @@ void DeviceSession::update()
 
 void DeviceSession::updateSelection()
 {
-    DeviceInfo candidate;
-    for (const auto &entry : std::as_const(m_devices)) {
-        const auto device = DeviceInfo::fromVariant(entry.toMap());
+    const DeviceInfo *candidate = nullptr;
+    for (const auto &device : std::as_const(m_devices)) {
         if (device.id == m_selected) {
-            candidate = device;
+            candidate = &device;
             break;
         }
-        if (!candidate.present() && (matchesBinding(device) || m_devices.size() == 1)) {
-            candidate = device;
+        if (!candidate && (matchesBinding(device) || m_devices.size() == 1)) {
+            candidate = &device;
         }
     }
-    if (!candidate.present() || !applySelection(candidate)) {
+    if (!candidate || !applySelection(*candidate)) {
         setCurrent({});
     }
+}
+
+const DeviceInfo *DeviceSession::observed() const
+{
+    if (m_current.present()) {
+        return &m_current;
+    }
+    return m_devices.size() == 1 ? &m_devices.first() : nullptr;
 }
 
 bool DeviceSession::identityPending() const
 {
     const auto &device = m_current;
-    if (!m_physical && device.attributes.value("fixture").toBool()) {
+    if (!m_physical && device.fixture) {
         return false;
     }
     if (device.present()) {
@@ -336,7 +304,7 @@ bool DeviceSession::identityPending() const
     }
     if (m_locked) {
         for (const auto &entry : m_devices) {
-            if (!DeviceInfo::fromVariant(entry.toMap()).identified()) {
+            if (!entry.identified()) {
                 return true;
             }
         }
@@ -349,7 +317,7 @@ bool DeviceSession::firmwareEntryAllowed() const
     const auto &device = m_current;
     return (device.model == "K4" || device.model == "K4B") && !device.root.isEmpty() &&
            device.status == "missing-version" &&
-           (device.firmware.isEmpty() || device.attributes.value("firmwareFromSettings").toBool());
+           (device.firmware.isEmpty() || device.firmwareFromSettings);
 }
 
 QStringList DeviceSession::firmwareVersions(const QString &model)
