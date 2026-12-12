@@ -193,21 +193,18 @@ void AgentClient::connectPaired()
     if (directories.removeAll(m_directory)) {
         directories.prepend(m_directory);
     }
-    m_status.reconnecting = true;
-    publish(tr("Connecting to your Kindle…"));
     QByteArray scan;
     try {
         scan = m_transport->scanHost(KindleSsh::Host);
     } catch (const StorageFailure &) {
-        m_status.reconnecting = false;
         publish();
         return;
     }
     if (!reconnectToHostKey(directories, hostKey(scan))) {
-        m_status.reconnecting = false;
         publish(tr("The connected Kindle is not paired with this computer."));
         return;
     }
+    m_status.reconnecting = true;
     connectAgent();
 }
 
