@@ -144,10 +144,14 @@ QJsonObject applyFixture(Application &app, const QJsonObject &action)
     return {};
 }
 
-void rewindToStage(OperationController &operation, int stage)
+bool rewindToStage(OperationController &operation, int stage)
 {
-    while (operation.status().stage() > stage && operation.back()) {
+    while (operation.status().stage() > stage) {
+        if (!operation.back()) {
+            return false;
+        }
     }
+    return operation.status().stage() == stage;
 }
 
 bool selectScenario(Application &app, const QString &name)
@@ -192,7 +196,9 @@ QJsonObject navigate(OperationController &operation, const QString &page)
     if (stage > operation.status().stage()) {
         return {{"error", "Use next to complete steps in order, or load a simulator scenario"}};
     }
-    rewindToStage(operation, stage);
+    if (!rewindToStage(operation, stage)) {
+        return {{"error", "Cannot move back to that page from the current step"}};
+    }
     return {};
 }
 
@@ -232,8 +238,8 @@ QString configurePreview(Application &app, const QCommandLineParser &parser)
     if (pageStage > OperationStage::Device && !selectScenario(app, page)) {
         return "Could not preview page: " + page;
     }
-    if (pageStage == OperationStage::Device) {
-        rewindToStage(*app.operation(), OperationStage::Device);
+    if (pageStage == OperationStage::Device && !rewindToStage(*app.operation(), pageStage)) {
+        return "Could not preview page: " + page;
     }
     if (pageStage >= 0 || OperationStage::indexOf(scenario) > OperationStage::Device) {
         app.setSurface(Surface::Wizard);
