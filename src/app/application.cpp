@@ -269,8 +269,7 @@ void Application::setSurface(Surface::Id destination)
 
 void Application::goBack()
 {
-    if (backSurface() == Surface::Home) {
-        setSurface(Surface::Home);
+    if (m_surfaces.size() == 1) {
         return;
     }
     m_surfaces.removeLast();

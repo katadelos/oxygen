@@ -201,7 +201,7 @@ Dialog {
                     visible: !oxygen.catalogs.available
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
-                        visible: oxygen.catalogs.loading; running: visible
+                        visible: oxygen.catalogs.loading
                         implicitWidth: 18; implicitHeight: 18
                     }
                     PanelText { text: oxygen.catalogs.error || qsTr("Loading device details…") }
@@ -214,7 +214,7 @@ Dialog {
                     visible: !!deviceInfo.text
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
-                        visible: root.mounting || root.waitingForStorage; running: visible
+                        visible: root.mounting || root.waitingForStorage
                         implicitWidth: 18; implicitHeight: 18
                     }
                     PanelText {
@@ -255,7 +255,7 @@ Dialog {
                     visible: !!progress.text || (root.request.canRetry && !root.submitted)
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
-                        visible: root.managementBusy || root.downloads.busy; running: visible
+                        visible: root.managementBusy || root.downloads.busy
                         implicitWidth: 18; implicitHeight: 18
                     }
                     PanelText {

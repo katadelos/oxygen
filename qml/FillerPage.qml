@@ -1,6 +1,5 @@
 import QtQuick
 import Oxygen as App
-import QtQuick.Controls
 import QtQuick.Layouts
 
 SurfacePage {
@@ -21,7 +20,7 @@ SurfacePage {
         return fillerState.finished ? fillerState.summary || qsTr("Storage is ready") : "";
     }
     function size(bytes) { return bytes < 0 ? qsTr("Unavailable") : bytes >= 1000000000 ? (bytes / 1000000000).toFixed(2) + " GB" : Math.round(bytes / 1000000) + " MB"; }
-    backLabel: oxygen.backSurface === App.Surface.Wizard ? qsTranslate("Main", "Back to setup") : qsTr("Home")
+    backLabel: oxygen.previousSurface === App.Surface.Wizard ? qsTranslate("Main", "Back to setup") : qsTr("Home")
     title: qsTr("Manage filler files")
     readonly property string purpose: root.fillerEnabled
         ? qsTr("Reserve space to block automatic updates, then reclaim it after unlocking.")
@@ -44,7 +43,6 @@ SurfacePage {
             spacing: 10
             ActivityIndicator {
                 visible: root.device.mounting || (root.fillerState.busy && root.fillerState.action !== App.Filler.Create)
-                running: visible
                 implicitWidth: 24; implicitHeight: 24
             }
             Text {

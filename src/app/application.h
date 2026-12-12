@@ -39,7 +39,6 @@ class Application : public QObject
     Q_OBJECT
     Q_PROPERTY(Surface::Id surface READ surface WRITE setSurface NOTIFY surfaceChanged)
     Q_PROPERTY(QString surfacePage READ surfacePage NOTIFY surfaceChanged)
-    Q_PROPERTY(Surface::Id backSurface READ backSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id previousSurface READ previousSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id sidebarSection READ sidebarSection NOTIFY surfaceChanged)
     Q_PROPERTY(qsizetype navigationDepth READ navigationDepth NOTIFY surfaceChanged)
@@ -75,8 +74,6 @@ class Application : public QObject
     QString surfaceId() const;
 
     QString surfacePage() const;
-
-    Surface::Id backSurface() const { return previousSurface(); }
 
     Surface::Id sidebarSection() const;
     qsizetype navigationDepth() const { return m_surfaces.size(); }

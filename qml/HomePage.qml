@@ -235,7 +235,7 @@ SurfacePage {
                         visible: oxygen.selection.catalogLoading || !!oxygen.selection.catalogError
                         width: parent.width; spacing: 10
                         ActivityIndicator {
-                            visible: oxygen.selection.catalogLoading; running: visible
+                            visible: oxygen.selection.catalogLoading
                             implicitWidth: 18; implicitHeight: 18
                         }
                         Text {
