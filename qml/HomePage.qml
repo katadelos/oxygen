@@ -8,7 +8,7 @@ SurfacePage {
     showBack: false
     title: qsTranslate("Sidebar", "Apps")
     readonly property var apps: oxygen.selection.tools
-    readonly property bool kindleConnected: oxygen.devices.devices.length > 0 || oxygen.jobs.agent.connected
+    readonly property bool kindleConnected: oxygen.anyDeviceConnected
     readonly property bool hasTarget: !!platform || oxygen.selection.modelIdentified
     readonly property var browseApps: hasTarget ? apps.filter(app => app.available || app.compatibilityUnknown) : apps
     readonly property var featured: browseApps.filter(app => app.featuredOrder > 0)

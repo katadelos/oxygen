@@ -8,6 +8,9 @@
 #include <QJsonObject>
 #include <QMetaEnum>
 #include <QSignalBlocker>
+#include <QSet>
+
+#include <algorithm>
 
 namespace
 {
@@ -19,6 +22,36 @@ QString surfaceKey(Surface::Id surface)
 QString translated(const char *text)
 {
     return QCoreApplication::translate("AppView", text);
+}
+QString readerName(const DeviceInfo &reader)
+{
+    const auto label = kindleModelLabel(reader.model);
+    if (!label.isEmpty()) {
+        return QCoreApplication::translate("Workflow", label.toUtf8().constData());
+    }
+    return reader.name.isEmpty() ? QCoreApplication::translate("HomePage", "Kindle") : reader.name;
+}
+
+bool managesPairing(const AgentStatus &agent, const QVariantMap &pairing)
+{
+    return agent.connected &&
+           ((!agent.session.isEmpty() && pairing.value("session") == agent.session) ||
+            (!agent.deviceIdentity.isEmpty() && pairing.value("id") == agent.deviceIdentity));
+}
+
+QString channel(const DeviceInfo *reader, bool managed)
+{
+    if (managed) {
+        return translated("SSH over USB");
+    }
+    if (!reader) {
+        return QCoreApplication::translate("DevicePage", "Offline");
+    }
+    if (reader->transport == StorageTransport::Mtp) {
+        return translated("MTP");
+    }
+    return reader->root.isEmpty() ? translated("USB · waiting for storage")
+                                  : translated("File storage");
 }
 } // namespace
 
@@ -34,6 +67,9 @@ Application::Application(bool simulated, Preferences &preferences, QObject *pare
         emit catalogsReady();
     });
     connect(&m_devices, &DeviceSession::changed, this, &Application::changed);
+    connect(&m_devices, &DeviceSession::changed, this, &Application::devicesChanged);
+    connect(&m_preferences, &Preferences::languageChanged, this, &Application::devicesChanged);
+    connect(this, &Application::modeChanged, this, &Application::devicesChanged);
     connect(&m_preferences, &Preferences::changed, this, &Application::changed);
     connect(this, &Application::surfaceChanged, this, &Application::changed);
 }
@@ -48,7 +84,9 @@ void Application::createController()
     m_controller = std::make_unique<OperationController>(
         m_preferences, m_devices, m_catalog, physical(), this);
     connect(m_controller.get(), &OperationController::changed, this, &Application::changed);
+    connect(jobs(), &DeviceJobs::agentChanged, this, &Application::devicesChanged);
     connect(jobs(), &DeviceJobs::pairedDevicesChanged, this, [this] {
+        emit devicesChanged();
         if (!m_pairedDeviceId.isEmpty() && pairedDevice().isEmpty()) {
             m_pairedDeviceId.clear();
             if (m_surfaces.removeAll(Surface::PairedDevice)) {
@@ -88,6 +126,85 @@ QVariantMap Application::pairedDevice() const
     return {};
 }
 
+QVariantList Application::readerChoices() const
+{
+    QVariantList choices;
+    for (const auto &reader : m_devices.devices()) {
+        choices.append(QVariantMap{{"id", reader.id}, {"label", readerName(reader)}});
+    }
+    return choices;
+}
+
+bool Application::anyDeviceConnected() const
+{
+    return m_devices.count() > 0 || jobs()->agentStatus().connected;
+}
+
+QVariantList Application::deviceEntries() const
+{
+    const auto agent = jobs()->agentStatus();
+    const auto &readers = m_devices.devices();
+    QVariantList connected, offline;
+    QSet<QString> pairedReaders;
+    bool agentListed = false;
+
+    const auto append = [&](const DeviceInfo *reader, const QVariantMap &pairing, bool managed) {
+        const bool online = reader || managed;
+        const bool current =
+            agent.connected ? managed : reader && reader->id == m_devices.current().id;
+        QString firmware = managed ? agent.firmware : QString{};
+        if (firmware.isEmpty() && reader) {
+            firmware = reader->firmware;
+        }
+        const bool entered = firmware.isEmpty() && reader && !reader->enteredFirmware.isEmpty();
+        if (firmware.isEmpty()) {
+            firmware = entered ? reader->enteredFirmware : pairing.value("firmware").toString();
+        }
+        QVariantMap entry{{"managed", managed},
+                          {"current", current},
+                          {"online", online},
+                          {"firmware", firmware},
+                          {"firmwareEntered", entered},
+                          {"connection", channel(reader, managed)}};
+        if (reader) {
+            entry["readerId"] = reader->id;
+            entry["model"] = reader->model;
+            entry["name"] = readerName(*reader);
+        }
+        if (!pairing.isEmpty()) {
+            entry["pairing"] = pairing;
+        }
+        (online ? connected : offline).append(entry);
+        agentListed |= managed;
+    };
+
+    for (const auto &value : jobs()->pairedDevices()) {
+        const auto pairing = value.toMap();
+        const auto id = pairing.value("id").toString();
+        const auto session = pairing.value("session").toString();
+        const auto match =
+            std::find_if(readers.cbegin(), readers.cend(), [&](const DeviceInfo &reader) {
+                return reader.matches(id, session);
+            });
+        const auto *reader = match == readers.cend() ? nullptr : &*match;
+        if (reader) {
+            pairedReaders.insert(reader->id);
+        }
+        append(reader, pairing, managesPairing(agent, pairing));
+    }
+    for (const auto &reader : readers) {
+        if (!pairedReaders.contains(reader.id)) {
+            append(&reader,
+                   {},
+                   agent.connected && reader.matches(agent.deviceIdentity, agent.session));
+        }
+    }
+    if (agent.connected && !agentListed) {
+        append(nullptr, {}, true);
+    }
+    return connected + offline;
+}
+
 void Application::showPairedDevice(const QString &id)
 {
     m_pairedDeviceId = id;
@@ -122,11 +239,9 @@ void Application::setSurface(Surface::Id destination)
 {
     if (destination == Surface::Wifi) {
         const auto agent = jobs()->agentStatus();
-        const auto saved = pairedDevice();
-        const bool selected = surface() == Surface::Device ||
-                              (surface() == Surface::PairedDevice &&
-                               (saved.value("session").toString() == agent.session ||
-                                saved.value("id").toString() == agent.deviceIdentity));
+        const bool selected =
+            surface() == Surface::Device ||
+            (surface() == Surface::PairedDevice && managesPairing(agent, pairedDevice()));
         if (!selected || !agent.connected || !agent.verified || agent.session.isEmpty())
             return;
         m_wifiPeer = agent.session;
@@ -388,15 +503,7 @@ QString Application::compatibilityDetail() const
 
 QString Application::connectionChannel() const
 {
-    if (jobs()->agentStatus().connected) {
-        return translated("SSH over USB");
-    }
-    const auto device = m_devices.current();
-    if (device.transport == StorageTransport::Mtp) {
-        return translated("MTP");
-    }
-    if (!device.root.isEmpty()) {
-        return translated("File storage");
-    }
-    return device.present() ? translated("USB · waiting for storage") : QString();
+    const auto &reader = m_devices.current();
+    const bool managed = jobs()->agentStatus().connected;
+    return reader.present() || managed ? channel(&reader, managed) : QString{};
 }

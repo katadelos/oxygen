@@ -82,15 +82,9 @@ SurfacePage {
         Layout.maximumWidth: 680
         spacing: 16
 
-        FormPicker {
-            visible: oxygen.devices.devices.length > 1
+        DevicePicker {
             enabled: !oxygen.jobs.busy && !oxygen.jobs.agent.connected
             Layout.fillWidth: true
-            model: oxygen.devices.devices
-            textRole: "name"; valueRole: "id"
-            currentValue: root.detected.id
-            onActivated: oxygen.devices.select(currentValue)
-            Accessible.name: qsTr("Connected Kindle")
         }
         DeviceFacts {
             visible: root.lockedModel

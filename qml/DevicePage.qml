@@ -6,51 +6,25 @@ import Oxygen as App
 SurfacePage {
     id: page
     readonly property bool saved: oxygen.surface === App.Surface.PairedDevice
-    readonly property var pairing: {
-        if (saved) return oxygen.pairedDevice;
-        const agent = oxygen.jobs.agent;
-        const reader = oxygen.devices.current;
-        const id = agent.connected ? agent.deviceIdentity : reader.id;
-        const session = agent.connected ? agent.session : reader.session;
-        return oxygen.jobs.pairedDevices.find(item => sameDevice(item.id, item.session, id, session));
-    }
+    readonly property var entry: oxygen.deviceEntries.find(item =>
+        saved ? item.pairing?.id === oxygen.pairedDevice.id : item.current)
+    readonly property var pairing: entry?.pairing
     readonly property bool hasDevice: saved ? !!pairing?.id : oxygen.deviceConnected
     readonly property string deviceName: saved
         ? qsTranslate("Workflow", pairing?.label || "") || qsTranslate("HomePage", "Kindle")
         : oxygen.connectedDeviceName || qsTranslate("HomePage", "Kindle")
-    function sameDevice(id, session, otherId, otherSession) {
-        return (!!id && id === otherId) || (!!session && session === otherSession);
-    }
-    readonly property bool agentConnected: oxygen.jobs.agent.connected &&
-        (!saved || sameDevice(pairing?.id, pairing?.session, oxygen.jobs.agent.deviceIdentity, oxygen.jobs.agent.session))
-    readonly property bool currentStorage: {
-        const reader = oxygen.devices.current;
-        if (!reader.present) return false;
-        if (saved) return sameDevice(pairing?.id, pairing?.session, reader.id, reader.session);
-        const agent = oxygen.jobs.agent;
-        return !agent.connected || sameDevice(agent.deviceIdentity, agent.session, reader.id, reader.session);
-    }
-    readonly property var savedStorage: saved && pairing?.id ? oxygen.devices.devices.find(
-        reader => sameDevice(pairing.id, pairing.session, reader.id, reader.oxygenSession)) : null
-    readonly property bool storageConnected: currentStorage || !!savedStorage
+    readonly property bool agentConnected: !!entry?.managed
+    readonly property bool storageConnected: !!entry?.readerId
     readonly property bool showDisconnect: agentConnected && oxygen.jobs.agent.setupComplete && !oxygen.operation.status.running
     readonly property bool pairedForManagement: !!pairing?.setupComplete
-    readonly property bool chooseDevice: !saved && !agentConnected && oxygen.devices.devices.length > 1
+    readonly property bool chooseDevice: !saved && !agentConnected && oxygen.devices.count > 1
     readonly property bool enterMtpFirmware: !saved && !agentConnected && !oxygen.settingsLocked
         && oxygen.devices.mtpFirmwareEntryAllowed
     readonly property var details: {
-        if (!hasDevice) return [];
-        const reported = (agentConnected && oxygen.jobs.agent.firmware) || (currentStorage && oxygen.devices.current.firmware)
-            || savedStorage?.firmware;
-        const entered = currentStorage && oxygen.devices.current.enteredFirmware;
-        const firmware = reported || entered || pairing?.firmware;
-        const channel = agentConnected ? qsTranslate("AppView", "SSH over USB")
-            : currentStorage && !oxygen.jobs.agent.connected ? oxygen.connectionChannel
-            : savedStorage?.transport === "mtp" ? qsTranslate("AppView", "MTP")
-            : savedStorage?.path ? qsTranslate("AppView", "File storage") : storageConnected ? "USB" : qsTr("Offline");
-        const rows = [{label: qsTr("Connection"), value: channel}];
-        if (!enterMtpFirmware) rows.unshift({label: qsTr("Firmware"), value: firmware,
-            detail: !reported && entered ? qsTr("Entered from Device Info") : ""});
+        if (!entry) return [];
+        const rows = [{label: qsTr("Connection"), value: entry.connection}];
+        if (!enterMtpFirmware) rows.unshift({label: qsTr("Firmware"), value: entry.firmware,
+            detail: entry.firmwareEntered ? qsTr("Entered from Device Info") : ""});
         if (!saved && !oxygen.settingsLocked && oxygen.setupUnavailableForModel)
             rows.push({label: qsTr("Setup"), value: qsTranslate("Main", "Setup unavailable")});
         if (agentConnected) {
@@ -66,19 +40,10 @@ SurfacePage {
     title: hasDevice ? deviceName : qsTr("About device")
     description: saved || hasDevice || chooseDevice ? "" : qsTr("Connect your Kindle to see its details.")
     maxContentWidth: Theme.workspaceWidth
-    FormPicker {
+    DevicePicker {
         visible: page.chooseDevice
         enabled: !oxygen.jobs.busy && !oxygen.operation.status.running
         Layout.fillWidth: true
-        model: oxygen.devices.devices.map(reader => {
-            const known = reader.modelId && oxygen.selection.devices.find(entry => entry.id === reader.modelId);
-            return {id: reader.id, label: known?.label || reader.name || qsTranslate("HomePage", "Kindle")};
-        })
-        textRole: "label"; valueRole: "id"
-        currentValue: oxygen.devices.current.id
-        displayText: currentIndex < 0 ? qsTranslate("HomePage", "Choose a connected Kindle") : currentText
-        onActivated: oxygen.devices.select(currentValue)
-        Accessible.name: qsTranslate("HomePage", "Connected Kindle")
     }
     MtpFirmwareEditor {
         visible: page.enterMtpFirmware

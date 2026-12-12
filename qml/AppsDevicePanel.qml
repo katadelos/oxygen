@@ -11,9 +11,8 @@ Dialog {
     signal browseRequested()
 
     readonly property bool connected: oxygen.deviceConnected
-    readonly property bool anyConnected: oxygen.devices.devices.length > 0
-    readonly property bool hasModel: (connected || !!oxygen.retainedDevice) && oxygen.selection.modelIdentified
-    readonly property bool hasFirmware: (connected || !!oxygen.retainedDevice) && !!oxygen.selection.firmware
+    readonly property bool hasModel: (connected || oxygen.retainedDevice) && oxygen.selection.modelIdentified
+    readonly property bool hasFirmware: (connected || oxygen.retainedDevice) && !!oxygen.selection.firmware
     readonly property bool inProgress: oxygen.operation.status.running
     readonly property bool management: oxygen.jobs.agent.setupComplete && !inProgress
     readonly property bool managementBusy: !oxygen.operation.canSelectApps && !inProgress
@@ -46,7 +45,7 @@ Dialog {
         if (mounting) return oxygen.devices.current.mountMessage;
         if (management && !oxygen.jobs.agent.connected)
             return qsTr("Open Oxygen in your Kindle library, then connect its USB cable to manage apps.");
-        if (!connected) return anyConnected ? qsTr("Choose the connected device you want to set up.")
+        if (!connected) return oxygen.anyDeviceConnected ? qsTr("Choose the connected device you want to set up.")
                                             : qsTr("Use a USB data cable. Your device will appear here automatically.");
         if (management || !oxygen.catalogs.available) return "";
         if (setupUnavailable) return oxygen.compatibilityDetail;
@@ -113,7 +112,7 @@ Dialog {
                         Layout.fillWidth: true; spacing: 3
                         PanelText {
                             text: root.hasModel ? oxygen.selection.deviceName : root.connected ? qsTr("Your Kindle")
-                                : root.anyConnected ? qsTr("Choose your Kindle") : qsTr("Connect your Kindle")
+                                : oxygen.anyDeviceConnected ? qsTr("Choose your Kindle") : qsTr("Connect your Kindle")
                             font.pixelSize: Theme.keySize; font.weight: Font.DemiBold; color: Theme.ink
                         }
                         PanelText {
@@ -133,23 +132,9 @@ Dialog {
                     }
                 }
 
-                FormPicker {
-                    visible: oxygen.devices.devices.length > 1
+                DevicePicker {
                     enabled: !root.managementBusy && !oxygen.jobs.agent.connected
                     Layout.fillWidth: true
-                    model: {
-                        if (!visible) return [];
-                        const models = oxygen.selection.devices;
-                        return oxygen.devices.devices.map(device => {
-                            const known = device.modelId && models.find(entry => entry.id === device.modelId);
-                            return {id: device.id, label: known?.label || device.name || qsTr("Kindle")};
-                        });
-                    }
-                    textRole: "label"; valueRole: "id"
-                    currentValue: oxygen.devices.current.id
-                    displayText: currentIndex < 0 ? qsTr("Choose a connected Kindle") : currentText
-                    onActivated: oxygen.devices.select(currentValue)
-                    Accessible.name: qsTr("Connected Kindle")
                 }
 
                 RowLayout {
@@ -200,7 +185,7 @@ Dialog {
                     }
                 }
                 ActionButton {
-                    visible: !root.management && !root.inProgress && !root.anyConnected && !oxygen.developerMode
+                    visible: !root.management && !root.inProgress && !oxygen.anyDeviceConnected && !oxygen.developerMode
                     text: qsTr("Check compatibility"); quiet: true
                     onClicked: {
                         root.close();

@@ -51,6 +51,9 @@ class Application : public QObject
     Q_PROPERTY(OperationController *operation READ operation NOTIFY modeChanged)
     Q_PROPERTY(DeviceJobs *jobs READ jobs NOTIFY modeChanged)
     Q_PROPERTY(QVariantMap pairedDevice READ pairedDevice NOTIFY pairedDeviceChanged)
+    Q_PROPERTY(QVariantList deviceEntries READ deviceEntries NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList readerChoices READ readerChoices NOTIFY devicesChanged)
+    Q_PROPERTY(bool anyDeviceConnected READ anyDeviceConnected NOTIFY devicesChanged)
     Q_PROPERTY(QString wifiPeer READ wifiPeer NOTIFY surfaceChanged)
     Q_PROPERTY(bool retainedDevice READ retainedDevice NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
@@ -102,6 +105,10 @@ class Application : public QObject
     DeviceJobs *jobs() const { return &m_controller->jobs(); }
 
     QVariantMap pairedDevice() const;
+    QVariantList deviceEntries() const;
+    QVariantList readerChoices() const;
+    bool anyDeviceConnected() const;
+
     Q_INVOKABLE void showPairedDevice(const QString &id);
 
     bool retainedDevice() const;
@@ -136,6 +143,7 @@ class Application : public QObject
     void modeChanged();
     void surfaceChanged();
     void pairedDeviceChanged();
+    void devicesChanged();
     void catalogsReady();
 
   private:

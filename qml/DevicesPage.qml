@@ -11,38 +11,11 @@ SurfacePage {
     maxContentWidth: Theme.workspaceWidth
     headerAction: entries.length && !pairings.length ? openAppsAction : null
     readonly property var pairings: oxygen.jobs.pairedDevices
-    readonly property var readers: oxygen.devices.devices
     readonly property bool managing: oxygen.jobs.agent.connected
-    readonly property string managedId: oxygen.jobs.agent.deviceIdentity
-    readonly property string managedSession: oxygen.jobs.agent.session
-    readonly property var entries: {
-        const connected = [];
-        const offline = [];
-        const pairedReaders = new Set();
-        for (const pairing of pairings) {
-            const reader = readers.find(item => sameDevice(pairing.id, pairing.session, item.id, item.oxygenSession));
-            const managed = managing && (sameDevice(pairing.id, pairing.session, managedId, managedSession) ||
-                (reader && sameDevice(reader.id, reader.oxygenSession, managedId, managedSession)));
-            if (reader) pairedReaders.add(reader.id);
-            const online = !!reader || managed;
-            (online ? connected : offline).push({pairing, reader, managed, online});
-        }
-        for (const reader of readers) {
-            if (!pairedReaders.has(reader.id)) {
-                const managed = managing && sameDevice(reader.id, reader.oxygenSession, managedId, managedSession);
-                connected.push({reader, managed, online: true});
-            }
-        }
-        if (managing && !connected.some(device => device.managed))
-            connected.push({managed: true, online: true});
-        return connected.concat(offline);
-    }
-    function sameDevice(id, session, otherId, otherSession) {
-        return (!!id && id === otherId) || (!!session && session === otherSession);
-    }
+    readonly property var entries: oxygen.deviceEntries
     function openDevice(entry) {
         if (entry.pairing) oxygen.showPairedDevice(entry.pairing.id);
-        else if (entry.managed || (entry.reader && oxygen.devices.select(entry.reader.id)))
+        else if (entry.managed || (entry.readerId && oxygen.devices.select(entry.readerId)))
             oxygen.surface = App.Surface.Device;
     }
 
@@ -108,15 +81,11 @@ SurfacePage {
                     id: row
                     readonly property var entry: groupRow.modelData
                     readonly property var pairing: entry.pairing
-                    readonly property var reader: entry.reader
-                    readonly property string modelId: pairing?.model || reader?.modelId || (entry.managed ? oxygen.jobs.agent.model : "")
-                    readonly property string name: {
-                        if (pairing?.label) return qsTranslate("Workflow", pairing.label);
-                        const known = oxygen.selection.devices.find(item => item.id === modelId);
-                        return known?.label || reader?.name || qsTranslate("HomePage", "Kindle");
-                    }
+                    readonly property string modelId: pairing?.model || entry.model || (entry.managed ? oxygen.jobs.agent.model : "")
+                    readonly property string name: pairing?.label ? qsTranslate("Workflow", pairing.label)
+                        : entry.name || oxygen.connectedDeviceName || qsTranslate("HomePage", "Kindle")
                     readonly property string meta: {
-                        const firmware = (entry.managed && oxygen.jobs.agent.firmware) || reader?.firmware || pairing?.firmware;
+                        const firmware = entry.firmware;
                         const parts = [];
                         if (firmware) parts.push(qsTranslate("HomePage", "Firmware %1").arg(firmware));
                         if (pairing && !pairing.setupComplete) parts.push(qsTr("Setup incomplete"));
@@ -126,19 +95,14 @@ SurfacePage {
                             parts.push(qsTranslate("DevicePage", "Pairing ID") + " " + pairing.session.slice(-6).toUpperCase());
                         return parts.join("  ·  ");
                     }
-                    readonly property string connection: {
-                        if (entry.managed) return qsTranslate("AppView", "SSH over USB");
-                        if (!reader) return qsTranslate("DevicePage", "Offline");
-                        if (reader.transport === "mtp") return qsTranslate("AppView", "MTP");
-                        return reader.path ? qsTranslate("AppView", "File storage") : "USB";
-                    }
+                    readonly property string connection: entry.connection
                     readonly property bool compact: width < 440
                     Layout.fillWidth: true; Layout.minimumWidth: 0
                     implicitHeight: Math.max(70, implicitContentHeight + topPadding + bottomPadding)
                     horizontalPadding: 6; verticalPadding: 12
                     hoverEnabled: true; focusPolicy: Qt.StrongFocus
-                    enabled: !!pairing || entry.managed || (!page.managing && (!!reader &&
-                        (reader.id === oxygen.devices.current.id || (!oxygen.jobs.busy && !oxygen.settingsLocked))))
+                    enabled: !!pairing || entry.managed || (!page.managing && !!entry.readerId &&
+                        (entry.current || (!oxygen.jobs.busy && !oxygen.settingsLocked)))
                     Accessible.name: row.name
                     Accessible.description: [row.meta, row.connection].filter(Boolean).join(", ")
                     Keys.onReturnPressed: click()

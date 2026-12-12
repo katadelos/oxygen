@@ -12,11 +12,11 @@ ApplicationWindow {
     color: Theme.canvas
     font.family: Theme.body; font.pixelSize: Theme.bodySize; font.weight: Font.Normal
     palette { window: Theme.canvas; windowText: Theme.ink; base: Theme.paper; text: Theme.ink; button: Theme.paper; buttonText: Theme.ink; highlight: Theme.accent; highlightedText: Theme.paper }
-    readonly property bool connected: oxygen.devices.devices.length > 0 || !!oxygen.jobs.agent.connected
+    readonly property bool connected: oxygen.anyDeviceConnected
     readonly property string connectedLabel: {
         if (!connected) return qsTr("No Kindle connected");
         const full = oxygen.connectedDeviceName;
-        if (!full) return oxygen.devices.devices.length > 1
+        if (!full) return oxygen.devices.count > 1
             ? qsTranslate("HomePage", "Choose a connected Kindle") : qsTr("Kindle connected");
         const year = /\s+\(\d{4}(?:\/\d{4})?\)$/;
         const family = full.replace(year, "");
