@@ -42,7 +42,7 @@ class DeviceJobs final : public QObject
 
     ShellSession *shell() { return &m_shell; }
 
-    Q_INVOKABLE void readWifi(const QString &peer, bool scan);
+    Q_INVOKABLE void readWifi(const QString &peer);
     Q_INVOKABLE void addWifi(const QString &peer,
                              const QString &ssid,
                              const QString &security,

@@ -675,14 +675,14 @@ bool DeviceJobs::filler(FillerStatus::Action action, const DeviceInfo &device)
            m_private->startFiller(action, device);
 }
 
-void DeviceJobs::readWifi(const QString &peer, bool scan)
+void DeviceJobs::readWifi(const QString &peer)
 {
     auto networks = std::make_shared<QVariantMap>();
     runAgent(
-        [this, peer, scan, networks](AgentClient &agent) {
+        [this, peer, networks](AgentClient &agent) {
             *networks = m_private->simulation
                             ? m_private->simulation->wifiNetworks(peer)
-                            : WifiNetworks::read(agent.pairedTransport(peer), scan);
+                            : WifiNetworks::read(agent.pairedTransport(peer), true);
         },
         [this, peer, networks](const StorageOutcome &outcome) {
             emit wifiRead(peer,

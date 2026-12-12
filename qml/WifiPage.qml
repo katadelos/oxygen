@@ -19,20 +19,17 @@ App.SurfacePage {
     property bool waiting: false
     property bool ready: false
 
-    function refresh(scan) {
+    function refresh() {
         if (!available || !ready || loading) return;
         if (oxygen.jobs.busy) { waiting = true; return; }
         waiting = false;
         loading = true;
         error = "";
-        oxygen.jobs.readWifi(peer, scan);
+        oxygen.jobs.readWifi(peer);
     }
-    function edit(ssid, security) {
-        form.openFor(ssid, security);
-    }
-    Component.onCompleted: { ready = true; refresh(true); }
+    Component.onCompleted: { ready = true; refresh(); }
     onAvailableChanged: {
-        if (available) refresh(true);
+        if (available) refresh();
         else {
             form.close();
             networks = null; error = ""; notice = ""; loading = false; adding = false; waiting = false;
@@ -40,7 +37,7 @@ App.SurfacePage {
     }
     Connections {
         target: oxygen.jobs
-        function onBusyChanged() { if (page.waiting && !oxygen.jobs.busy) page.refresh(true); }
+        function onBusyChanged() { if (page.waiting && !oxygen.jobs.busy) page.refresh(); }
         function onWifiRead(peer, networks, error) {
             if (!page.available || peer !== page.peer) return;
             page.loading = false; page.error = error;
@@ -64,7 +61,7 @@ App.SurfacePage {
             objectName: "addWifiButton"
             text: qsTr("Add network")
             enabled: !page.adding && !oxygen.jobs.busy
-            onClicked: page.edit("", "wpa2")
+            onClicked: form.openFor("", "wpa2")
         }
     }
 
@@ -81,7 +78,7 @@ App.SurfacePage {
         visible: page.available && !!page.error && !page.networks
         Layout.alignment: Qt.AlignLeft
         text: qsTr("Try again"); enabled: !oxygen.jobs.busy
-        onClicked: page.refresh(true)
+        onClicked: page.refresh()
     }
     NetworkGroup {
         heading: qsTr("Saved networks")
@@ -115,7 +112,7 @@ App.SurfacePage {
             App.ActionButton {
                 visible: group.nearby; quiet: true
                 text: page.loading ? qsTr("Scanning…") : qsTr("Refresh")
-                enabled: !oxygen.jobs.busy; onClicked: { page.notice = ""; page.refresh(true); }
+                enabled: !oxygen.jobs.busy; onClicked: { page.notice = ""; page.refresh(); }
             }
         }
         Pane {
@@ -159,7 +156,7 @@ App.SurfacePage {
                                 visible: group.nearby && row.modelData.supported
                                 text: qsTr("Add"); quiet: true; enabled: !oxygen.jobs.busy
                                 Accessible.name: qsTr("Add %1").arg(row.modelData.ssid)
-                                onClicked: page.edit(row.modelData.ssid, row.modelData.security)
+                                onClicked: form.openFor(row.modelData.ssid, row.modelData.security)
                             }
                         }
                     }
@@ -179,13 +176,13 @@ App.SurfacePage {
         property bool discovered: false
         function openFor(ssid, method) {
             discovered = !!ssid; feedback = ""; nameField.text = ssid; passwordField.clear();
-            security.currentIndex = Math.max(0, methods.findIndex(item => item.value === method));
+            security.currentIndex = Math.max(0, security.indexOfValue(method));
             open();
         }
         readonly property var methods: [{label: "WPA2 Personal", value: "wpa2"}, {label: "WPA Personal", value: "wpa"}, {label: qsTr("Open"), value: "open"}]
         function submit() {
             if (page.adding || !page.available || oxygen.jobs.busy) return;
-            const mode = methods[security.currentIndex].value;
+            const mode = security.currentValue;
             const password = mode === "open" ? "" : passwordField.text;
             feedback = oxygen.jobs.wifiValidationError(nameField.text, mode, password);
             if (feedback) return;
