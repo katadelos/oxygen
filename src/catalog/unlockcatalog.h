@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include <QVariantList>
 
 // Device compatibility and route availability are pure catalogue queries.
 class UnlockCatalog
@@ -19,14 +20,14 @@ class UnlockCatalog
     static QString mtpFirmwareError(const QString &model, const QString &firmware);
     static bool
     matches(const QJsonObject &candidate, const QString &model, const QString &firmware);
-    static QString preferred(const QString &model, const QString &firmware);
     static QJsonObject select(const Selection &selection);
-    static QJsonArray choices(const QString &model, const QString &firmware);
+    static QVariantList choices(const QString &model, const QString &firmware);
     static QString otaStatus(const QString &model);
-    static QString
-    compatibilityTitle(const QString &model, const QString &firmware, bool compatible);
-    static QString
-    compatibilityDetail(const QString &model, const QString &firmware, bool compatible);
+    struct Compatibility {
+        QString title, detail;
+    };
+    static Compatibility
+    compatibility(const QString &model, const QString &firmware, bool compatible);
 };
 
 #endif

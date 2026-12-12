@@ -164,11 +164,11 @@ void SelectionModel::setSelectedMethod(const QString &id)
     if (m_selectedMethod == id) {
         return;
     }
-    const auto choices = UnlockCatalog::choices(m_modelId, m_firmware);
-    if (!id.isEmpty() && std::none_of(choices.cbegin(), choices.cend(), [&](const auto &choice) {
-            return choice.toObject().value("id") == id;
-        })) {
-        return;
+    if (!id.isEmpty()) {
+        const auto method = UnlockCatalog::select({m_modelId, m_firmware, id});
+        if (method.value("id") != id) {
+            return;
+        }
     }
     m_selectedMethod = id;
     emit changed();
@@ -252,12 +252,12 @@ QString SelectionModel::fillerDetail() const
 
 QString SelectionModel::compatibilityTitle() const
 {
-    return UnlockCatalog::compatibilityTitle(m_modelId, m_firmware, compatible());
+    return UnlockCatalog::compatibility(m_modelId, m_firmware, compatible()).title;
 }
 
 QString SelectionModel::compatibilityDetail() const
 {
-    return UnlockCatalog::compatibilityDetail(m_modelId, m_firmware, compatible());
+    return UnlockCatalog::compatibility(m_modelId, m_firmware, compatible()).detail;
 }
 
 bool SelectionModel::selectionReady() const
@@ -295,37 +295,12 @@ bool SelectionModel::setToolSelected(const QString &id, bool selected)
 
 void SelectionModel::catalogUpdated()
 {
-    QList<const AppCatalog::App *> ordered;
-    ordered.reserve(m_catalog.entries().size());
-    for (const auto &app : m_catalog.entries()) {
-        ordered.append(&app);
-    }
+    m_orderedApps = m_catalog.entries();
     const QCollator collator(QLocale(m_preferences.language()));
-    std::sort(ordered.begin(), ordered.end(), [&](const auto *left, const auto *right) {
-        const int order = collator.compare(left->name, right->name);
-        return order ? order < 0 : left->id < right->id;
+    std::sort(m_orderedApps.begin(), m_orderedApps.end(), [&](const auto &left, const auto &right) {
+        const int order = collator.compare(left.name, right.name);
+        return order ? order < 0 : left.id < right.id;
     });
-
-    m_appChoices.clear();
-    m_appChoices.reserve(ordered.size());
-    for (const auto *app : std::as_const(ordered)) {
-        m_appChoices.append(QVariantMap{
-            {"id", app->id},
-            {"name", app->name},
-            {"description",
-             QCoreApplication::translate("AppCatalog", app->description.toUtf8().constData())},
-            {"category",
-             QCoreApplication::translate("AppCatalog", app->category.toUtf8().constData())},
-            {"categoryId", app->category},
-            {"platforms", app->platforms},
-            {"keepsReaderFiles", app->id == AppCatalog::KOReaderId},
-            {"iconUrl", app->iconUrl.toString()},
-            {"logoUrl", app->logoUrl.toString()},
-            {"heroImage", app->heroImage.toString()},
-            {"heroColor", app->heroColor},
-            {"featuredOrder", app->featuredOrder},
-            {"recommendedOrder", app->recommendedOrder}});
-    }
 
     m_categories.clear();
     for (const auto &category : m_catalog.categories()) {
@@ -343,12 +318,12 @@ void SelectionModel::refreshChoices()
     m_platform = target.platform;
     const QSet<QString> installedIds(agent.installedApps.cbegin(), agent.installedApps.cend());
 
+    m_appChoices.clear();
+    m_appChoices.reserve(m_orderedApps.size());
     m_selectable.clear();
-    m_selectable.reserve(m_appChoices.size());
+    m_selectable.reserve(m_orderedApps.size());
     QMap<QString, QString> selected;
-    for (auto &item : m_appChoices) {
-        auto &row = get<QVariantMap>(item);
-        const auto &app = *m_catalog.find(row.value("id").toString());
+    for (const auto &app : std::as_const(m_orderedApps)) {
         const auto support = target.availability(app);
         const bool installed = target.sameModel && installedIds.contains(app.id);
         const bool available = support.reason.isEmpty();
@@ -358,16 +333,32 @@ void SelectionModel::refreshChoices()
         if (!installed && (available || support.unknown) && m_selectedApps.contains(app.id)) {
             selected.insert(app.id, app.name);
         }
-        row.insert("available", available);
-        row.insert("compatibilityUnknown", support.unknown);
-        row.insert("reason", support.reason);
-        row.insert("installed", installed);
-        row.insert("removable", installed && agent.canRemove(app.id));
-        row.insert("requiredBy",
-                   installed ? parentNames(m_catalog, agent.requiredBy.value(app.id).toStringList())
-                             : QStringList{});
-        row.insert("isCore", installed && agent.isCore(app.id));
-        row.insert("version", app.version(m_platform));
+        m_appChoices.append(QVariantMap{
+            {"id", app.id},
+            {"name", app.name},
+            {"description",
+             QCoreApplication::translate("AppCatalog", app.description.toUtf8().constData())},
+            {"category",
+             QCoreApplication::translate("AppCatalog", app.category.toUtf8().constData())},
+            {"categoryId", app.category},
+            {"platforms", app.platforms},
+            {"keepsReaderFiles", app.id == AppCatalog::KOReaderId},
+            {"iconUrl", app.iconUrl.toString()},
+            {"logoUrl", app.logoUrl.toString()},
+            {"heroImage", app.heroImage.toString()},
+            {"heroColor", app.heroColor},
+            {"featuredOrder", app.featuredOrder},
+            {"recommendedOrder", app.recommendedOrder},
+            {"available", available},
+            {"compatibilityUnknown", support.unknown},
+            {"reason", support.reason},
+            {"installed", installed},
+            {"removable", installed && agent.canRemove(app.id)},
+            {"requiredBy",
+             installed ? parentNames(m_catalog, agent.requiredBy.value(app.id).toStringList())
+                       : QStringList{}},
+            {"isCore", installed && agent.isCore(app.id)},
+            {"version", app.version(m_platform)}});
     }
     const bool selectionChanged = m_selectedApps != selected;
     m_selectedApps = std::move(selected);
@@ -397,13 +388,5 @@ QVariantList SelectionModel::deviceChoices()
 
 QVariantList SelectionModel::methodChoices() const
 {
-    QVariantList result;
-    for (const auto &choice : UnlockCatalog::choices(m_modelId, m_firmware)) {
-        const auto method = choice.toObject();
-        result.append(QVariantMap{{"id", method.value("id").toString()},
-                                  {"name", method.value("name").toString()},
-                                  {"detail", method.value("detail").toString()},
-                                  {"resetsDevice", method.value("resetsDevice").toBool()}});
-    }
-    return result;
+    return UnlockCatalog::choices(m_modelId, m_firmware);
 }

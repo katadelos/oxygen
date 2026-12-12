@@ -132,6 +132,7 @@ class SelectionModel : public QObject
     QMap<QString, QString> m_selectedApps;
     QHash<QString, QString> m_selectable;
     QString m_platform;
+    QList<AppCatalog::App> m_orderedApps;
     QVariantList m_appChoices;
     QStringList m_categories;
     AgentStatus m_lastInventory;

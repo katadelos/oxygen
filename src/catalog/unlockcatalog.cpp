@@ -127,56 +127,51 @@ bool UnlockCatalog::matches(const QJsonObject &candidate,
     });
 }
 
-QString UnlockCatalog::preferred(const QString &model, const QString &firmware)
+namespace
 {
-    QString preferred;
+struct MatchingMethods {
+    QList<QJsonObject> available;
+    QJsonObject preferred;
+};
+
+MatchingMethods matchingMethods(const QString &model, const QString &firmware)
+{
+    MatchingMethods result;
     int priority = -1;
-    for (const auto &entry : methods()) {
+    for (const auto &entry : UnlockCatalog::methods()) {
         const auto candidate = entry.toObject();
-        const int rank = candidate.value("automaticPriority").toInt();
-        if (!matches(candidate, model, firmware)) {
+        if (!UnlockCatalog::matches(candidate, model, firmware)) {
             continue;
         }
+        result.available.append(candidate);
+        const int rank = candidate.value("automaticPriority").toInt();
         if (rank > priority) {
-            preferred = candidate.value("id").toString();
+            result.preferred = candidate;
             priority = rank;
         }
     }
-    return preferred;
+    return result;
 }
+} // namespace
 
 QJsonObject UnlockCatalog::select(const Selection &selection)
 {
-    const auto &model = selection.model;
-    const auto &firmware = selection.firmware;
-    const auto catalog = methods();
-    for (const auto &entry : catalog) {
-        const auto candidate = entry.toObject();
-        if (!selection.selected.isEmpty() &&
-            candidate.value("id").toString() == selection.selected &&
-            matches(candidate, model, firmware)) {
-            return candidate;
+    const auto matches = matchingMethods(selection.model, selection.firmware);
+    if (!selection.selected.isEmpty()) {
+        for (const auto &method : matches.available) {
+            if (method.value("id") == selection.selected) {
+                return method;
+            }
         }
     }
-    const auto automatic = preferred(model, firmware);
-    for (const auto &entry : catalog) {
-        if (entry.toObject().value("id").toString() == automatic) {
-            return entry.toObject();
-        }
-    }
-    return {};
+    return matches.preferred;
 }
 
-QJsonArray UnlockCatalog::choices(const QString &model, const QString &firmware)
+QVariantList UnlockCatalog::choices(const QString &model, const QString &firmware)
 {
-    QString automatic;
-    const auto preferredId = preferred(model, firmware);
-    for (const auto &entry : methods()) {
-        if (entry.toObject().value("id").toString() == preferredId) {
-            automatic = entry.toObject().value("name").toString();
-        }
-    }
-    QJsonArray result{QJsonObject{
+    const auto matches = matchingMethods(model, firmware);
+    const auto automatic = matches.preferred.value("name").toString();
+    QVariantList result{QVariantMap{
         {"id", ""},
         {"name", translated("Automatic")},
         {"detail",
@@ -184,14 +179,13 @@ QJsonArray UnlockCatalog::choices(const QString &model, const QString &firmware)
              ? translated("Choose a supported model and firmware to see the available methods.")
              : translated("Recommended: %1.").arg(automatic)},
         {"resetsDevice", false}}};
-    for (const auto &entry : methods()) {
-        const auto candidate = entry.toObject();
-        if (matches(candidate, model, firmware)) {
-            auto localized = candidate;
-            localized["detail"] = QCoreApplication::translate(
-                "UnlockMethod", candidate.value("detail").toString().toUtf8().constData());
-            result.append(localized);
-        }
+    for (const auto &method : matches.available) {
+        const auto detail = method.value("detail").toString().toUtf8();
+        result.append(
+            QVariantMap{{"id", method.value("id").toString()},
+                        {"name", method.value("name").toString()},
+                        {"detail", QCoreApplication::translate("UnlockMethod", detail.constData())},
+                        {"resetsDevice", method.value("resetsDevice").toBool()}});
     }
     return result;
 }
@@ -203,56 +197,40 @@ QString UnlockCatalog::otaStatus(const QString &model)
     return models.value(model).toObject().value("status").toString("unknown");
 }
 
-QString
-UnlockCatalog::compatibilityTitle(const QString &model, const QString &firmware, bool compatible)
-{
-    if (model.isEmpty() || model == "UNKNOWN" || firmware.isEmpty()) {
-        return translated("Device details needed");
-    }
-    if (!firmwareValid(firmware)) {
-        return translated("Check the firmware version");
-    }
-    if ((model == "K4" || model == "K4B") && firmware != "4.1.4") {
-        return translated("Update your Kindle");
-    }
-    if (!releaseFirmware(model).isEmpty() &&
-        compareVersions(firmware, releaseFirmware(model)) < 0) {
-        return translated("Check the model and firmware");
-    }
-    return compatible ? translated("Ready to set up") : translated("Not supported yet");
-}
-
-QString
-UnlockCatalog::compatibilityDetail(const QString &model, const QString &firmware, bool compatible)
+UnlockCatalog::Compatibility
+UnlockCatalog::compatibility(const QString &model, const QString &firmware, bool compatible)
 {
     if (model == "UNKNOWN") {
-        return translated("This serial code belongs to a Kindle, but its exact model has not been "
-                          "identified. Oxygen "
-                          "cannot choose an unlock method yet.");
+        return {translated("Device details needed"),
+                translated("This serial code belongs to a Kindle, but its exact model has not been "
+                           "identified. Oxygen cannot choose an unlock method yet.")};
     }
     if (model.isEmpty() || firmware.isEmpty()) {
-        return translated("Choose your model and enter the exact firmware from Settings → Device "
-                          "Options → Device Info.");
+        return {translated("Device details needed"),
+                translated("Choose your model and enter the exact firmware from Settings → Device "
+                           "Options → Device Info.")};
     }
     if (!firmwareValid(firmware)) {
-        return translated("Enter the complete dotted version, for example 5.12.2.2. Do not enter "
-                          "the serial number "
-                          "or build number.");
+        return {translated("Check the firmware version"),
+                translated("Enter the complete dotted version, for example 5.12.2.2. Do not enter "
+                           "the serial number or build number.")};
     }
     if ((model == "K4" || model == "K4B") && firmware != "4.1.4") {
-        return translated("Kindle 4 setup requires firmware 4.1.4. Update your Kindle to 4.1.4 "
-                          "before continuing.");
+        return {translated("Update your Kindle"),
+                translated("Kindle 4 setup requires firmware 4.1.4. Update your Kindle to 4.1.4 "
+                           "before continuing.")};
     }
-    if (!releaseFirmware(model).isEmpty() &&
-        compareVersions(firmware, releaseFirmware(model)) < 0) {
-        return translated("This firmware does not match the selected model. Check the version in "
-                          "Settings → Device "
-                          "Options → Device Info.");
+    const auto release = releaseFirmware(model);
+    if (!release.isEmpty() && compareVersions(firmware, release) < 0) {
+        return {translated("Check the model and firmware"),
+                translated("This firmware does not match the selected model. Check the version in "
+                           "Settings → Device Options → Device Info.")};
     }
     if (compatible) {
-        return translated("Oxygen can prepare this model and firmware.");
+        return {translated("Ready to set up"),
+                translated("Oxygen can prepare this model and firmware.")};
     }
-    return translated("Oxygen does not support this model and firmware yet. Keep this firmware "
-                      "version to preserve "
-                      "future unlock options.");
+    return {translated("Not supported yet"),
+            translated("Oxygen does not support this model and firmware yet. Keep this firmware "
+                       "version to preserve future unlock options.")};
 }
