@@ -279,21 +279,26 @@ constexpr bool writesStorage(Action action)
 } // namespace Filler
 
 struct FillerSpace {
+    Q_GADGET
+    Q_PROPERTY(bool available MEMBER available)
+    Q_PROPERTY(qint64 freeBytes MEMBER freeBytes)
+    Q_PROPERTY(qint64 ownedBytes MEMBER ownedBytes)
+  public:
     bool available = false;
     qint64 freeBytes = -1, ownedBytes = 0;
 };
 
-struct FillerStatus : FillerSpace {
+struct FillerStatus {
     Q_GADGET
-    Q_PROPERTY(bool available MEMBER available)
+    Q_PROPERTY(bool available READ available)
     Q_PROPERTY(bool canFill READ canFill)
     Q_PROPERTY(bool managed READ managed)
     Q_PROPERTY(bool busy READ busy)
     Q_PROPERTY(bool cancelling READ cancelling)
     Q_PROPERTY(bool cancelled READ cancelled)
     Q_PROPERTY(bool finished READ finished)
-    Q_PROPERTY(qint64 freeBytes MEMBER freeBytes)
-    Q_PROPERTY(qint64 ownedBytes MEMBER ownedBytes)
+    Q_PROPERTY(qint64 freeBytes READ freeBytes)
+    Q_PROPERTY(qint64 ownedBytes READ ownedBytes)
     Q_PROPERTY(QString error MEMBER error)
     Q_PROPERTY(QString summary MEMBER summary)
     Q_PROPERTY(Filler::Action action MEMBER action)
@@ -309,13 +314,18 @@ struct FillerStatus : FillerSpace {
 
     static constexpr qint64 targetFreeBytes = 70LL * 1000 * 1000;
 
-    bool canFill() const { return freeBytes > targetFreeBytes; }
+    FillerSpace space;
+
+    bool available() const { return space.available; }
+    qint64 freeBytes() const { return space.freeBytes; }
+    qint64 ownedBytes() const { return space.ownedBytes; }
+    bool canFill() const { return space.freeBytes > targetFreeBytes; }
 
     Action action = Action::None;
     Phase phase = Phase::Idle;
     QString error, summary;
 
-    bool managed() const { return ownedBytes > 0; }
+    bool managed() const { return space.ownedBytes > 0; }
 
     bool busy() const { return phase == Phase::Running || phase == Phase::Stopping; }
 

@@ -129,6 +129,7 @@ QJsonObject applyFixture(Application &app, const QJsonObject &action)
     auto filler = value.value("filler").toObject();
     const auto actionName = filler.take("action").toString();
     fixture.filler = fixtureProperties<FillerStatus>(filler);
+    fixture.filler.space = fixtureProperties<FillerSpace>(filler);
     fixture.filler.phase = fillerPhase(filler);
     const auto actions = QMetaEnum::fromType<Filler::Action>();
     for (int i = 0; i < actions.keyCount(); ++i) {

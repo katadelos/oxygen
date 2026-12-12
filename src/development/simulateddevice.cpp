@@ -60,7 +60,7 @@ class SimulatedDevice::Storage final : public FilesystemAccess
         return {qMax(qint64(0), budget - used()), qMax(budget, 1024LL * 1024 * 1024), true};
     }
 
-    void configure(const FillerStatus &fixture)
+    void configure(const FillerSpace &fixture)
     {
         QDir(root).removeRecursively();
         QDir().mkpath(root);
@@ -314,7 +314,7 @@ void SimulatedDevice::setFixture(const DeviceFixture &fixture)
     m_commandError = fixture.commandError;
     m_available = fixture.connected;
     m_connected = false;
-    m_storage->configure(fixture.filler);
+    m_storage->configure(fixture.filler.space);
     if (m_agent.paired) {
         savePairing();
     }
