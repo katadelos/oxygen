@@ -55,7 +55,6 @@ StepAction action(const QJsonObject &step, int stage)
     };
     static const QHash<QString, Operation> operations{
         {"prepare-device", {OperationStage::Prepare, StepAction::PrepareStorage}},
-        {"finish-device", {OperationStage::Unlock, StepAction::FinishStorage}},
         {"stage-gold", {OperationStage::Unlock, StepAction::StageAgent}},
         {"eject-device", {OperationStage::Unlock, StepAction::Eject}},
         {"verify-gold", {OperationStage::Setup, StepAction::ConnectAgent}},
@@ -97,13 +96,13 @@ Instruction instruction(const QString &name, const QJsonObject &entry, bool prel
     return text;
 }
 
-OperationStep operationStep(const QString &name, int stage, const QJsonObject &entry, bool preload = false)
+OperationStep operationStep(const QString &name, int stage, const QJsonObject &entry, bool preload)
 {
     OperationStep result;
     result.stage = stage;
     result.instruction = instruction(name, entry, preload);
     result.action = action(entry, stage);
-    result.automatic = entry["autoAdvance"].toBool();
+    result.autoAdvance = entry["autoAdvance"].toBool();
     if (preload) {
         const auto browser = entry["browserState"].toObject();
         result.browserUrl = browser["url"].toString();
@@ -112,28 +111,17 @@ OperationStep operationStep(const QString &name, int stage, const QJsonObject &e
     return result;
 }
 
-void appendDeviceRecipe(QList<OperationStep> &result, const RecipeContext &context)
+void appendRecipe(QList<OperationStep> &result, int stage, const RecipeContext &context)
 {
-    const auto &name = context.method.id;
-    const auto steps = CatalogData::document("recipes/unlocks/" + name + ".json").value("steps").toArray();
-    const bool preload = canPreloadBrowser(context);
-    for (const auto &value : steps) {
-        const auto entry = value.toObject();
-        if (!included(entry, context)) {
-            continue;
-        }
-        result.append(operationStep(name, OperationStage::Unlock, entry, preload));
-    }
-}
-
-void appendCommonRecipe(QList<OperationStep> &result, int stage, const RecipeContext &context)
-{
-    const auto name = OperationStage::id(stage);
-    const auto steps = CatalogData::document("recipes/" + name + ".json").value("steps").toArray();
+    const bool unlock = stage == OperationStage::Unlock;
+    const auto name = unlock ? context.method.id : OperationStage::id(stage);
+    const auto path = (unlock ? "recipes/unlocks/" : "recipes/") + name + ".json";
+    const auto steps = CatalogData::document(path).value("steps").toArray();
+    const bool preload = unlock && canPreloadBrowser(context);
     for (const auto &value : steps) {
         const auto entry = value.toObject();
         if (included(entry, context)) {
-            result.append(operationStep(name, stage, entry));
+            result.append(operationStep(name, stage, entry, preload));
         }
     }
 }
@@ -168,10 +156,10 @@ bootstrapPlan(const SelectionModel &selection, StorageTransport transport, QStri
                                 transport,
                                 selection.otaStatus() != "retired" && !selection.skipFiller()};
     try {
-        appendCommonRecipe(result, OperationStage::Prepare, context);
-        appendDeviceRecipe(result, context);
-        appendCommonRecipe(result, OperationStage::Setup, context);
-        appendCommonRecipe(result, OperationStage::Tools, context);
+        appendRecipe(result, OperationStage::Prepare, context);
+        appendRecipe(result, OperationStage::Unlock, context);
+        appendRecipe(result, OperationStage::Setup, context);
+        appendRecipe(result, OperationStage::Tools, context);
     } catch (const StorageFailure &failure) {
         if (error) {
             *error = failure.message;
@@ -235,8 +223,8 @@ QList<OperationStep> agentSetupPlan(const AgentStatus &agent,
                                 transport,
                                 UnlockCatalog::otaStatus(agent.model) != "retired" && !skipFiller};
     try {
-        appendCommonRecipe(result, OperationStage::Setup, context);
-        appendCommonRecipe(result, OperationStage::Tools, context);
+        appendRecipe(result, OperationStage::Setup, context);
+        appendRecipe(result, OperationStage::Tools, context);
         result.removeIf([&agent](const OperationStep &step) {
             return step.action == StepAction::ConnectAgent ||
                    (step.action == StepAction::InstallApps && agent.appsInstalled);

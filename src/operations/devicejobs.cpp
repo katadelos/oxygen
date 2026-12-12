@@ -607,22 +607,15 @@ FillerStatus DeviceJobs::fillerStatus() const
 void DeviceJobs::runStep(const OperationStep &step,
                          const SetupRequest &setup,
                          const DeviceInfo &device,
-                         bool reserveStorage,
-                         bool nativeSetup,
                          Completion done)
 {
     auto *d = m_private.get();
-    if (step.action == StepAction::PrepareStorage || step.action == StepAction::FinishStorage) {
-        const bool preparing = step.action == StepAction::PrepareStorage;
-        const auto action = preparing && reserveStorage ? FillerStatus::Action::Create
-                                                        : FillerStatus::Action::Remove;
-        d->startFiller(action, device, std::move(done), [d, setup, preparing, nativeSetup] {
+    if (step.action == StepAction::PrepareStorage) {
+        d->startFiller(Filler::Action::Remove, device, std::move(done), [d, setup] {
             if (d->simulation) {
                 d->simulation->setSetup(setup);
             }
-            if (preparing && nativeSetup) {
-                d->prepareAgent(setup);
-            }
+            d->prepareAgent(setup);
         });
         return;
     }
@@ -637,6 +630,11 @@ void DeviceJobs::runStep(const OperationStep &step,
                 d->simulation->setSetup(setup);
             }
             auto &agent = *d->agent;
+            const auto ensureConnected = [&agent] {
+                if (!agent.state().connected) {
+                    agent.connectPrepared();
+                }
+            };
             switch (step.action) {
             case StepAction::StageAgent:
                 d->stageAgent(step, setup, device);
@@ -648,22 +646,15 @@ void DeviceJobs::runStep(const OperationStep &step,
                 agent.connectPrepared();
                 break;
             case StepAction::InstallApps:
-                if (!agent.state().connected) {
-                    agent.connectPrepared();
-                }
+                ensureConnected();
                 agent.installApps(setup.apps);
                 break;
             case StepAction::FinishSetup:
-                if (!agent.state().connected) {
-                    agent.connectPrepared();
-                }
+                ensureConnected();
                 agent.finishSetup();
                 break;
-            case StepAction::PrepareStorage:
-            case StepAction::FinishStorage:
-            case StepAction::Manual:
-            case StepAction::WaitStorage:
-                break;
+            default:
+                Q_UNREACHABLE();
             }
         },
         std::move(done));

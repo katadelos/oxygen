@@ -59,8 +59,6 @@ class DeviceJobs final : public QObject
     void runStep(const OperationStep &step,
                  const SetupRequest &setup,
                  const DeviceInfo &device,
-                 bool reserveStorage,
-                 bool nativeSetup,
                  Completion done);
     void runAgent(AgentAction action, Completion done);
     bool filler(FillerStatus::Action action, const DeviceInfo &device);

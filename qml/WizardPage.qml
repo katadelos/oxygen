@@ -11,8 +11,6 @@ SurfacePage {
     readonly property var task: step.instruction
     readonly property string taskId: task.id
     readonly property var detected: oxygen.devices.current
-    readonly property var observed: oxygen.devices.devices.find(reader => reader.id === detected.id)
-        || (oxygen.devices.devices.length === 1 ? oxygen.devices.devices[0] : null)
     readonly property var mismatch: operation.mismatch
     readonly property bool editingDetails: oxygen.surface === App.Surface.Details
     readonly property bool details: editingDetails || operation.atDeviceStage
@@ -21,27 +19,20 @@ SurfacePage {
     readonly property bool kindle4: oxygen.selection.kindle4
     readonly property bool failed: !!operation.error
     readonly property bool wrongDevice: failed && !!mismatch.selectedModel
-    readonly property bool waiting: operation.canStop && !operation.busy
-    readonly property bool sameConnection: wrongDevice && !!observed && detected.storageReady
-        && detected.model === mismatch.selectedModel && detected.firmware === mismatch.selectedFirmware
-    readonly property string comparedModel: observed ? observed.modelId || "" : mismatch.connectedModel
-    readonly property string comparedFirmware: observed ? observed.firmware || "" : mismatch.connectedFirmware
-    readonly property bool comparedFirmwareEntered: observed ? !!observed.firmwareFromSettings : mismatch.connectedFirmwareEntered
-    readonly property bool identifying: !!observed && (!comparedModel || comparedModel === "UNKNOWN"
-        || (comparedModel === mismatch.selectedModel && comparedFirmware === mismatch.selectedFirmware && !detected.storageReady))
+    readonly property bool showInstructions: !operation.canRetry && !operation.waiting
 
     readonly property string recoveryTitle: {
         if (!wrongDevice) return "";
-        if (!observed) return qsTr("Reconnect the selected Kindle");
-        if (sameConnection) return qsTr("The model and firmware match");
-        if (identifying) return qsTr("Waiting for Kindle storage");
-        if (comparedModel !== mismatch.selectedModel) return qsTr("A different Kindle is connected");
-        return comparedFirmware ? qsTr("The firmware version is different") : qsTr("The firmware version is missing");
+        if (!mismatch.observed) return qsTr("Reconnect the selected Kindle");
+        if (mismatch.matches) return qsTr("The model and firmware match");
+        if (mismatch.identifying) return qsTr("Waiting for Kindle storage");
+        if (mismatch.connectedModel !== mismatch.selectedModel) return qsTr("A different Kindle is connected");
+        return mismatch.connectedFirmware ? qsTr("The firmware version is different") : qsTr("The firmware version is missing");
     }
     readonly property string recoveryInstruction: {
         if (!wrongDevice) return "";
-        const message = sameConnection ? qsTr("Check the connection to continue setup.")
-            : identifying ? qsTr("Make the Kindle’s storage available, then check the connection.")
+        const message = mismatch.matches ? qsTr("Check the connection to continue setup.")
+            : mismatch.identifying ? qsTr("Make the Kindle’s storage available, then check the connection.")
             : oxygen.operation.canReviewFirmware ? qsTr("Review the firmware version before continuing setup.")
             : qsTr("Reconnect the Kindle selected for setup, then check the connection.");
         const apps = oxygen.selection.selectedAppNames;
@@ -51,7 +42,7 @@ SurfacePage {
     readonly property string statusMessage: operation.busy && oxygen.jobs.progress.message
         ? oxygen.jobs.progress.message : operation.summary || task.body || ""
     readonly property string announcement: details ? "" : wrongDevice ? recoveryTitle + ". " + recoveryInstruction
-        : failed || operation.canRetry || waiting ? statusMessage : title
+        : failed || operation.canRetry || operation.waiting ? statusMessage : title
     property string announced: ""
     function announceStatus() {
         if (!visible || !announcement || announcement === announced) return;
@@ -170,10 +161,10 @@ SurfacePage {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 20; implicitHeight: 20; radius: width / 2
                 color: "transparent"; border.width: 1.5
-                border.color: root.sameConnection ? Theme.success : Theme.error
+                border.color: root.mismatch.matches ? Theme.success : Theme.error
                 Text {
                     anchors.centerIn: parent
-                    text: root.sameConnection ? "✓" : "!"; color: parent.border.color
+                    text: root.mismatch.matches ? "✓" : "!"; color: parent.border.color
                     font.family: Theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
                 }
                 Accessible.ignored: true
@@ -188,7 +179,7 @@ SurfacePage {
             visible: message.text.length > 0
             Layout.fillWidth: true; spacing: 10
             ActivityIndicator {
-                visible: root.waiting && !root.wrongDevice
+                visible: root.operation.waiting && !root.wrongDevice
                 Layout.alignment: Qt.AlignTop
             }
             InstructionText {
@@ -203,12 +194,12 @@ SurfacePage {
             facts: visible ? [
                 {label: qsTr("Selected for setup"), value: root.modelName(root.mismatch.selectedModel),
                     detail: root.firmwareText(root.mismatch.selectedFirmware, root.mismatch.selectedFirmwareEntered)},
-                {label: root.observed ? qsTr("Connected by USB") : qsTr("At the last check"),
-                    value: root.modelName(root.comparedModel), detail: root.firmwareText(root.comparedFirmware, root.comparedFirmwareEntered)}
+                {label: root.mismatch.observed ? qsTr("Connected by USB") : qsTr("At the last check"),
+                    value: root.modelName(root.mismatch.connectedModel), detail: root.firmwareText(root.mismatch.connectedFirmware, root.mismatch.connectedFirmwareEntered)}
             ] : []
         }
         TextEdit {
-            visible: !root.operation.canRetry && !root.waiting && text.length > 0
+            visible: root.showInstructions && text.length > 0
             Layout.fillWidth: true
             text: root.task.deviceText || ""
             readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
@@ -217,15 +208,15 @@ SurfacePage {
             Accessible.name: qsTr("On your Kindle: %1").arg(text)
         }
         ActionButton {
-            visible: !root.operation.canRetry && !root.waiting && !!root.task.actionSurface
+            visible: root.showInstructions && !!root.task.actionSurface
             text: root.task.actionLabel
             onClicked: oxygen.openSurface(root.task.actionSurface)
         }
         TransferProgress {
-            visible: root.step.automatic && (creatingFiller || root.operation.busy)
+            visible: root.step.requiresOperation && root.operation.busy
             Layout.fillWidth: true
             uploading: root.step.uploading
-            taskName: creatingFiller ? qsTranslate("FillerProgress", "Filler file progress") : root.task.title
+            taskName: root.task.title
         }
         Flow {
             visible: root.operation.canRetry || root.operation.canStop
@@ -261,7 +252,7 @@ SurfacePage {
             onClicked: oxygen.operation.next()
         }
         ColumnLayout {
-            visible: !root.operation.canRetry && !root.waiting && !!root.task.help
+            visible: root.showInstructions && !!root.task.help
             Layout.fillWidth: true; spacing: 8
             ActionButton {
                 id: helpToggle

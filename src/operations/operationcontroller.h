@@ -31,7 +31,7 @@ class OperationController : public QObject
 
     SelectionModel *selection() { return &m_selection; }
 
-    const OperationStatus &status() const { return m_status; }
+    OperationStatus status() const;
 
     bool canStart() const;
     bool canSelectApps() const;
@@ -91,7 +91,6 @@ class OperationController : public QObject
     OperationStatus m_status;
     QTimer m_reconnectTimer, m_advanceTimer;
     SetupRequest m_request;
-    bool m_reserveStorage = false;
     ManagementStatus m_management;
     QString m_pairingError;
     std::optional<ManagementRequest> m_managementRequest;

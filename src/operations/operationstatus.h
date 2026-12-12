@@ -21,7 +21,6 @@ enum class StepAction : quint8 {
     Manual,
     WaitStorage,
     PrepareStorage,
-    FinishStorage,
     StageAgent,
     Eject,
     ConnectAgent,
@@ -67,14 +66,14 @@ struct OperationStep {
     Q_GADGET
     Q_PROPERTY(int stage MEMBER stage)
     Q_PROPERTY(Instruction instruction READ displayInstruction)
-    Q_PROPERTY(bool automatic READ requiresOperation)
-    Q_PROPERTY(bool autoAdvance MEMBER automatic)
+    Q_PROPERTY(bool requiresOperation READ requiresOperation)
+    Q_PROPERTY(bool autoAdvance MEMBER autoAdvance)
     Q_PROPERTY(bool uploading READ uploading)
   public:
     int stage = 0;
     Instruction instruction;
     StepAction action = StepAction::Manual;
-    bool automatic = false;
+    bool autoAdvance = false;
     QString browserUrl;
     bool clearBrowserLog = false;
 
@@ -85,7 +84,7 @@ struct OperationStep {
     bool needsStorage() const
     {
         return uploading() || action == StepAction::PrepareStorage ||
-               action == StepAction::FinishStorage || action == StepAction::WaitStorage;
+               action == StepAction::WaitStorage;
     }
 
     bool uploading() const { return action == StepAction::StageAgent; }
@@ -113,11 +112,15 @@ struct DeviceMismatch {
     Q_PROPERTY(QString connectedModel MEMBER connectedModel)
     Q_PROPERTY(QString connectedFirmware MEMBER connectedFirmware)
     Q_PROPERTY(bool connectedFirmwareEntered MEMBER connectedFirmwareEntered)
+    Q_PROPERTY(bool observed MEMBER observed)
+    Q_PROPERTY(bool matches MEMBER matches)
+    Q_PROPERTY(bool identifying MEMBER identifying)
   public:
     QString selectedModel, selectedFirmware;
     bool selectedFirmwareEntered = false;
     QString connectedModel, connectedFirmware;
     bool connectedFirmwareEntered = false;
+    bool observed = false, matches = false, identifying = false;
 };
 
 struct OperationStatus {
@@ -128,7 +131,7 @@ struct OperationStatus {
     Q_PROPERTY(QString error MEMBER error)
     Q_PROPERTY(QStringList stages READ stages)
     Q_PROPERTY(QStringList taskChoices READ taskChoices)
-    Q_PROPERTY(bool canAdvance READ passed)
+    Q_PROPERTY(bool canAdvance READ canAdvance)
     Q_PROPERTY(OperationStep task READ currentTask)
     Q_PROPERTY(QString summary READ displaySummary)
     Q_PROPERTY(bool running READ running)
@@ -136,7 +139,7 @@ struct OperationStatus {
     Q_PROPERTY(bool complete READ complete)
     Q_PROPERTY(bool atDeviceStage READ atDeviceStage)
     Q_PROPERTY(bool busy READ busy)
-    Q_PROPERTY(bool passed READ passed)
+    Q_PROPERTY(bool waiting READ waiting)
     Q_PROPERTY(bool canRetry READ canRetry)
     Q_PROPERTY(bool canStop READ canStop)
     Q_PROPERTY(DeviceMismatch mismatch READ deviceMismatch)
@@ -209,17 +212,16 @@ struct OperationStatus {
 
     bool busy() const { return stepState == StepState::Running; }
 
-    bool passed() const { return stepState == StepState::Ready; }
+    bool waiting() const { return stepState == StepState::Waiting; }
+
+    bool canAdvance() const { return stepState == StepState::Ready; }
 
     bool canRetry() const
     {
         return running() && (stepState == StepState::Failed || stepState == StepState::Stopped);
     }
 
-    bool canStop() const
-    {
-        return running() && (stepState == StepState::Running || stepState == StepState::Waiting);
-    }
+    bool canStop() const { return running() && (busy() || waiting()); }
 
   private:
     int countStageSteps(qsizetype end) const

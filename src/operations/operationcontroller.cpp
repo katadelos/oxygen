@@ -77,6 +77,25 @@ OperationController::OperationController(Preferences &preferences,
     m_reconnectTimer.start();
 }
 
+OperationStatus OperationController::status() const
+{
+    auto result = m_status;
+    auto &mismatch = result.mismatch;
+    const auto *reader = m_devices.observed();
+    if (!reader || mismatch.selectedModel.isEmpty()) {
+        return result;
+    }
+    mismatch.observed = true;
+    mismatch.connectedModel = reader->model;
+    mismatch.connectedFirmware = reader->firmware;
+    mismatch.connectedFirmwareEntered = reader->firmwareFromSettings;
+    const bool same =
+        reader->model == mismatch.selectedModel && reader->firmware == mismatch.selectedFirmware;
+    mismatch.matches = same && m_devices.current().storageReady();
+    mismatch.identifying = !reader->identified() || (same && !mismatch.matches);
+    return result;
+}
+
 SetupRequest OperationController::request() const
 {
     return {m_selection.methodId(),
@@ -124,7 +143,6 @@ bool OperationController::start()
         return false;
     }
     m_request = request();
-    m_reserveStorage = m_selection.fillerEnabled();
     const auto agent = m_jobs.agentStatus();
     m_devices.bind(
         agent.verified ? agent.deviceIdentity : m_devices.selectedId(), agent.session, true);
@@ -191,8 +209,6 @@ void OperationController::enter()
     m_jobs.runStep(step,
                    m_request,
                    device,
-                   m_reserveStorage,
-                   m_selection.nativeSetup(),
                    [this](const StorageOutcome &outcome) { stepFinished(outcome); });
 }
 
@@ -229,7 +245,7 @@ void OperationController::waitForStorage()
 void OperationController::finishStep()
 {
     m_status.stepState = StepState::Ready;
-    if (m_status.currentTask().automatic) {
+    if (m_status.currentTask().autoAdvance) {
         m_advanceTimer.start(250ms);
     }
     emit changed();
@@ -310,7 +326,7 @@ bool OperationController::next()
     if (!m_status.started()) {
         return start();
     }
-    if (!m_status.passed()) {
+    if (!m_status.canAdvance()) {
         return false;
     }
     ++m_status.position;
