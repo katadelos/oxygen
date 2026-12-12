@@ -15,7 +15,7 @@ Dialog {
     readonly property bool hasFirmware: (connected || oxygen.retainedDevice) && !!oxygen.selection.firmware
     readonly property bool inProgress: oxygen.operation.status.running
     readonly property bool management: oxygen.jobs.agent.setupComplete && !inProgress
-    readonly property bool managementBusy: !oxygen.operation.canSelectApps && !inProgress
+    readonly property bool managementBusy: oxygen.operation.managementBusy
     readonly property bool mounting: !!oxygen.devices.current.mounting
     readonly property bool waitingForStorage: oxygen.devices.identityPending && !oxygen.jobs.agent.connected
     readonly property string mountError: oxygen.devices.current.mountError || ""
@@ -25,19 +25,62 @@ Dialog {
     readonly property bool invalid: oxygen.catalogs.available && !management && connected && hasFirmware
         && (!oxygen.selection.firmwareValid || (hasModel && (!oxygen.selection.compatible || !oxygen.selection.nativeSetup)))
     readonly property var downloads: oxygen.jobs.downloads
-    readonly property string activity: oxygen.operation.management.activity
-    readonly property string operationError: oxygen.operation.management.error
+    readonly property var request: oxygen.operation.management
+    readonly property string activity: request.activity
+    readonly property string operationError: request.error
         || (activity ? "" : oxygen.jobs.agent.error || downloads.error || "")
 
-    readonly property var chosenApps: selectedIds.size ? oxygen.selection.tools.filter(app => selectedIds.has(app.id)) : []
-    property var submission: null
-    readonly property bool currentSubmission: !!submission && management && submission.session === oxygen.jobs.agent.session
-        && (oxygen.jobs.agent.connected || managementBusy || oxygen.operation.management.canRetry)
-    readonly property var reviewApps: currentSubmission ? submission.apps : chosenApps
-    readonly property bool retryInstall: currentSubmission && oxygen.operation.management.canRetry
-    readonly property bool installDone: currentSubmission && !managementBusy && !retryInstall && !operationError && oxygen.jobs.agent.inventoryKnown
-        && submission.apps.every(app => oxygen.jobs.agent.installedApps.includes(app.id))
+    readonly property bool submitted: management && request.reviewApps.length > 0
+    readonly property var reviewApps: oxygen.selection.tools.filter(app =>
+        submitted ? request.reviewApps.includes(app.id) : selectedIds.has(app.id))
     readonly property bool chooseApps: !reviewApps.length && !inProgress && !managementBusy
+    readonly property Action primaryAction: {
+        if (request.installDone) return doneAction;
+        if (submitted && request.canRetry) return retryAction;
+        if (inProgress) return resumeAction;
+        if (chooseApps) return chooseAction;
+        if (setupUnavailable) return null;
+        return management ? installAction : setupAction;
+    }
+    onClosed: oxygen.operation.dismissInstallation()
+
+    Action {
+        id: doneAction
+        text: qsTranslate("WizardPage", "Done")
+        onTriggered: root.close()
+    }
+    Action {
+        id: retryAction
+        text: qsTr("Try again")
+        enabled: !oxygen.jobs.busy && !root.downloads.busy
+        onTriggered: oxygen.operation.retryManagement()
+    }
+    Action {
+        id: resumeAction
+        text: qsTr("Resume setup")
+        onTriggered: if (oxygen.startUnlock()) root.close()
+    }
+    Action {
+        id: chooseAction
+        text: qsTr("Choose apps")
+        onTriggered: {
+            root.browseRequested();
+            root.close();
+        }
+    }
+    Action {
+        id: installAction
+        text: qsTr("Install selected")
+        enabled: !root.submitted && oxygen.operation.canInstallApps
+        onTriggered: oxygen.operation.installSelectedApps()
+    }
+    Action {
+        id: setupAction
+        text: qsTr("Set up and install")
+        enabled: oxygen.operation.canStart &&
+            (!oxygen.selection.kindle4 || oxygen.devices.current.model === oxygen.selection.modelId)
+        onTriggered: if (oxygen.startUnlock()) root.close()
+    }
 
     readonly property string deviceMessage: {
         if (mountError) return mountError;
@@ -199,7 +242,7 @@ Dialog {
                 }
                 PanelText {
                     visible: root.reviewApps.length > 0
-                    text: root.installDone ? qsTranslate("AgentClient", "Your selected apps are installed.")
+                    text: root.request.installDone ? qsTranslate("AgentClient", "Your selected apps are installed.")
                         : root.reviewApps.length === 1 ? qsTr("1 app selected") : qsTr("%1 apps selected").arg(root.reviewApps.length)
                     font.pixelSize: Theme.keySize; font.weight: Font.DemiBold; color: Theme.ink
                     Accessible.role: Accessible.Heading
@@ -209,7 +252,7 @@ Dialog {
                     text: qsTr("Select apps in the catalogue, then return here to install them on your Kindle.")
                 }
                 RowLayout {
-                    visible: !!progress.text || (oxygen.operation.management.canRetry && !root.retryInstall)
+                    visible: !!progress.text || (root.request.canRetry && !root.submitted)
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
                         visible: root.managementBusy || root.downloads.busy; running: visible
@@ -222,9 +265,9 @@ Dialog {
                         color: root.operationError ? Theme.error : Theme.secondary
                     }
                     ActionButton {
-                        visible: oxygen.operation.management.canRetry && !root.retryInstall
-                        enabled: !root.managementBusy && !root.downloads.busy
-                        text: qsTr("Try again"); quiet: true; onClicked: oxygen.operation.retryManagement()
+                        visible: root.request.canRetry && !root.submitted
+                        action: retryAction
+                        quiet: true
                     }
                 }
             }
@@ -244,34 +287,13 @@ Dialog {
             Layout.fillWidth: true; spacing: 8
             Item { Layout.fillWidth: true }
             ActionButton {
-                visible: !root.installDone
+                visible: !root.request.installDone
                 text: qsTr("Close"); quiet: true; onClicked: root.close()
             }
             ActionButton {
                 objectName: "installAppsButton"; primary: true
-                visible: !root.setupUnavailable || root.chooseApps || root.retryInstall
-                text: root.installDone ? qsTranslate("WizardPage", "Done")
-                    : root.retryInstall ? qsTr("Try again") : root.inProgress ? qsTr("Resume setup")
-                    : root.chooseApps ? qsTr("Choose apps") : root.management ? qsTr("Install selected") : qsTr("Set up and install")
-                enabled: root.installDone || root.inProgress || root.chooseApps
-                    || (root.retryInstall ? !root.managementBusy && !root.downloads.busy
-                        : root.management ? oxygen.operation.canInstallApps
-                        : oxygen.operation.canStart && (!oxygen.selection.kindle4 || oxygen.devices.current.model === oxygen.selection.modelId))
-                onClicked: {
-                    if (root.installDone) {
-                        root.close();
-                    } else if (root.retryInstall) {
-                        oxygen.operation.retryManagement();
-                    } else if (root.chooseApps) {
-                        root.browseRequested();
-                        root.close();
-                    } else if (root.management) {
-                        const attempt = {session: oxygen.jobs.agent.session, apps: root.chosenApps};
-                        if (oxygen.operation.installSelectedApps()) root.submission = attempt;
-                    } else if (oxygen.startUnlock()) {
-                        root.close();
-                    }
-                }
+                visible: !!root.primaryAction
+                action: root.primaryAction
             }
         }
     }

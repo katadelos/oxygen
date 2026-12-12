@@ -16,6 +16,7 @@ class OperationController : public QObject
     Q_PROPERTY(bool canStart READ canStart NOTIFY changed)
     Q_PROPERTY(bool canInstallApps READ canInstallApps NOTIFY changed)
     Q_PROPERTY(bool canSelectApps READ canSelectApps NOTIFY changed)
+    Q_PROPERTY(bool managementBusy READ managementBusy NOTIFY changed)
     Q_PROPERTY(bool canForgetDevice READ canForgetDevice NOTIFY changed)
     Q_PROPERTY(bool canReviewFirmware READ canReviewFirmware NOTIFY changed)
     Q_PROPERTY(QString pairingError READ pairingError NOTIFY changed)
@@ -35,13 +36,14 @@ class OperationController : public QObject
 
     bool canStart() const;
     bool canSelectApps() const;
+    bool managementBusy() const;
     void catalogsReady();
     bool canInstallApps() const;
     bool canForgetDevice() const;
     bool canReviewFirmware() const;
     QString pairingError() const { return m_pairingError; }
 
-    const ManagementStatus &management() const { return m_management; }
+    ManagementStatus management() const;
 
     Q_INVOKABLE bool setToolSelected(const QString &id, bool selected);
     Q_INVOKABLE bool installSelectedApps();
@@ -53,6 +55,7 @@ class OperationController : public QObject
     Q_INVOKABLE bool reviewFirmware();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void retryManagement();
+    Q_INVOKABLE void dismissInstallation();
 
     Q_INVOKABLE void disconnect();
     Q_INVOKABLE void uninstallApp(const QString &app);
@@ -75,6 +78,8 @@ class OperationController : public QObject
     };
     void discoverPairedDevice();
     void runManagement(ManagementRequest request);
+    void finishManagement();
+    void clearManagement();
     void waitForStorage();
     void enter();
     void agentChanged();

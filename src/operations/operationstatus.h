@@ -241,6 +241,8 @@ struct ManagementStatus {
     Q_GADGET
     Q_PROPERTY(QString error MEMBER error)
     Q_PROPERTY(QString activity READ activity)
+    Q_PROPERTY(QStringList reviewApps MEMBER reviewApps)
+    Q_PROPERTY(bool installDone READ installDone)
     Q_PROPERTY(bool busy READ busy)
     Q_PROPERTY(bool canRetry READ canRetry)
   public:
@@ -248,13 +250,22 @@ struct ManagementStatus {
         Idle,
         Discovering,
         Running,
-        NeedsRetry
+        NeedsRetry,
+        Installed
     };
     Phase phase = Phase::Idle;
     QString error;
-    QString taskLabel;
+    QStringList reviewApps;
 
-    QString activity() const { return phase == Phase::Running ? taskLabel : QString{}; }
+    bool installDone() const { return phase == Phase::Installed; }
+
+    QString activity() const
+    {
+        if (phase == Phase::Running && !reviewApps.isEmpty()) {
+            return QCoreApplication::translate("Recipe", "Installing your apps");
+        }
+        return {};
+    }
 
     bool busy() const { return phase == Phase::Discovering || phase == Phase::Running; }
 

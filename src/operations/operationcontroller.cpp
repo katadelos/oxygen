@@ -107,8 +107,13 @@ SetupRequest OperationController::request() const
 
 bool OperationController::canSelectApps() const
 {
-    return !m_status.running() &&
-           (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering);
+    return !m_status.running() && !managementBusy();
+}
+
+bool OperationController::managementBusy() const
+{
+    return !m_status.running() && m_jobs.busy() &&
+           m_management.phase != ManagementStatus::Phase::Discovering;
 }
 
 bool OperationController::canStart() const
@@ -130,8 +135,7 @@ bool OperationController::start()
     }
     if (m_jobs.busy()) {
         stop();
-        m_management = {};
-        m_managementRequest.reset();
+        clearManagement();
     }
     QString error;
     auto plan = bootstrapPlan(m_selection, m_devices.transport(), &error);
@@ -273,6 +277,10 @@ void OperationController::fail(const QString &error)
 void OperationController::agentChanged()
 {
     const auto agent = m_jobs.agentStatus();
+    if (m_management.installDone() &&
+        (!agent.connected || agent.session != m_managementRequest->session)) {
+        clearManagement();
+    }
     if (agent.connected && agent.verified && !agent.deviceIdentity.isEmpty()) {
         m_devices.bind(agent.deviceIdentity, agent.session, true);
         if (!m_status.started()) {
@@ -395,9 +403,8 @@ void OperationController::reset()
     m_jobs.reset();
     m_status = {};
     m_request = {};
-    m_management = {};
+    clearManagement();
     m_pairingError.clear();
-    m_managementRequest.reset();
     m_devices.bind({}, {}, false);
     m_devices.refresh();
     emit changed();
@@ -424,8 +431,7 @@ void OperationController::uninstallApp(const QString &app)
 
 bool OperationController::canForgetDevice() const
 {
-    return (!m_status.running() || m_status.canRetry()) &&
-           (!m_jobs.busy() || m_management.phase == ManagementStatus::Phase::Discovering);
+    return canSelectApps() || (m_status.canRetry() && !m_jobs.busy());
 }
 
 void OperationController::forgetDevice(const QString &id)
@@ -455,7 +461,16 @@ void OperationController::forgetDevice(const QString &id)
 
 bool OperationController::setToolSelected(const QString &id, bool selected)
 {
-    return canSelectApps() && m_selection.setToolSelected(id, selected);
+    const bool selectionChanged = m_selection.isToolSelected(id) != selected;
+    if (!canSelectApps() || !m_selection.setToolSelected(id, selected)) {
+        return false;
+    }
+    if (selectionChanged && m_managementRequest &&
+        m_managementRequest->kind == ManagementRequest::Install) {
+        clearManagement();
+        emit changed();
+    }
+    return true;
 }
 
 bool OperationController::installSelectedApps()
@@ -499,12 +514,50 @@ void OperationController::ManagementRequest::run(AgentClient &client) const
         return;
     }
     const auto remaining = remainingApps(client.state());
-    if (!remaining.isEmpty()) {
-        if (kind == Install) {
-            client.installApps(remaining);
-        } else {
-            client.removeApp(remaining.constFirst());
-        }
+    if (remaining.isEmpty()) {
+        return;
+    }
+    if (kind == Install) {
+        client.installApps(remaining);
+    } else {
+        client.removeApp(remaining.constFirst());
+    }
+}
+
+ManagementStatus OperationController::management() const
+{
+    auto result = m_management;
+    const auto agent = m_jobs.agentStatus();
+    if (m_managementRequest && m_managementRequest->kind == ManagementRequest::Install &&
+        m_managementRequest->session == agent.session) {
+        result.reviewApps = result.canRetry() ? m_managementRequest->remainingApps(agent)
+                                              : m_managementRequest->apps;
+    }
+    return result;
+}
+
+void OperationController::clearManagement()
+{
+    m_management = {};
+    m_managementRequest.reset();
+}
+
+void OperationController::dismissInstallation()
+{
+    if (m_management.installDone()) {
+        clearManagement();
+        emit changed();
+    }
+}
+
+void OperationController::finishManagement()
+{
+    m_management = {};
+    if (m_managementRequest->kind == ManagementRequest::Install &&
+        m_managementRequest->session == m_jobs.agentStatus().session) {
+        m_management.phase = ManagementStatus::Phase::Installed;
+    } else {
+        m_managementRequest.reset();
     }
 }
 
@@ -514,21 +567,21 @@ void OperationController::discoverPairedDevice()
     m_jobs.runAgent(&AgentClient::connectPaired, [this](const StorageOutcome &outcome) {
         const auto agent = m_jobs.agentStatus();
         if (agent.verified && outcome.succeeded()) {
+            m_management.error.clear();
             DiagnosticLog::instance().record("INFO", "connection",
                                              QString("Paired %1 connected over SSH").arg(agent.model));
         } else if (!outcome.error.isEmpty() && outcome.error != m_management.error) {
             DiagnosticLog::instance().record("ERROR", "connection", outcome.error);
         }
         if (m_managementRequest && !m_managementRequest->needsRetry(agent)) {
-            m_managementRequest.reset();
-        }
-        if (!m_managementRequest) {
-            m_management.taskLabel.clear();
+            finishManagement();
+        } else if (m_managementRequest) {
+            m_management.phase = ManagementStatus::Phase::NeedsRetry;
+        } else {
             m_management.error = outcome.error;
+            m_management.phase = outcome.succeeded() ? ManagementStatus::Phase::Idle
+                                                     : ManagementStatus::Phase::NeedsRetry;
         }
-        m_management.phase = m_managementRequest || !m_management.error.isEmpty()
-                                 ? ManagementStatus::Phase::NeedsRetry
-                                 : ManagementStatus::Phase::Idle;
         m_reconnectTimer.setInterval(outcome.error.isEmpty() ? 2s : 10s);
         emit changed();
     });
@@ -539,15 +592,11 @@ void OperationController::runManagement(ManagementRequest request)
     m_managementRequest = request;
     m_management = {};
     m_management.phase = ManagementStatus::Phase::Running;
-    if (request.kind == ManagementRequest::Install) {
-        m_management.taskLabel = QCoreApplication::translate("Recipe", "Installing your apps");
-    }
     m_jobs.runAgent(
         [request](AgentClient &client) { request.run(client); },
         [this](const StorageOutcome &outcome) {
             if (outcome.succeeded()) {
-                m_management = {};
-                m_managementRequest.reset();
+                finishManagement();
             } else {
                 m_management.phase = ManagementStatus::Phase::NeedsRetry;
                 m_management.error = outcome.error;
@@ -636,7 +685,7 @@ void OperationController::catalogsReady()
 
 void OperationController::retryManagement()
 {
-    if (m_jobs.busy() || m_status.running()) {
+    if (m_jobs.busy() || m_status.running() || m_management.installDone()) {
         return;
     }
     if (m_managementRequest) {
