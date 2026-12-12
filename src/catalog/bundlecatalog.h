@@ -11,8 +11,7 @@ bool valid(const QJsonObject &catalog);
 QJsonObject match(const QJsonObject &catalog,
                   const QString &method,
                   const QString &model,
-                  const QString &firmware,
-                  QString &error);
+                  const QString &firmware);
 } // namespace BundleCatalog
 
 #endif

@@ -119,19 +119,14 @@ void AgentClient::forgetDevice(const QString &id)
 void AgentClient::preparePairingKey()
 {
     const auto saved = GoldFiles::readObject(path(GoldFiles::PairingRecord));
-    if (QFileInfo::exists(path(GoldFiles::PairingRecord))) {
+    const bool existing = QFileInfo::exists(path(GoldFiles::PairingRecord));
+    if (existing) {
         m_status.session = saved.value("session").toString();
         if (saved.value("schema").toInt() != 1 ||
             !GoldFiles::validSession(m_status.session) ||
             !QFileInfo::exists(path(GoldFiles::PrivateKey))) {
             fail(tr("The saved setup key is incomplete. Restore Oxygen’s setup files before "
                     "reconnecting."));
-        }
-        QFile publicKey(path(GoldFiles::PublicKey));
-        if (!publicKey.open(QIODevice::ReadOnly) ||
-            QString::fromUtf8(publicKey.readAll()).trimmed() !=
-                saved.value("publicKey").toString()) {
-            fail(tr("The saved public key does not match Oxygen’s setup record."));
         }
         QFile known(path(GoldFiles::KnownHosts));
         m_trusted = known.open(QIODevice::ReadOnly) && !known.readAll().isEmpty();
@@ -146,24 +141,19 @@ void AgentClient::preparePairingKey()
     if (!publicKey.open(QIODevice::ReadOnly)) {
         fail(tr("The pairing public key is unavailable."));
     }
-    write(
-        GoldFiles::PairingRecord,
-        QJsonDocument(QJsonObject{{"schema", 1},
-                                  {"session", m_status.session},
-                                  {"publicKey", QString::fromUtf8(publicKey.readAll()).trimmed()}})
-            .toJson());
+    const auto key = publicKey.readAll().trimmed();
+    if (existing && QString::fromUtf8(key) != saved.value("publicKey").toString()) {
+        fail(tr("The saved public key does not match Oxygen’s setup record."));
+    }
+    const QJsonObject record{
+        {"schema", 1}, {"session", m_status.session}, {"publicKey", QString::fromUtf8(key)}};
+    write(GoldFiles::PairingRecord, QJsonDocument(record).toJson());
     savePairing();
-    m_files.append({path(GoldFiles::PairingRecord),
-                    m_directory,
-                    KindleStorageMetadata::pairingFile,
-                    false,
-                    true,
-                    {}});
-    publicKey.seek(0);
-    write("authorized_keys",
-          publicKey.readAll().trimmed() + " oxygen-" + m_status.session.toUtf8() + '\n');
-    m_files.append(
-        {path("authorized_keys"), m_directory, "supernet/authorized_keys", false, true, {}, true});
+    m_payload.files.append(
+        {path(GoldFiles::PairingRecord), m_directory, KindleStorageMetadata::pairingFile});
+    write("authorized_keys", key + " oxygen-" + m_status.session.toUtf8() + '\n');
+    m_payload.files.append(
+        {path("authorized_keys"), m_directory, "supernet/authorized_keys", false, true});
     m_status.prepared = true;
     publish(tr("The offline bundle is ready to transfer."));
 }

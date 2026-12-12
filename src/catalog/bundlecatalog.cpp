@@ -1,4 +1,5 @@
 #include "bundlecatalog.h"
+#include "storage/storageaccess.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -25,13 +26,11 @@ bool BundleCatalog::valid(const QJsonObject &catalog)
 QJsonObject BundleCatalog::match(const QJsonObject &catalog,
                                  const QString &method,
                                  const QString &model,
-                                 const QString &firmware,
-                                 QString &error)
+                                 const QString &firmware)
 {
-    error.clear();
     if (!valid(catalog)) {
-        error = QCoreApplication::translate("AgentClient", "The bundle server catalog is invalid.");
-        return {};
+        throw StorageFailure{
+            QCoreApplication::translate("AgentClient", "The bundle server catalog is invalid.")};
     }
     QJsonObject selected;
     const auto version = QVersionNumber::fromString(firmware);
@@ -56,15 +55,15 @@ QJsonObject BundleCatalog::match(const QJsonObject &catalog,
             continue;
         }
         if (!selected.isEmpty()) {
-            error = QCoreApplication::translate("AgentClient",
-                                                "More than one unlock rule matches this Kindle.");
-            return {};
+            throw StorageFailure{QCoreApplication::translate(
+                "AgentClient", "More than one unlock rule matches this Kindle.")};
         }
         selected = entry;
     }
     if (selected.isEmpty()) {
-        error = QCoreApplication::translate(
-            "AgentClient", "The bundle server has no setup files for this Kindle’s unlock method.");
+        throw StorageFailure{QCoreApplication::translate(
+            "AgentClient",
+            "The bundle server has no setup files for this Kindle’s unlock method.")};
     }
     return selected;
 }

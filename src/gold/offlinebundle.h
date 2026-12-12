@@ -6,20 +6,15 @@
 #include <QJsonObject>
 #include <QString>
 
-// Validated local inputs for a setup attempt; loading performs no device writes.
-struct OfflineBundle {
-    QString platform;
-    QString unlockDirectory;
-    QJsonObject manifest;
-    QList<StagedFile> files;
-    QStringList expectedPackages;
-    QString error;
+struct GoldConfiguration;
 
-    static OfflineBundle load(const QString &method,
-                              const QString &model,
-                              const QString &firmware,
-                              const QString &bundleRoot,
-                              const QString &sdkDirectory);
+struct OfflineBundle {
+    QJsonObject manifest;
+    StagedPayload payload;
+    QStringList expectedPackages;
+
+    static OfflineBundle
+    load(const SetupRequest &request, const GoldConfiguration &config, const QString &sdkDirectory);
 };
 
 #endif

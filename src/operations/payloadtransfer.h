@@ -6,7 +6,7 @@
 
 namespace PayloadTransfer
 {
-void stageFiles(StorageAccess &storage, StorageJobContext &context, const QList<StagedFile> &files);
+void stageFiles(StorageAccess &storage, StorageJobContext &context, const StagedPayload &payload);
 } // namespace PayloadTransfer
 
 #endif

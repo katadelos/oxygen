@@ -1,55 +1,64 @@
 #include "goldconfiguration.h"
 
 #include "agentclient.h"
-#include "bundlecatalog.h"
 #include "goldfiles.h"
 #include "storage/storageaccess.h"
 
 #include <QJsonArray>
 #include <QUrl>
 
-GoldConfiguration::SetupFeed GoldConfiguration::setupFeed(const SetupRequest &request,
-                                                          const QString &bundleRoot)
+namespace
 {
-    const auto catalog = BundleCatalog::load(bundleRoot);
-    QString error;
-    const auto rule =
-        BundleCatalog::match(catalog, request.method, request.model, request.firmware, error);
-    if (!error.isEmpty()) {
-        throw StorageFailure{error};
-    }
-
-    SetupFeed feed;
-    feed.platform = rule.value("platform").toString();
-    const auto abi = rule.value("abi").toString(feed.platform);
-    const auto relative = catalog.value("abis").toObject().value(abi).toString();
-    QString path = QFileInfo(bundleRoot).canonicalFilePath();
-    if (feed.platform.isEmpty() || path.isEmpty() || QFileInfo(bundleRoot).isSymLink() ||
-        !GoldFiles::relativePath(relative)) {
+QString bundleDirectory(const QString &root, const QString &relative)
+{
+    if (root.isEmpty() || !GoldFiles::relativePath(relative)) {
         throw StorageFailure{AgentClient::tr("Invalid shared bundle directory.")};
     }
-    for (const auto &part : (relative + "/manifest.json").split('/')) {
+    QString path = root;
+    for (const auto &part : relative.split('/')) {
         path += '/' + part;
         if (QFileInfo(path).isSymLink()) {
             throw StorageFailure{AgentClient::tr("Symbolic links are not allowed.")};
         }
     }
+    const QFileInfo directory(path);
+    if (!directory.isDir() || !directory.canonicalFilePath().startsWith(root + '/')) {
+        throw StorageFailure{AgentClient::tr("The shared system or unlock directory is invalid.")};
+    }
+    return path;
+}
+} // namespace
 
-    const auto opkg = GoldFiles::readObject(path).value("opkg").toObject();
-    feed.upstream = opkg.value("upstreamUrl").toString();
-    const QUrl url(feed.upstream, QUrl::StrictMode);
+GoldConfiguration GoldConfiguration::load(const BundleDownload::Result &bundle)
+{
+    const QFileInfo root(bundle.root->path());
+    if (root.isSymLink() || bundle.platform.isEmpty()) {
+        throw StorageFailure{AgentClient::tr("Invalid shared bundle directory.")};
+    }
+    GoldConfiguration config;
+    config.platform = bundle.platform;
+    config.sharedDirectory = bundleDirectory(root.canonicalFilePath(), bundle.shared);
+    config.unlockDirectory = bundleDirectory(root.canonicalFilePath(), bundle.unlock);
+    const auto path = config.sharedDirectory + "/manifest.json";
+    if (QFileInfo(path).isSymLink()) {
+        throw StorageFailure{AgentClient::tr("Symbolic links are not allowed.")};
+    }
+    config.manifest = GoldFiles::readObject(path);
+    const auto opkg = config.manifest.value("opkg").toObject();
+    config.upstream = opkg.value("upstreamUrl").toString();
+    const QUrl url(config.upstream, QUrl::StrictMode);
     if ((url.scheme() != "http" && url.scheme() != "https") || url.host().isEmpty() ||
         !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment() ||
-        !feed.upstream.endsWith('/')) {
+        !config.upstream.endsWith('/')) {
         throw StorageFailure{AgentClient::tr("Invalid package feed URL.")};
     }
     for (const auto &value : opkg.value("downloads").toArray()) {
         if (value.isString()) {
-            feed.packages.append(value.toString());
+            config.packages.append(value.toString());
         }
     }
-    if (feed.packages.isEmpty()) {
+    if (config.packages.isEmpty()) {
         throw StorageFailure{AgentClient::tr("The shared system has no SDK package downloads.")};
     }
-    return feed;
+    return config;
 }

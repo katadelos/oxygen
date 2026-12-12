@@ -2,173 +2,115 @@
 
 #include "agentclient.h"
 #include "appcatalog.h"
-#include "bundlecatalog.h"
+#include "goldconfiguration.h"
+#include "storage/storageaccess.h"
 #include "devices/kindleusb.h"
 #include "goldfiles.h"
 
 #include <QDirIterator>
 #include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QSet>
-#include <QUrl>
 
-#include <algorithm>
-#include <utility>
 
 namespace
 {
 
-QString catalogPath(const QString &canonicalRoot, const QString &relative)
-{
-    if (canonicalRoot.isEmpty() || !GoldFiles::relativePath(relative)) {
-        return QString();
-    }
-    QString current = canonicalRoot;
-    for (const auto &part : relative.split('/')) {
-        current += '/' + part;
-        if (QFileInfo(current).isSymLink()) {
-            return QString();
-        }
-    }
-    return QFileInfo(current).canonicalFilePath().startsWith(canonicalRoot + '/') ? current
-                                                                                  : QString();
-}
-
 class BundleBuilder
 {
   public:
-    BundleBuilder(
-        QString method, QString model, QString firmware, QString bundleRoot, QString sdkDirectory)
-        : m_method(std::move(method)), m_model(std::move(model)), m_firmware(std::move(firmware)),
-          m_bundleRoot(std::move(bundleRoot)), m_sdkDirectory(std::move(sdkDirectory))
+    BundleBuilder(const SetupRequest &request, const GoldConfiguration &config)
+        : m_request(request), m_config(config)
     {
     }
 
-    OfflineBundle build()
+    OfflineBundle build(const QString &sdkDirectory)
     {
-        if (!locateInputs() || !validateManifest() || !validateRequiredFiles() ||
-            !collectFiles(m_shared) || !collectFiles(m_plan.unlockDirectory) || !collectSdk()) {
-            return m_plan;
+        validateManifest();
+        validateRequiredFiles();
+        collectFiles(m_config.sharedDirectory, "gold/", "manifest.json");
+        const auto sharedFiles = m_plan.payload.files.size();
+        collectFiles(m_config.unlockDirectory, {}, "gold/cleanup.json");
+        if (m_plan.payload.files.size() == sharedFiles) {
+            throw StorageFailure{AgentClient::tr("The selected unlock directory is empty.")};
         }
-        if (!m_hasUnlockFiles || m_plan.files.isEmpty()) {
-            reject(AgentClient::tr("The selected unlock directory is empty."));
-            return m_plan;
-        }
+        collectSdk(sdkDirectory);
         const auto cleanup =
-            GoldFiles::readObject(m_plan.unlockDirectory + "/gold/cleanup.json").value("paths");
+            GoldFiles::readObject(m_config.unlockDirectory + "/gold/cleanup.json").value("paths");
         if (!cleanup.isArray() || cleanup.toArray().isEmpty()) {
-            reject(AgentClient::tr("The unlock files have no cleanup inventory."));
-            return m_plan;
+            throw StorageFailure{AgentClient::tr("The unlock files have no cleanup inventory.")};
         }
-        m_manifest["cleanup"] = cleanup;
-        m_manifest["unlockRoute"] = m_method;
-        m_plan.manifest = m_manifest;
-        QStringList orderedDirectories = m_directories.values();
-        orderedDirectories.sort();
-        m_plan.files.first().directories = orderedDirectories;
+        m_plan.manifest = m_config.manifest;
+        m_plan.manifest["cleanup"] = cleanup;
+        m_plan.manifest["unlockRoute"] = m_request.method;
+        m_plan.payload.directories = m_directories.values();
+        m_plan.payload.directories.sort();
         return m_plan;
     }
 
   private:
-    void reject(const QString &message) { m_plan.error = message; }
-
-    bool locateInputs()
+    void validateManifest()
     {
-        const auto catalog = BundleCatalog::load(m_bundleRoot);
-        QString ruleError;
-        const auto selected =
-            BundleCatalog::match(catalog, m_method, m_model, m_firmware, ruleError);
-        if (!ruleError.isEmpty()) {
-            reject(ruleError);
-            return false;
-        }
-        const QString canonicalRoot = QFileInfo(m_bundleRoot).canonicalFilePath();
-        m_plan.platform = selected.value("platform").toString();
-        const QString abi = selected.value("abi").toString(m_plan.platform);
-        m_shared =
-            catalogPath(canonicalRoot, catalog.value("abis").toObject().value(abi).toString());
-        m_plan.unlockDirectory = catalogPath(canonicalRoot, selected.value("directory").toString());
-        if (QFileInfo(m_bundleRoot).isSymLink() || m_shared.isEmpty() ||
-            m_plan.unlockDirectory.isEmpty() || !QFileInfo(m_shared).isDir() ||
-            !QFileInfo(m_plan.unlockDirectory).isDir()) {
-            reject(AgentClient::tr("The shared system or unlock directory is invalid."));
-            return false;
-        }
-        return true;
-    }
-
-    bool validateManifest()
-    {
-        m_manifest = GoldFiles::readObject(m_shared + "/manifest.json");
-        if (m_plan.platform.isEmpty() ||
-            m_plan.platform != AppCatalog::platformForDevice(m_model, m_firmware) ||
-            m_manifest.value("schema").toDouble() != 1 || m_manifest.contains("unlockRoute") ||
-            m_manifest.value("platform").toString() != m_plan.platform) {
-            reject(AgentClient::tr(
+        if (m_config.platform !=
+                AppCatalog::platformForDevice(m_request.model, m_request.firmware) ||
+            m_config.manifest.value("schema").toDouble() != 1 ||
+            m_config.manifest.contains("unlockRoute") ||
+            m_config.manifest.value("platform").toString() != m_config.platform) {
+            throw StorageFailure{AgentClient::tr(
                 "The shared system manifest has the wrong device architecture or includes an "
-                "unlock route."));
-            return false;
+                "unlock route.")};
         }
-        const auto opkg = m_manifest.value("opkg").toObject();
+        const auto opkg = m_config.manifest.value("opkg").toObject();
         const auto packages = opkg.value("packages").toArray();
         if (opkg.value("bundle").toString() != "sdk") {
-            reject(AgentClient::tr("The shared system does not contain an offline SDK."));
-            return false;
+            throw StorageFailure{
+                AgentClient::tr("The shared system does not contain an offline SDK.")};
         }
         for (const auto &package : packages) {
             if (!package.isString() || package.toString().isEmpty()) {
-                reject(AgentClient::tr("The shared system has an invalid package list."));
-                return false;
+                throw StorageFailure{
+                    AgentClient::tr("The shared system has an invalid package list.")};
             }
             m_plan.expectedPackages.append(package.toString());
         }
         const QStringList required{"opkg", "supernet", "usbnet-autoip", "udhcpd"};
-        if (!std::all_of(required.cbegin(), required.cend(), [this](const QString &package) {
-                return m_plan.expectedPackages.contains(package);
-            })) {
-            reject(AgentClient::tr("The shared system is missing a required setup package."));
-            return false;
+        for (const auto &package : required) {
+            if (!m_plan.expectedPackages.contains(package)) {
+                throw StorageFailure{
+                    AgentClient::tr("The shared system is missing a required setup package.")};
+            }
         }
-        return true;
     }
 
-    bool validateRequiredFiles()
+    void validateRequiredFiles()
     {
         QStringList requiredFiles{"entry.sh", "sdk/install"};
         // Touch and the original Paperwhite share kindle5, but not K4's Java shell.
-        const bool k4 = m_model == "K4" || m_model == "K4B";
-        if (m_manifest.value("integration").toString() != (k4 ? "kindle4" : "oxide")) {
-            reject(AgentClient::tr("The shared system has the wrong shell integration."));
-            return false;
+        const bool k4 = m_request.model == "K4" || m_request.model == "K4B";
+        if (m_config.manifest.value("integration").toString() != (k4 ? "kindle4" : "oxide")) {
+            throw StorageFailure{
+                AgentClient::tr("The shared system has the wrong shell integration.")};
         }
-        if (m_method == "spidercat") {
+        if (m_request.method == "spidercat") {
             requiredFiles.append("unlocks/jb.so");
         }
-        if (!validatePayloadFiles(requiredFiles)) {
-            return false;
+        validatePayloadFiles(requiredFiles);
+        for (const auto &file : requiredFiles) {
+            const QFileInfo info(m_config.sharedDirectory + '/' + file);
+            if (!GoldFiles::relativePath(file) || !info.isFile() || info.isSymLink() ||
+                !info.isReadable() || info.size() <= 0 ||
+                !info.canonicalFilePath().startsWith(m_config.sharedDirectory + '/')) {
+                throw StorageFailure{
+                    AgentClient::tr("The shared system is missing a required file: %1").arg(file)};
+            }
         }
-        const auto missing =
-            std::find_if(requiredFiles.cbegin(), requiredFiles.cend(), [this](const QString &file) {
-                const QFileInfo info(m_shared + '/' + file);
-                return !GoldFiles::relativePath(file) || !info.isFile() || info.isSymLink() ||
-                       !info.isReadable() || info.size() <= 0 ||
-                       !info.canonicalFilePath().startsWith(m_shared + '/');
-            });
-        if (missing != requiredFiles.cend()) {
-            reject(
-                AgentClient::tr("The shared system is missing a required file: %1").arg(*missing));
-            return false;
-        }
-        return true;
     }
 
-    bool validatePayloadFiles(QStringList &requiredFiles)
+    void validatePayloadFiles(QStringList &requiredFiles)
     {
-        const auto payloadFiles = m_manifest.value("files").toArray();
+        const auto payloadFiles = m_config.manifest.value("files").toArray();
         if (payloadFiles.isEmpty()) {
-            reject(AgentClient::tr("The shared system has no native payload files."));
-            return false;
+            throw StorageFailure{AgentClient::tr("The shared system has no native payload files.")};
         }
         QSet<QString> payloadDestinations;
         for (const auto &file : payloadFiles) {
@@ -178,17 +120,15 @@ class BundleBuilder
                 (!destination.startsWith("bin/") && !destination.startsWith("lib/") &&
                  !destination.startsWith("share/")) ||
                 (mode != 0644 && mode != 0755) || payloadDestinations.contains(destination)) {
-                reject(
-                    AgentClient::tr("The native payload has an invalid or duplicate destination."));
-                return false;
+                throw StorageFailure{
+                    AgentClient::tr("The native payload has an invalid or duplicate destination.")};
             }
             payloadDestinations.insert(destination);
             requiredFiles.append(file.toObject().value("source").toString());
         }
-        return true;
     }
 
-    bool collectFiles(const QString &source)
+    void collectFiles(const QString &source, const QString &prefix, const QString &skip)
     {
         QDirIterator files(source,
                            QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
@@ -197,43 +137,36 @@ class BundleBuilder
             const QString filename = files.next();
             const auto info = files.fileInfo();
             if (info.isSymLink() || (!info.isFile() && !info.isDir())) {
-                reject(
-                    AgentClient::tr("Offline inputs must contain regular files and directories."));
-                return false;
+                throw StorageFailure{
+                    AgentClient::tr("Offline inputs must contain regular files and directories.")};
             }
             const QString relative = QDir(source).relativeFilePath(filename);
-            if ((source == m_shared && relative == "manifest.json") ||
-                (source == m_plan.unlockDirectory && relative == "gold/cleanup.json")) {
+            if (relative == skip) {
                 continue;
             }
-            const QString destination = (source == m_shared ? "gold/" : "") + relative;
+            const QString destination = prefix + relative;
             if (!GoldFiles::relativePath(destination) || m_destinations.contains(destination) ||
                 (!info.isDir() && m_directories.contains(destination))) {
-                reject(AgentClient::tr("The offline inputs have a conflicting destination: %1")
-                           .arg(destination));
-                return false;
+                throw StorageFailure{
+                    AgentClient::tr("The offline inputs have a conflicting destination: %1")
+                        .arg(destination)};
             }
             if (info.isDir()) {
                 m_directories.insert(destination);
                 continue;
             }
-            if (source == m_plan.unlockDirectory) {
-                m_hasUnlockFiles = true;
-            }
             m_destinations.insert(destination);
-            m_plan.files.append({filename, source, destination, info.size() == 0, true, {}});
+            m_plan.payload.files.append({filename, source, destination, info.size() == 0});
         }
-        return true;
     }
 
-    bool collectSdk()
+    void collectSdk(const QString &sdkDirectory)
     {
-        const QFileInfo root(m_sdkDirectory);
+        const QFileInfo root(sdkDirectory);
         if (!root.isDir() || root.isSymLink()) {
-            reject(AgentClient::tr("The SDK downloads are missing."));
-            return false;
+            throw StorageFailure{AgentClient::tr("The SDK downloads are missing.")};
         }
-        const auto files = QDir(m_sdkDirectory).entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
+        const auto files = QDir(sdkDirectory).entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
         bool hasArchive = false;
         bool hasPackageList = false;
         for (const auto &info : files) {
@@ -241,41 +174,34 @@ class BundleBuilder
             if (info.isSymLink() || !info.isFile() || info.size() <= 0 ||
                 (!name.endsWith(".ipk") && name != GoldFiles::SdkArchive &&
                  name != GoldFiles::SdkPackageList)) {
-                reject(AgentClient::tr("The SDK downloads contain an invalid file."));
-                return false;
+                throw StorageFailure{AgentClient::tr("The SDK downloads contain an invalid file.")};
             }
             hasArchive |= name == GoldFiles::SdkArchive;
             hasPackageList |= name == GoldFiles::SdkPackageList;
             const auto destination = "gold/sdk/" + name;
             if (m_destinations.contains(destination)) {
-                reject(AgentClient::tr("The SDK downloads conflict with the shared bundle."));
-                return false;
+                throw StorageFailure{
+                    AgentClient::tr("The SDK downloads conflict with the shared bundle.")};
             }
             m_destinations.insert(destination);
-            m_plan.files.append({info.filePath(), m_sdkDirectory, destination, false, true, {}});
+            m_plan.payload.files.append({info.filePath(), sdkDirectory, destination});
         }
         if (!hasArchive || !hasPackageList) {
-            reject(AgentClient::tr("The SDK downloads are incomplete."));
-            return false;
+            throw StorageFailure{AgentClient::tr("The SDK downloads are incomplete.")};
         }
-        return true;
     }
 
-    QString m_method, m_model, m_firmware, m_bundleRoot, m_sdkDirectory;
+    const SetupRequest &m_request;
+    const GoldConfiguration &m_config;
     OfflineBundle m_plan;
-    QString m_shared;
-    QJsonObject m_manifest;
     QSet<QString> m_destinations{"gold/manifest.json", KindleStorageMetadata::pairingFile};
     QSet<QString> m_directories{"gold"};
-    bool m_hasUnlockFiles = false;
 };
 } // namespace
 
-OfflineBundle OfflineBundle::load(const QString &method,
-                                  const QString &model,
-                                  const QString &firmware,
-                                  const QString &bundleRoot,
+OfflineBundle OfflineBundle::load(const SetupRequest &request,
+                                  const GoldConfiguration &config,
                                   const QString &sdkDirectory)
 {
-    return BundleBuilder(method, model, firmware, bundleRoot, sdkDirectory).build();
+    return BundleBuilder(request, config).build(sdkDirectory);
 }

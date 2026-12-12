@@ -409,10 +409,11 @@ struct DeviceJobs::Private {
     void stageAgent(const OperationStep &step, const SetupRequest &setup, const DeviceInfo &device)
     {
         prepareAgent(setup);
-        storage(device, [files = agent->files()](StorageAccess &access, StorageJobContext &ctx) {
-            FillerStorage::run(FillerStatus::Action::Remove, access, ctx);
-            PayloadTransfer::stageFiles(access, ctx, files);
-        });
+        storage(device,
+                [payload = agent->payload()](StorageAccess &access, StorageJobContext &ctx) {
+                    FillerStorage::run(FillerStatus::Action::Remove, access, ctx);
+                    PayloadTransfer::stageFiles(access, ctx, payload);
+                });
         if (step.browserUrl.isEmpty()) {
             return;
         }

@@ -160,7 +160,7 @@ void AgentClient::reset()
     m_downloadStatus = {};
     m_directory.clear();
     m_upstream.clear();
-    m_files.clear();
+    m_payload = {};
     m_bundleDirectory.reset();
     publish();
 }
@@ -186,16 +186,14 @@ QString AgentClient::path(const QString &name) const
     return m_directory.isEmpty() ? QString() : QDir(m_directory).filePath(name);
 }
 
-bool AgentClient::write(const QString &name, const QByteArray &data)
+void AgentClient::write(const QString &name, const QByteArray &data)
 {
     QSaveFile file(path(name));
     if (!file.open(QIODevice::WriteOnly) ||
         !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) ||
         file.write(data) != data.size() || !file.commit()) {
         fail(tr("Oxygen could not save its pairing files."));
-        return false;
     }
-    return true;
 }
 
 QStringList AgentClient::pairingDirectories() const
@@ -362,34 +360,29 @@ void AgentClient::preparePairingDirectory()
     }
 }
 
-bool AgentClient::prepareBrowserDialog(const QString &unlock)
+void AgentClient::prepareBrowserDialog(const QString &unlock)
 {
     QFile dialog(unlock + "/winterbreak2/dialoger.html");
     if (!dialog.open(QIODevice::ReadOnly) || dialog.size() > 65536) {
         fail(tr("The WinterBreak2 dialog could not be read."));
-        return false;
     }
     auto html = dialog.readAll();
     const QByteArray marker = "unique_id: \"winterbreak2\"";
     if (html.count(marker) != 1) {
         fail(tr("The WinterBreak2 dialog has an unexpected request ID."));
-        return false;
     }
     // A restaged attempt must not reuse a transfer still waiting to retry.
     html.replace(marker,
                  "unique_id: \"oxygen-" + QUuid::createUuid().toString(QUuid::Id128).toLatin1() +
                      '"');
-    if (!write("dialoger.html", html)) {
-        return false;
-    }
-    for (auto &file : m_files) {
+    write("dialoger.html", html);
+    for (auto &file : m_payload.files) {
         if (file.destination == "winterbreak2/dialoger.html") {
             file.source = path("dialoger.html");
             file.localRoot = m_directory;
             break;
         }
     }
-    return true;
 }
 
 bool AgentClient::requestedAppsInstalled() const
@@ -416,72 +409,52 @@ AgentStatus AgentClient::state() const
 void AgentClient::prepareBundle(const SetupRequest &request)
 {
     check();
-    const auto &method = request.method;
-    const auto &model = request.model;
-    const auto &firmware = request.firmware;
-    const auto &apps = request.apps;
-    m_status.error.clear();
     if (m_status.setupComplete) {
         fail(tr("This Kindle is already paired. Install apps from device management."));
-        return;
     }
     reset();
     m_downloadStatus = {true, false, {}, tr("Preparing unlock bundle…")};
     publish();
+    GoldConfiguration config;
+    OfflineBundle bundle;
     try {
-        m_bundleDirectory = BundleDownload::prepare(request,
-                                                    m_services.dataRoot,
-                                                    m_services.fetchBundleFile,
-                                                    [this](const QString &message) {
-                                                        m_downloadStatus.summary = message;
-                                                        publish();
-                                                    });
+        auto download = BundleDownload::prepare(request,
+                                                m_services.dataRoot,
+                                                m_services.fetchBundleFile,
+                                                [this](const QString &message) {
+                                                    m_downloadStatus.summary = message;
+                                                    publish();
+                                                });
+        config = GoldConfiguration::load(download);
+        m_bundleDirectory = std::move(download.root);
+        m_status.requestedApps = request.apps;
+        m_status.method = request.method;
+        m_status.model = request.model;
+        m_status.firmware = request.firmware;
+        m_status.platform = config.platform;
+        m_upstream = config.upstream;
+        const auto apps = prepareDownloads(request.apps, config.packages);
+        bundle = OfflineBundle::load(request, config, apps.sdkDirectory);
     } catch (const StorageFailure &failure) {
         m_downloadStatus = {false, false, failure.message, failure.message};
         fail(failure.message);
     }
-    const auto root = m_bundleDirectory->path();
-    GoldConfiguration::SetupFeed feed;
-    try {
-        feed = GoldConfiguration::setupFeed(request, root);
-    } catch (const StorageFailure &failure) {
-        m_downloadStatus = {false, false, failure.message, failure.message};
-        fail(failure.message);
-    }
-    m_status.requestedApps = apps;
-    m_status.method = method;
-    m_status.model = model;
-    m_status.firmware = firmware;
-    m_status.platform = feed.platform;
-    m_upstream = feed.upstream;
-    const auto downloads = prepareDownloads(apps, feed.packages);
-    const auto bundle = OfflineBundle::load(method, model, firmware, root, downloads.sdkDirectory);
-    if (!bundle.error.isEmpty()) {
-        fail(bundle.error);
-        return;
-    }
-    m_status.platform = bundle.platform;
     m_status.expectedPackages = bundle.expectedPackages;
-    m_files = bundle.files;
-    const auto &unlock = bundle.unlockDirectory;
-    const auto &manifest = bundle.manifest;
+    m_payload = std::move(bundle.payload);
     preparePairingDirectory();
     if (GoldFiles::readObject(path(GoldFiles::DesktopRecord)).value("setupComplete").toBool()) {
         if (!loadPairing(m_directory)) {
             fail(tr("The saved pairing is incomplete. Restore Oxygen’s pairing files before "
                     "reconnecting."));
-            return;
         }
         publish();
         return;
     }
-    if (method == "winterbreak2" && !prepareBrowserDialog(unlock)) {
-        return;
+    if (request.method == "winterbreak2") {
+        prepareBrowserDialog(config.unlockDirectory);
     }
-    if (!write(GoldFiles::Manifest, QJsonDocument(manifest).toJson())) {
-        return;
-    }
-    m_files.append({path(GoldFiles::Manifest), m_directory, "gold/manifest.json", false, true, {}});
+    write(GoldFiles::Manifest, QJsonDocument(bundle.manifest).toJson());
+    m_payload.files.append({path(GoldFiles::Manifest), m_directory, "gold/manifest.json"});
     preparePairingKey();
 }
 

@@ -81,7 +81,7 @@ class AgentClient
     AgentTransport &pairedTransport(const QString &peer);
     AgentStatus state() const;
 
-    const QList<StagedFile> &files() const { return m_files; }
+    const StagedPayload &payload() const { return m_payload; }
 
   private:
     void publish(const QString &summary = {});
@@ -92,7 +92,7 @@ class AgentClient
     PreparedApps prepareDownloads(const QStringList &apps, const QStringList &sdkPackages = {});
     bool requestedAppsInstalled() const;
     void preparePairingDirectory();
-    bool prepareBrowserDialog(const QString &unlock);
+    void prepareBrowserDialog(const QString &unlock);
     void preparePairingKey();
     void connectAgent();
     bool reconnectToHostKey(const QStringList &directories, const QByteArray &key);
@@ -112,7 +112,7 @@ class AgentClient
     void readInstalledSystem();
     void changeApps(const std::function<void()> &action);
     void installPackages(const QStringList &packages);
-    bool write(const QString &name, const QByteArray &data);
+    void write(const QString &name, const QByteArray &data);
     QString path(const QString &name) const;
     std::unique_ptr<AgentTransport> m_transport;
     std::shared_ptr<std::atomic_bool> m_cancelled;
@@ -123,7 +123,7 @@ class AgentClient
     AgentStatus m_status;
     QString m_directory, m_upstream;
     std::unique_ptr<QTemporaryDir> m_bundleDirectory;
-    QList<StagedFile> m_files;
+    StagedPayload m_payload;
     bool m_trusted = false;
 };
 

@@ -21,6 +21,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <memory>
+#include <utility>
 
 namespace
 {
@@ -204,10 +205,10 @@ QString BundleDownload::urlError(const QString &address)
     return {};
 }
 
-std::unique_ptr<QTemporaryDir> BundleDownload::prepare(const SetupRequest &request,
-                                                       const QString &dataRoot,
-                                                       const Fetch &fetch,
-                                                       const Progress &progress)
+BundleDownload::Result BundleDownload::prepare(const SetupRequest &request,
+                                               const QString &dataRoot,
+                                               const Fetch &fetch,
+                                               const Progress &progress)
 {
     if (const auto error = urlError(request.bundleUrl); !error.isEmpty()) {
         fail(error);
@@ -225,13 +226,10 @@ std::unique_ptr<QTemporaryDir> BundleDownload::prepare(const SetupRequest &reque
           QDir(work->path()).filePath("catalog.json"),
           catalogLimit);
     const auto catalog = BundleCatalog::load(work->path());
-    QString error;
     const auto rule =
-        BundleCatalog::match(catalog, request.method, request.model, request.firmware, error);
-    if (!error.isEmpty()) {
-        fail(error);
-    }
-    const QString abi = rule.value("abi").toString(rule.value("platform").toString());
+        BundleCatalog::match(catalog, request.method, request.model, request.firmware);
+    const auto platform = rule.value("platform").toString();
+    const auto abi = rule.value("abi").toString(platform);
     const QString shared = catalog.value("abis").toObject().value(abi).toString();
     const QString unlock = rule.value("directory").toString();
     const QString cacheRoot = QDir(dataRoot).filePath("bundles");
@@ -240,5 +238,5 @@ std::unique_ptr<QTemporaryDir> BundleDownload::prepare(const SetupRequest &reque
     }
     acquire(base, archiveSpec(catalog, shared), cacheRoot, work->path(), fetch, progress);
     acquire(base, archiveSpec(catalog, unlock), cacheRoot, work->path(), fetch, progress);
-    return work;
+    return {std::move(work), platform, shared, unlock};
 }

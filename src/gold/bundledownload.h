@@ -2,11 +2,11 @@
 #define OXYGEN_BUNDLEDOWNLOAD_H
 
 #include <QString>
+#include <QTemporaryDir>
 
 #include <functional>
 #include <memory>
 
-class QTemporaryDir;
 struct SetupRequest;
 
 namespace BundleDownload
@@ -16,11 +16,16 @@ using Progress = std::function<void(const QString &message)>;
 
 QString urlError(const QString &address);
 
+struct Result {
+    std::unique_ptr<QTemporaryDir> root;
+    QString platform, shared, unlock;
+};
+
 // Downloads verified ZIPs into app data and extracts the selected files for one setup.
-std::unique_ptr<QTemporaryDir> prepare(const SetupRequest &request,
-                                       const QString &dataRoot,
-                                       const Fetch &fetch,
-                                       const Progress &progress);
+Result prepare(const SetupRequest &request,
+               const QString &dataRoot,
+               const Fetch &fetch,
+               const Progress &progress);
 } // namespace BundleDownload
 
 #endif

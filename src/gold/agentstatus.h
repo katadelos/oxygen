@@ -20,9 +20,12 @@ struct StagedFile {
     QString localRoot;
     QString destination;
     bool allowEmpty = false;
-    bool replaceExisting = true;
-    QStringList directories;
     bool appendLines = false;
+};
+
+struct StagedPayload {
+    QStringList directories;
+    QList<StagedFile> files;
 };
 
 struct DownloadStatus {

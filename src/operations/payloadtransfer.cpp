@@ -1,7 +1,8 @@
 #include "payloadtransfer.h"
 
+#include "gold/goldfiles.h"
+
 #include <QCoreApplication>
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryFile>
@@ -20,16 +21,9 @@ QString translated(const char *message)
     throw StorageFailure{translated(message)};
 }
 
-bool relativePath(const QString &path)
-{
-    return !path.isEmpty() && !path.contains(QChar::Null) && !path.contains('\\') &&
-           !QDir::isAbsolutePath(path) && QDir::cleanPath(path) == path && path != "." &&
-           path != ".." && !path.startsWith("../");
-}
-
 void requirePath(const QString &path)
 {
-    if (!relativePath(path)) {
+    if (!GoldFiles::relativePath(path)) {
         fail("The release contains an unsafe file path.");
     }
 }
@@ -46,37 +40,25 @@ void writeFile(StorageAccess &storage,
                StorageJobContext &context,
                QFile &source,
                const QString &destination,
-               bool allowEmpty,
-               bool replaceExisting)
+               bool allowEmpty)
 {
     context.check();
     requirePath(destination);
     if (!source.seek(0) || (source.size() == 0 && !allowEmpty)) {
         fail("The prepared file is empty or unreadable.");
     }
-    auto mode = StorageAccess::ReplaceMode::ReplaceFile;
-    if (!replaceExisting) {
-        if (source.size() > protectedLimit) {
-            fail("A protected bundle file exceeds its size limit.");
-        }
-        const auto existing = storage.stat(destination);
-        if (existing.exists()) {
-            if (!existing.file() || existing.size != source.size() ||
-                storage.read(destination, protectedLimit) != source.readAll()) {
-                throw StorageFailure{translated("An existing %1 must be moved aside before setup.")
-                                         .arg(destination)};
-            }
-            return;
-        }
-        mode = StorageAccess::ReplaceMode::CreateOnly;
-    }
     const auto parent = QFileInfo(destination).path();
     if (parent != ".") {
         storage.mkdir(parent);
     }
-    storage.write(destination, source, source.size(), mode, [&](qint64 completed) {
-        report(context, completed, source.size(), translated("Copying %1…").arg(destination));
-    });
+    storage.write(
+        destination,
+        source,
+        source.size(),
+        StorageAccess::ReplaceMode::ReplaceFile,
+        [&](qint64 completed) {
+            report(context, completed, source.size(), translated("Copying %1…").arg(destination));
+        });
 }
 
 void validateLocal(const StagedFile &file)
@@ -110,30 +92,30 @@ void appendLine(StorageAccess &storage,
     if (!merged.open() || merged.write(contents) != contents.size()) {
         fail("Could not prepare the Supernet public keys.");
     }
-    writeFile(storage, context, merged, destination, false, true);
+    writeFile(storage, context, merged, destination, false);
 }
 
 } // namespace
 
 void PayloadTransfer::stageFiles(StorageAccess &storage,
                                  StorageJobContext &context,
-                                 const QList<StagedFile> &files)
+                                 const StagedPayload &payload)
 {
-    for (const auto &file : files) {
+    for (const auto &directory : payload.directories) {
+        context.check();
+        storage.mkdir(directory);
+    }
+    for (const auto &file : payload.files) {
         context.check();
         validateLocal(file);
         QFile source(file.source);
         if (!source.open(QIODevice::ReadOnly)) {
             fail("A local bundle file could not be opened for transfer.");
         }
-        for (const auto &directory : file.directories) {
-            storage.mkdir(directory);
-        }
         if (file.appendLines) {
             appendLine(storage, context, source, file.destination);
         } else {
-            writeFile(
-                storage, context, source, file.destination, file.allowEmpty, file.replaceExisting);
+            writeFile(storage, context, source, file.destination, file.allowEmpty);
         }
     }
 }
