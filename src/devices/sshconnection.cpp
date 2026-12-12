@@ -418,7 +418,7 @@ struct SshConnection::Private {
 
     bool connected() const { return session && ssh_is_connected(session->get()); }
 
-    bool read(ssh_channel channel, int stream, QByteArray &output, bool tail = false)
+    bool read(ssh_channel channel, int stream, QByteArray &output)
     {
         char bytes[blockSize];
         for (int i = 0; i < 16; ++i) {
@@ -428,9 +428,6 @@ struct SshConnection::Private {
             }
             require(count > 0, sshError(session->get(), "Could not read the Kindle command"));
             output.append(bytes, count);
-            if (tail) {
-                output = output.right(errorTailBytes);
-            }
             require(output.size() <= maxResponseBytes,
                     "The device response exceeded its size limit");
         }
@@ -644,8 +641,8 @@ AgentTransport::Result SshConnection::run(const QStringList &arguments,
         result.error = (result.error + chunk).right(errorTailBytes);
         progress += chunk;
         require(progress.size() <= maxResponseBytes, "The device progress exceeded its size limit");
-        while (progress.contains('\n')) {
-            const auto end = progress.indexOf('\n');
+        qsizetype end;
+        while ((end = progress.indexOf('\n')) >= 0) {
             const auto update = QJsonDocument::fromJson(progress.left(end)).object();
             if (event && !update.isEmpty()) {
                 event(update);
