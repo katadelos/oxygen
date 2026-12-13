@@ -26,7 +26,9 @@ class TerminalView : public QQuickPaintedItem
 
     void setFont(const QFont &font);
     QString visibleText() const;
+
     bool hasSelection() const { return m_selection; }
+
     Q_INVOKABLE void copySelection() const;
     Q_INVOKABLE void pasteClipboard();
     Q_INVOKABLE void clearScreen();
@@ -48,6 +50,7 @@ class TerminalView : public QQuickPaintedItem
     void wheelEvent(QWheelEvent *event) override;
 
   private:
+    bool handleShortcut(const QKeyEvent &event);
     void fit();
     void refresh();
     void scroll(int rows);

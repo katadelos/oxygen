@@ -100,35 +100,26 @@ void ShellSession::open()
         return;
     resetScreen();
     m_channel = std::make_shared<ShellChannel>(m_size);
-    const auto gen = ++m_generation;
-    m_channel->opened = [this, gen] {
+    const auto post = [this, generation = ++m_generation](auto callback) {
         QMetaObject::invokeMethod(
             this,
-            [this, gen] {
-                if (gen == m_generation) {
-                    m_state = Active;
-                    emit stateChanged();
-                }
+            [this, generation, callback] {
+                if (generation == m_generation)
+                    callback();
             },
             Qt::QueuedConnection);
     };
-    m_channel->readable = [this, gen] {
-        QMetaObject::invokeMethod(
-            this,
-            [this, gen] {
-                if (gen == m_generation)
-                    drain();
-            },
-            Qt::QueuedConnection);
+    m_channel->opened = [this, post] {
+        post([this] {
+            m_state = Active;
+            emit stateChanged();
+        });
     };
-    m_channel->ended = [this, gen](QString message) {
-        QMetaObject::invokeMethod(
-            this,
-            [this, gen, message] {
-                if (gen == m_generation)
-                    end(message);
-            },
-            Qt::QueuedConnection);
+    m_channel->readable = [this, post] {
+        post([this] { drain(); });
+    };
+    m_channel->ended = [this, post](QString message) {
+        post([this, message] { end(message); });
     };
     m_state = Opening;
     m_message.clear();

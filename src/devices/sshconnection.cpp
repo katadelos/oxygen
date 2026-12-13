@@ -109,6 +109,19 @@ void require(bool condition, const QString &message)
     }
 }
 
+void reportProgress(QByteArray &progress, const AgentTransport::Event &event)
+{
+    require(progress.size() <= maxResponseBytes, "The device progress exceeded its size limit");
+    qsizetype end;
+    while ((end = progress.indexOf('\n')) >= 0) {
+        const auto update = QJsonDocument::fromJson(progress.left(end)).object();
+        if (!update.isEmpty()) {
+            event(update);
+        }
+        progress.remove(0, end + 1);
+    }
+}
+
 QString sshError(ssh_session session, const QString &operation)
 {
     return operation + ": " + QString::fromUtf8(ssh_get_error(session));
@@ -183,10 +196,10 @@ class Session
             option(SSH_OPTIONS_KNOWNHOSTS, QFile::encodeName(endpoint.knownHostsFile).constData());
         }
         ssh_set_blocking(get(), 0);
-        const int result = runSetup(get(),
-                                    control,
-                                    "The Kindle SSH connection over USB timed out",
-                                    [this] { return ssh_connect(get()); });
+        const int result =
+            runSetup(get(), control, "The Kindle SSH connection over USB timed out", [this] {
+                return ssh_connect(get());
+            });
         require(result == SSH_OK, sshError(get(), "Could not connect to the Kindle"));
     }
 
@@ -225,8 +238,8 @@ class Session
             const int result = ssh_userauth_publickey(get(), nullptr, key.get());
             return result == SSH_AUTH_AGAIN ? SSH_AGAIN : result;
         };
-        const int authenticated =
-            runSetup(get(), control, "Authenticating the Kindle pairing key timed out", authenticate);
+        const int authenticated = runSetup(
+            get(), control, "Authenticating the Kindle pairing key timed out", authenticate);
         require(authenticated == SSH_AUTH_SUCCESS,
                 sshError(get(), "The Kindle rejected the pairing key"));
     }
@@ -602,7 +615,7 @@ AgentTransport::Result SshConnection::run(const QStringList &arguments,
                                           const QString &inputFile,
                                           int timeout,
                                           const Event &event,
-                                          bool acknowledge)
+                                          const bool acknowledge)
 {
     auto &s = *m_private;
     require(connected(), "Connect to the Kindle before running a command");
@@ -639,19 +652,12 @@ AgentTransport::Result SshConnection::run(const QStringList &arguments,
         QByteArray chunk;
         const bool errorDone = s.read(channel.get(), 1, chunk);
         result.error = (result.error + chunk).right(errorTailBytes);
-        progress += chunk;
-        require(progress.size() <= maxResponseBytes, "The device progress exceeded its size limit");
-        qsizetype end;
-        while ((end = progress.indexOf('\n')) >= 0) {
-            const auto update = QJsonDocument::fromJson(progress.left(end)).object();
-            if (event && !update.isEmpty()) {
-                event(update);
-            }
-            progress.remove(0, end + 1);
+        if (event && !chunk.isEmpty()) {
+            progress += chunk;
+            reportProgress(progress, event);
         }
-        if (acknowledge && result.output.contains('\n')) {
+        if (acknowledge && !acknowledged && result.output.contains('\n')) {
             closeInput();
-            acknowledge = false;
             acknowledged = true;
         }
         if (ssh_channel_is_closed(channel.get()) && outputDone && errorDone) {

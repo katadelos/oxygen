@@ -320,48 +320,58 @@ bool TerminalView::event(QEvent *event)
     return QQuickPaintedItem::event(event);
 }
 
+bool TerminalView::handleShortcut(const QKeyEvent &event)
+{
+    const auto mods = event.modifiers();
+    const int k = event.key();
+#ifdef Q_OS_MACOS
+    const bool copyShortcut = event.matches(QKeySequence::Copy);
+    const bool pasteShortcut = event.matches(QKeySequence::Paste);
+#else
+    const bool clipboard = mods == (Qt::ControlModifier | Qt::ShiftModifier);
+    const bool copyShortcut = clipboard && k == Qt::Key_C;
+    const bool pasteShortcut = clipboard && k == Qt::Key_V;
+#endif
+    if (copyShortcut) {
+        copySelection();
+        return true;
+    }
+    if (pasteShortcut || (k == Qt::Key_Insert && mods == Qt::ShiftModifier)) {
+        pasteClipboard();
+        return true;
+    }
+    if (mods == Qt::ShiftModifier && !m_session->alternate() &&
+        (k == Qt::Key_PageUp || k == Qt::Key_PageDown)) {
+        scroll((k == Qt::Key_PageUp ? 1 : -1) * m_session->size().height());
+        return true;
+    }
+    if ((k == Qt::Key_Tab || k == Qt::Key_Backtab) && mods.testFlag(Qt::ControlModifier)) {
+        const bool forwards = k != Qt::Key_Backtab && !mods.testFlag(Qt::ShiftModifier);
+        nextItemInFocusChain(forwards)->forceActiveFocus(forwards ? Qt::TabFocusReason
+                                                                  : Qt::BacktabFocusReason);
+        return true;
+    }
+    return false;
+}
+
 void TerminalView::keyPressEvent(QKeyEvent *event)
 {
     if (!m_session) {
         event->ignore();
         return;
     }
+    if (handleShortcut(*event))
+        return;
     const auto mods = event->modifiers();
     const int k = event->key();
 #ifdef Q_OS_MACOS
-    const bool copyShortcut = event->matches(QKeySequence::Copy);
-    const bool pasteShortcut = event->matches(QKeySequence::Paste);
     const auto control = Qt::MetaModifier; // physical Control, distinct from Command
-#else
-    const bool clipboard = mods == (Qt::ControlModifier | Qt::ShiftModifier);
-    const bool copyShortcut = clipboard && k == Qt::Key_C;
-    const bool pasteShortcut = clipboard && k == Qt::Key_V;
-    const auto control = Qt::ControlModifier;
-#endif
-    if (copyShortcut) {
-        copySelection();
-        return;
-    }
-    if (pasteShortcut || (k == Qt::Key_Insert && mods == Qt::ShiftModifier)) {
-        pasteClipboard();
-        return;
-    }
-    if (mods == Qt::ShiftModifier && !m_session->alternate() &&
-        (k == Qt::Key_PageUp || k == Qt::Key_PageDown)) {
-        scroll((k == Qt::Key_PageUp ? 1 : -1) * m_session->size().height());
-        return;
-    }
-    if ((k == Qt::Key_Tab || k == Qt::Key_Backtab) && mods.testFlag(Qt::ControlModifier)) {
-        const bool forwards = k != Qt::Key_Backtab && !mods.testFlag(Qt::ShiftModifier);
-        nextItemInFocusChain(forwards)->forceActiveFocus(forwards ? Qt::TabFocusReason
-                                                                  : Qt::BacktabFocusReason);
-        return;
-    }
-#ifdef Q_OS_MACOS
     if (mods.testFlag(Qt::ControlModifier)) {
         event->ignore();
         return;
     }
+#else
+    const auto control = Qt::ControlModifier;
 #endif
     if (m_session->state() != ShellSession::Active) {
         event->ignore();

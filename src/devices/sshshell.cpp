@@ -36,15 +36,19 @@ bool SshShell::start()
         return finish(tr("Could not open the Kindle shell."));
     while (m_phase != Running) {
         int result;
+        Phase next;
         switch (m_phase) {
         case OpenChannel:
+            next = RequestPty;
             result = ssh_channel_open_session(m_channel.get());
             break;
         case RequestPty:
+            next = RequestShell;
             result = ssh_channel_request_pty_size(
                 m_channel.get(), "xterm-256color", m_size.width(), m_size.height());
             break;
         case RequestShell:
+            next = Running;
             result = ssh_channel_request_shell(m_channel.get());
             break;
         default:
@@ -55,7 +59,7 @@ bool SshShell::start()
         if (result != SSH_OK)
             return finish(tr("Could not open the Kindle shell.") + " " +
                           QString::fromUtf8(ssh_get_error(m_session)));
-        m_phase = static_cast<Phase>(m_phase + 1);
+        m_phase = next;
     }
     m_pipe->opened();
     return true;
@@ -94,19 +98,23 @@ bool SshShell::io()
         else if (result != SSH_AGAIN)
             return finish(tr("Could not resize the Kindle shell."));
     }
+    return writeInput();
+}
+
+bool SshShell::writeInput()
+{
     if (m_sent == m_pending.size()) {
         m_pending = m_pipe->takeInput();
         m_sent = 0;
     }
-    if (!m_pending.isEmpty()) {
-        const int n = ssh_channel_write(m_channel.get(),
-                                        m_pending.constData() + m_sent,
-                                        std::min<qsizetype>(blockSize, m_pending.size() - m_sent));
-        if (n < 0 && n != SSH_AGAIN)
-            return finish(tr("The Kindle shell connection was interrupted."));
-        if (n > 0)
-            m_sent += n;
-    }
+    if (m_pending.isEmpty())
+        return true;
+    const auto count = std::min<qsizetype>(blockSize, m_pending.size() - m_sent);
+    const int n = ssh_channel_write(m_channel.get(), m_pending.constData() + m_sent, count);
+    if (n < 0 && n != SSH_AGAIN)
+        return finish(tr("The Kindle shell connection was interrupted."));
+    if (n > 0)
+        m_sent += n;
     return true;
 }
 

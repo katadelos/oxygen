@@ -28,6 +28,7 @@ class SshShell
     bool finish(QString error = {});
     bool start();
     bool io();
+    bool writeInput();
 
     ssh_session m_session;
     std::unique_ptr<ssh_channel_struct, decltype(&ssh_channel_free)> m_channel;
