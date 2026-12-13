@@ -17,7 +17,7 @@ SurfacePage {
         && oxygen.devices.mtpFirmwareEntryAllowed
     readonly property var details: {
         if (!hasDevice) return [];
-        const rows = [{label: qsTr("Connection"), value: entry.connection}];
+        const rows = [{label: qsTr("Connection"), value: entry.connection, detail: entry.connectionError}];
         if (!enterMtpFirmware) rows.unshift({label: qsTr("Firmware"), value: entry.firmware,
             detail: entry.firmwareEntered ? qsTr("Entered from Device Info") : ""});
         if (!saved && !oxygen.settingsLocked && oxygen.setupUnavailableForModel)

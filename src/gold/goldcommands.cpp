@@ -92,6 +92,7 @@ void AgentClient::readStatus()
         m_trusted = true;
     }
     m_status.reconnecting = false;
+    m_status.connectionError.clear();
     savePairing();
     publish();
 }

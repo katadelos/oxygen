@@ -80,6 +80,7 @@ struct AgentStatus {
     Q_PROPERTY(QString error MEMBER error)
     Q_PROPERTY(QString summary MEMBER summary)
     Q_PROPERTY(QString deviceIdentity MEMBER deviceIdentity)
+    Q_PROPERTY(QString connectionError MEMBER connectionError)
     Q_PROPERTY(QString session MEMBER session)
     Q_PROPERTY(QString method MEMBER method)
     Q_PROPERTY(QString model MEMBER model)
@@ -110,6 +111,7 @@ struct AgentStatus {
     QString error;
     QString summary;
     QString deviceIdentity;
+    QString connectionError;
     QString session;
     QString method;
     QString model;

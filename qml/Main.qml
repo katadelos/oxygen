@@ -13,7 +13,9 @@ ApplicationWindow {
     font.family: Theme.body; font.pixelSize: Theme.bodySize; font.weight: Font.Normal
     palette { window: Theme.canvas; windowText: Theme.ink; base: Theme.paper; text: Theme.ink; button: Theme.paper; buttonText: Theme.ink; highlight: Theme.accent; highlightedText: Theme.paper }
     readonly property bool connected: oxygen.anyDeviceConnected
+    readonly property bool connectionFailed: !connected && !!oxygen.failedDevice.pairingId
     readonly property string connectedLabel: {
+        if (connectionFailed) return qsTranslate("DevicePage", "Connection failed");
         if (!connected) return qsTr("No Kindle connected");
         const name = oxygen.shortDeviceName;
         if (!name) return oxygen.devices.count > 1
@@ -74,6 +76,7 @@ ApplicationWindow {
                 id: connectionButton
                 objectName: "connectionButton"
                 readonly property string detail: {
+                    if (window.connectionFailed) return oxygen.failedDevice.name;
                     if (!enabled || oxygen.settingsLocked) return "";
                     if (oxygen.setupUnavailableForModel) return qsTr("Setup unavailable");
                     if (oxygen.devices.mtpFirmwareEntryAllowed) {
@@ -84,7 +87,7 @@ ApplicationWindow {
                     return "";
                 }
                 visible: oxygen.preferences.languageChosen
-                enabled: window.connected
+                enabled: window.connected || window.connectionFailed
                 text: oxygen.developerMode ? qsTr("Preview · %1").arg(window.connectedLabel) : window.connectedLabel
                 implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
                 Layout.maximumWidth: toolbar.compact ? 205 : 320
@@ -94,7 +97,7 @@ ApplicationWindow {
                     spacing: 7
                     Rectangle {
                         implicitWidth: 7; implicitHeight: 7; radius: width / 2
-                        color: window.connected ? Theme.success : Qt.alpha(Theme.secondary, 0.6)
+                        color: window.connectionFailed ? Theme.error : window.connected ? Theme.success : Qt.alpha(Theme.secondary, 0.6)
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
@@ -128,7 +131,10 @@ ApplicationWindow {
                 ToolTip.visible: hovered && enabled
                 ToolTip.text: Accessible.description
                 ToolTip.delay: 300
-                onClicked: oxygen.surface = App.Surface.Device
+                onClicked: {
+                    if (window.connectionFailed) oxygen.showPairedDevice(oxygen.failedDevice.pairingId);
+                    else oxygen.surface = App.Surface.Device;
+                }
             }
         }
     }

@@ -77,7 +77,7 @@ class AgentClient
     void reset();
     void poll();
 
-    bool transportAvailable() const { return m_transport->available(); }
+    bool checkAvailability();
     AgentTransport &pairedTransport(const QString &peer);
     AgentStatus state() const;
 

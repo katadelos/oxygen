@@ -173,11 +173,21 @@ void AgentClient::connectPrepared()
     connectAgent();
 }
 
+bool AgentClient::checkAvailability()
+{
+    const bool available = m_transport->available();
+    if (!available && !m_status.connectionError.isEmpty()) {
+        m_status.connectionError.clear();
+        publish();
+    }
+    return available;
+}
+
 void AgentClient::connectPaired()
 {
     check();
     m_status.error.clear();
-    if (m_transport->connected() || m_status.restoringStorage || !m_transport->available()) {
+    if (m_transport->connected() || m_status.restoringStorage || !checkAvailability()) {
         publish();
         return;
     }
@@ -193,15 +203,25 @@ void AgentClient::connectPaired()
     try {
         scan = m_transport->scanHost(KindleSsh::Host);
     } catch (const StorageFailure &) {
+        m_status.connectionError.clear();
         publish();
         return;
     }
     if (!reconnectToHostKey(directories, hostKey(scan))) {
+        m_status.connectionError.clear();
         publish(tr("The connected Kindle is not paired with this computer."));
         return;
     }
     m_status.reconnecting = true;
-    connectAgent();
+    try {
+        connectAgent();
+    } catch (const StorageFailure &failure) {
+        if (m_trusted) {
+            m_status.connectionError = failure.message;
+            publish();
+        }
+        throw;
+    }
 }
 
 void AgentClient::requireManagement(const QString &session)

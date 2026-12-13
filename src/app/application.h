@@ -78,6 +78,7 @@ class Application : public QObject
     Q_PROPERTY(DeviceJobs *jobs READ jobs NOTIFY modeChanged)
     Q_PROPERTY(DeviceEntry savedDevice READ savedDevice NOTIFY pairedDeviceChanged)
     Q_PROPERTY(DeviceEntry currentDevice READ currentDevice NOTIFY devicesChanged)
+    Q_PROPERTY(DeviceEntry failedDevice READ failedDevice NOTIFY devicesChanged)
     Q_PROPERTY(QList<DeviceEntry> deviceEntries READ deviceEntries NOTIFY devicesChanged)
     Q_PROPERTY(bool hasPairings READ hasPairings NOTIFY devicesChanged)
     Q_PROPERTY(bool hasPairedSetup READ hasPairedSetup NOTIFY devicesChanged)
@@ -135,6 +136,8 @@ class Application : public QObject
     DeviceEntry savedDevice() const;
 
     const DeviceEntry &currentDevice() const { return m_entries.current; }
+
+    const DeviceEntry &failedDevice() const { return m_entries.failed; }
 
     const QList<DeviceEntry> &deviceEntries() const { return m_entries.rows; }
 

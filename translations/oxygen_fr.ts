@@ -1349,6 +1349,10 @@
         <translation>Ouvrez Oxygen sur votre Kindle pour lire les versions installées de Gold et d’Oxide.</translation>
     </message>
     <message>
+        <source>Connection failed</source>
+        <translation>Échec de la connexion</translation>
+    </message>
+    <message>
         <source>Offline</source>
         <translation>Hors ligne</translation>
     </message>

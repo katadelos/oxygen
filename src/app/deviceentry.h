@@ -13,6 +13,7 @@ struct DeviceEntry {
     Q_PROPERTY(QString firmware MEMBER firmware)
     Q_PROPERTY(bool firmwareEntered MEMBER firmwareEntered)
     Q_PROPERTY(QString connection MEMBER connection)
+    Q_PROPERTY(QString connectionError MEMBER connectionError)
     Q_PROPERTY(bool online MEMBER online)
     Q_PROPERTY(bool managed MEMBER managed)
     Q_PROPERTY(bool current MEMBER current)
@@ -22,7 +23,7 @@ struct DeviceEntry {
     Q_PROPERTY(QString pairingCode READ pairingCode)
     Q_PROPERTY(bool duplicateName MEMBER duplicateName)
   public:
-    QString readerId, model, name, firmware, connection;
+    QString readerId, model, name, firmware, connection, connectionError;
     bool firmwareEntered = false;
     bool online = false, managed = false, current = false;
     bool paired = false, setupComplete = false, duplicateName = false;
@@ -35,7 +36,7 @@ struct DeviceEntry {
 
 struct DeviceEntries {
     QList<DeviceEntry> rows;
-    DeviceEntry current;
+    DeviceEntry current, failed;
     QString connectedName, shortName;
     bool hasSetup = false;
     static DeviceEntries collect(const QList<DeviceInfo> &readers,

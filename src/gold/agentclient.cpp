@@ -143,6 +143,7 @@ void AgentClient::cancel()
     m_downloadStatus.busy = false;
     m_status.reconnecting = false;
     m_status.error.clear();
+    m_status.connectionError.clear();
     publish();
 }
 
@@ -247,6 +248,7 @@ bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
     }
     if (m_status.session != session) {
         m_downloadStatus = {};
+        m_status.connectionError.clear();
         m_status.catalogueKnown = false;
         m_status.availablePackages.clear();
     }

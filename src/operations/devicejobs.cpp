@@ -876,7 +876,7 @@ void DeviceJobs::checkAgentAvailability()
     auto *d = m_private.get();
     const auto token = d->job.cancelled;
     QMetaObject::invokeMethod(d->worker, [d, token] {
-        if (token->load() || !d->agent || !d->agent->transportAvailable()) {
+        if (token->load() || !d->agent || !d->agent->checkAvailability()) {
             return;
         }
         QMetaObject::invokeMethod(d->owner, [d, token] {

@@ -34,6 +34,9 @@ QString channel(const DeviceInfo *reader, const DeviceEntry &entry)
     if (entry.managed) {
         return QCoreApplication::translate("AppView", "SSH over USB");
     }
+    if (!entry.connectionError.isEmpty()) {
+        return QCoreApplication::translate("DevicePage", "Connection failed");
+    }
     if (!reader) {
         return QCoreApplication::translate("DevicePage", "Offline");
     }
@@ -66,6 +69,9 @@ DeviceEntry entryFor(const DeviceInfo *reader,
     entry.pairing = pairing;
     const bool saved = !pairing.id.isEmpty();
     const bool sameSession = !pairing.session.isEmpty() && pairing.session == agent.session;
+    if (sameSession) {
+        entry.connectionError = agent.connectionError;
+    }
     if (agent.connected) {
         entry.managed = saved ? sameSession || pairing.id == agent.deviceIdentity
                               : !reader || reader->matches(agent.deviceIdentity, agent.session);
@@ -73,7 +79,7 @@ DeviceEntry entryFor(const DeviceInfo *reader,
     entry.paired = saved || (entry.managed && agent.paired);
     entry.setupComplete = entry.managed ? agent.setupComplete : pairing.setupComplete;
     entry.current = agent.connected ? entry.managed : reader && reader->id == selected;
-    entry.online = reader || entry.managed;
+    entry.online = reader || entry.managed || !entry.connectionError.isEmpty();
     entry.connection = channel(reader, entry);
     if (reader) {
         entry.readerId = reader->id;
@@ -143,6 +149,9 @@ DeviceEntries DeviceEntries::collect(const QList<DeviceInfo> &readers,
         entry.duplicateName = labels.value(entry.pairing.label) > 1;
         if (entry.current) {
             result.current = entry;
+        }
+        if (!entry.connectionError.isEmpty()) {
+            result.failed = entry;
         }
     }
     const auto observedModel = observed ? observed->model : QString{};

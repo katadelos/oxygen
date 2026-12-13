@@ -1349,6 +1349,10 @@
         <translation>Öffne Oxygen auf deinem Kindle, um die installierten Versionen von Gold und Oxide abzurufen.</translation>
     </message>
     <message>
+        <source>Connection failed</source>
+        <translation>Verbindung fehlgeschlagen</translation>
+    </message>
+    <message>
         <source>Offline</source>
         <translation>Offline</translation>
     </message>
