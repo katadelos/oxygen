@@ -362,7 +362,6 @@ void SelectionModel::refreshChoices()
             {"keepsReaderFiles", app.id == AppCatalog::KOReaderId},
             {"iconUrl", app.iconUrl.toString()},
             {"logoUrl", app.logoUrl.toString()},
-            {"heroImage", app.heroImage.toString()},
             {"heroColor", app.heroColor},
             {"featuredOrder", app.featuredOrder},
             {"recommendedOrder", app.recommendedOrder},

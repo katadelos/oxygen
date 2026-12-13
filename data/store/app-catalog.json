@@ -10,16 +10,13 @@
       "category": "Reading",
       "platforms": ["kindle5", "kindlepw2", "kindlehf"],
       "icon": "images/koreader.png",
-      "logo": "images/koreader.png",
-      "heroColor": "#e4e7f8",
-      "heroImage": "images/koreader-hero.jpg"
+      "logo": "images/koreader.png"
     },
     {
       "id": "kindle-epub",
       "name": "Native EPUB",
       "description": "Open DRM-free EPUB books in the Kindle’s own reader.",
-      "category": "Reading",
-      "heroColor": "#dfefe5"
+      "category": "Reading"
     },
     {
       "id": "k2",
@@ -27,8 +24,7 @@
       "description": "Browse packages, install apps and manage your Kindle on the device.",
       "category": "Device tools",
       "icon": "images/k2.svg",
-      "logo": "images/k2.svg",
-      "heroColor": "#e8e5f4"
+      "logo": "images/k2.svg"
     },
     {
       "id": "kppmods",

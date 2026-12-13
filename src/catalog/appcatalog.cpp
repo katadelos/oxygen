@@ -219,7 +219,6 @@ void AppCatalog::rebuild()
         it->minimumFirmware = row.value("minFirmware").toString();
         it->iconUrl = artworkUrl(m_artworkBase, row.value("icon"));
         it->logoUrl = artworkUrl(m_artworkBase, row.value("logo"));
-        it->heroImage = artworkUrl(m_artworkBase, row.value("heroImage"));
         const auto color = row.value("heroColor").toString();
         if (QColor::isValidColorName(color)) {
             it->heroColor = color;

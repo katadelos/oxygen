@@ -11,6 +11,11 @@ FocusScope {
     required property bool paused
     signal selectApp(var app)
     signal showDetails(var app)
+    readonly property var patterns: [
+        { color: "#e4e7f8", angle: 45, step: 0 },
+        { color: "#dfefe5", rings: true, angle: 0, step: 0 },
+        { color: "#e8e5f4", angle: 12, step: 6 }
+    ]
     readonly property int inset: width < 640 ? 22 : 32
     readonly property var activeSlide: slides.currentItem
     readonly property Control focusedControl: hero.Window.window?.activeFocusItem as Control
@@ -61,35 +66,35 @@ FocusScope {
             id: slide
             required property int index
             readonly property var app: hero.apps[index]
-            readonly property color shade: app?.heroColor || Theme.tint
+            readonly property var motif: hero.patterns[index % hero.patterns.length]
+            readonly property color shade: app?.heroColor || motif.color
             readonly property int copyHeight: copy.implicitHeight
             readonly property bool current: ListView.isCurrentItem
             readonly property bool selected: !!app && hero.selectedIds.has(app.id)
             width: slides.width; height: slides.height; color: shade
-            AppArtwork {
-                id: art
-                app: slide.app
-                anchors.fill: parent; source: app?.heroImage || ""
-                horizontalAlignment: Image.AlignRight; verticalAlignment: Image.AlignVCenter
-                asynchronous: true; Accessible.ignored: true
-            }
-            Rectangle {
-                anchors.fill: parent
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: slide.shade }
-                    GradientStop { position: 0.35; color: Qt.alpha(slide.shade, art.status === Image.Ready ? 0.94 : 1) }
-                    GradientStop { position: 0.68; color: Qt.alpha(slide.shade, 0) }
-                    GradientStop { position: 1; color: art.status === Image.Ready ? "transparent" : Qt.darker(slide.shade, 1.07) }
-                }
-            }
-            Loader {
-                active: art.missing && logo.missing && !!slide.app
+            Item {
+                id: pattern
+                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right; anchors.rightMargin: hero.width * 0.12
-                sourceComponent: AppTile {
-                    app: slide.app; size: hero.width < 640 ? 68 : 88
-                    outlined: true
+                width: parent.width * 0.4
+                height: parent.height
+                clip: true
+                readonly property bool rings: slide.motif.rings === true
+                Repeater {
+                    model: 7
+                    delegate: Rectangle {
+                        required property int index
+                        width: Math.min(pattern.width, pattern.height) * (pattern.rings ? 1 : 0.73) * (0.2 + index * 0.17)
+                        height: width
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: pattern.width * 0.14
+                        radius: pattern.rings ? width / 2 : 10
+                        rotation: slide.motif.angle + index * slide.motif.step
+                        color: "transparent"
+                        border.width: 5
+                        border.color: Qt.alpha(Qt.darker(slide.shade, 2), 0.48 - index * 0.06)
+                        antialiasing: true
+                    }
                 }
             }
             ColumnLayout {
@@ -157,7 +162,7 @@ FocusScope {
             }
         }
     }
-    // Keep the photo and moving slides inside the hero's rounded outline.
+    // Keep moving slides inside the hero's rounded outline.
     Rectangle {
         anchors.fill: parent; anchors.margins: -12
         radius: 24; color: "transparent"; border.width: 12; border.color: Theme.canvas

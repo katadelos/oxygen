@@ -21,7 +21,7 @@ class AppCatalog : public QObject
         QString id, name, description, category, minimumFirmware;
         QStringList platforms;
         QMap<QString, QString> versions;
-        QUrl iconUrl, logoUrl, heroImage;
+        QUrl iconUrl, logoUrl;
         QString heroColor;
         int featuredOrder = 0, recommendedOrder = 0;
 
