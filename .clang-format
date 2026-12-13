@@ -1,0 +1,63 @@
+# LLVM 22; keep this version aligned with scripts/quality.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++17
+IndentWidth: 4
+ContinuationIndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Linux
+AccessModifierOffset: -2
+IndentCaseLabels: false
+NamespaceIndentation: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+AllowShortEnumsOnASingleLine: false
+BinPackArguments: false
+BinPackParameters: OnePerLine
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+BreakBeforeBinaryOperators: None
+BreakConstructorInitializers: BeforeColon
+ConstructorInitializerIndentWidth: 4
+DerivePointerAlignment: false
+PointerAlignment: Right
+ReferenceAlignment: Pointer
+SpaceBeforeParens: ControlStatements
+SpacesInAngles: Never
+Cpp11BracedListStyle: true
+IncludeBlocks: Regroup
+SortIncludes: CaseSensitive
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<Q[^/]*>'
+    Priority: 2
+  - Regex: '.*'
+    Priority: 3
+SortUsingDeclarations: LexicographicNumeric
+FixNamespaceComments: true
+ReflowComments: Always
+MaxEmptyLinesToKeep: 1
+SeparateDefinitionBlocks: Always
+InsertNewlineAtEOF: true
+LineEnding: LF
+StatementMacros:
+  - Q_OBJECT
+  - Q_GADGET
+  - Q_PROPERTY
+  - Q_ENUM
+  - Q_FLAG
+  - Q_DECLARE_METATYPE
+  - Q_DISABLE_COPY
+  - Q_DISABLE_COPY_MOVE
+AttributeMacros:
+  - Q_INVOKABLE
+  - Q_SIGNAL
+  - Q_SLOT

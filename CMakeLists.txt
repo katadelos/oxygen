@@ -84,15 +84,21 @@ target_include_directories(oxygen PRIVATE
 )
 set(OXYGEN_BUNDLE_URL "" CACHE STRING "Base URL for the static unlock ZIP server")
 target_compile_definitions(oxygen PRIVATE OXYGEN_DEFAULT_BUNDLE_URL="${OXYGEN_BUNDLE_URL}" OXYGEN_VERSION="${OXYGEN_VERSION}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(oxygen PRIVATE src/storage/gvfsmtp.cpp src/storage/gvfsmtp.h)
+endif()
+
+# Apply project warnings to Oxygen sources before Qt adds generated code.
+get_target_property(oxygen_sources oxygen SOURCES)
 option(OXYGEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(oxygen PRIVATE
+    set_property(SOURCE ${oxygen_sources} APPEND PROPERTY COMPILE_OPTIONS
         -Wall -Wextra -Wpedantic -Wformat=2 -Wshadow
         -Wnon-virtual-dtor -Woverloaded-virtual -Wimplicit-fallthrough
         $<$<BOOL:${OXYGEN_WARNINGS_AS_ERRORS}>:-Werror>
     )
 elseif(MSVC)
-    target_compile_options(oxygen PRIVATE /W4
+    set_property(SOURCE ${oxygen_sources} APPEND PROPERTY COMPILE_OPTIONS /W4
         $<$<BOOL:${OXYGEN_WARNINGS_AS_ERRORS}>:/WX>)
 endif()
 
@@ -135,6 +141,12 @@ if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(oxygen PRIVATE OXYGEN_HAS_LIBMTP=1)
 endif()
 if(APPLE)
+    # libmtp.pc also lists the IOKit linker flag in its compiler options.
+    get_target_property(mtp_options PkgConfig::LIBMTP INTERFACE_COMPILE_OPTIONS)
+    if(mtp_options)
+        list(REMOVE_ITEM mtp_options -framework IOKit)
+        set_property(TARGET PkgConfig::LIBMTP PROPERTY INTERFACE_COMPILE_OPTIONS "${mtp_options}")
+    endif()
     target_link_libraries(oxygen PRIVATE "-framework IOKit" "-framework CoreFoundation" "-framework DiskArbitration")
     set(OXYGEN_MACOS_DEV_SIGN_IDENTITY "-" CACHE STRING "Signing identity for the Debug app (use - for ad hoc)")
     set(oxygen_bundle_id org.katadelos.oxygen)
@@ -188,7 +200,6 @@ if(APPLE)
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(oxygen PRIVATE Qt6::DBus)
-    target_sources(oxygen PRIVATE src/storage/gvfsmtp.cpp src/storage/gvfsmtp.h)
 endif()
 qt_add_resources(oxygen desktop_icon PREFIX "/" FILES packaging/linux/oxygen.svg)
 file(GLOB store_artwork CONFIGURE_DEPENDS

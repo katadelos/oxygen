@@ -1,0 +1,44 @@
+# LLVM 22. Treat correctness failures as errors and report style suggestions separately.
+InheritParentConfig: false
+Checks: >-
+  -*,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*,
+  clang-analyzer-deadcode.*,
+  bugprone-branch-clone,
+  bugprone-dangling-handle,
+  bugprone-infinite-loop,
+  bugprone-macro-parentheses,
+  bugprone-multiple-statement-macro,
+  bugprone-parent-virtual-call,
+  bugprone-suspicious-semicolon,
+  bugprone-unchecked-optional-access,
+  bugprone-undefined-memory-manipulation,
+  bugprone-use-after-move,
+  misc-redundant-expression,
+  modernize-loop-convert,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-use-default-member-init,
+  modernize-use-equals-default,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-use-using,
+  performance-for-range-copy,
+  performance-unnecessary-copy-initialization,
+  readability-avoid-nested-conditional-operator,
+  readability-container-size-empty,
+  readability-convert-member-functions-to-static,
+  readability-duplicate-include,
+  readability-else-after-return,
+  readability-function-cognitive-complexity,
+  readability-misleading-indentation,
+  readability-redundant-control-flow,
+  readability-redundant-smartptr-get,
+  readability-simplify-boolean-expr
+WarningsAsErrors: 'clang-analyzer-core.*,clang-analyzer-cplusplus.*,bugprone-dangling-handle,bugprone-use-after-move,bugprone-undefined-memory-manipulation'
+HeaderFilterRegex: '(^|/)src/.*\.(h|hpp)$'
+FormatStyle: file
+CheckOptions:
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  readability-function-cognitive-complexity.DescribeBasicIncrements: false

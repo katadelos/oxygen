@@ -29,15 +29,18 @@ if [[ -z ${QMAKE:-} ]]; then
         fi
     done
 fi
-if [[ -z ${QMAKE:-} || $("$QMAKE" -query QT_VERSION) != 6.* ]]; then
-    echo 'Set QMAKE to the qmake executable from your Qt 6.8+ installation.' >&2
+qt_version=""
+if [[ -n ${QMAKE:-} ]]; then
+    qt_version=$("$QMAKE" -query QT_VERSION)
+fi
+if [[ ! $qt_version =~ ^6\.([0-9]+)\. ]] || (( BASH_REMATCH[1] < 11 )); then
+    echo 'Set QMAKE to the qmake executable from your Qt 6.11+ installation.' >&2
     exit 1
 fi
 export QMAKE
 qt_prefix=$("$QMAKE" -query QT_INSTALL_PREFIX)
 qt_libraries=$("$QMAKE" -query QT_INSTALL_LIBS)
 qt_plugins=$("$QMAKE" -query QT_INSTALL_PLUGINS)
-qt_version=$("$QMAKE" -query QT_VERSION)
 
 mkdir -p "$build_dir" "$output_dir" "$tools_dir"
 build_dir=$(cd "$build_dir" && pwd)
