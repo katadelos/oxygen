@@ -1,6 +1,7 @@
 #ifndef OXYGEN_OPERATIONSTATUS_H
 #define OXYGEN_OPERATIONSTATUS_H
 
+#include "catalog/recipe.h"
 #include "gold/agentstatus.h"
 #include "storage/storageaccess.h"
 
@@ -16,16 +17,6 @@ enum class StepState : quint8 {
     Ready,
     Failed,
     Stopped
-};
-enum class StepAction : quint8 {
-    Manual,
-    WaitStorage,
-    PrepareStorage,
-    StageAgent,
-    Eject,
-    ConnectAgent,
-    InstallApps,
-    FinishSetup
 };
 
 struct Instruction {
@@ -90,19 +81,22 @@ struct OperationStep {
     bool uploading() const { return action == StepAction::StageAgent; }
 };
 
-struct OperationStage {
-    enum Index : quint8 {
-        Device,
-        Prepare,
-        Unlock,
-        Setup,
-        Tools,
-        Done
-    };
+namespace Recovery
+{
+Q_NAMESPACE
+QML_NAMED_ELEMENT(Recovery)
 
-    static int indexOf(QStringView name);
-    static QString id(int index);
+enum State : quint8 {
+    None,
+    Disconnected,
+    Identifying,
+    WrongModel,
+    MissingFirmware,
+    WrongFirmware,
+    Matched
 };
+Q_ENUM_NS(State)
+} // namespace Recovery
 
 struct DeviceMismatch {
     Q_GADGET
@@ -112,15 +106,13 @@ struct DeviceMismatch {
     Q_PROPERTY(QString connectedModel MEMBER connectedModel)
     Q_PROPERTY(QString connectedFirmware MEMBER connectedFirmware)
     Q_PROPERTY(bool connectedFirmwareEntered MEMBER connectedFirmwareEntered)
-    Q_PROPERTY(bool observed MEMBER observed)
-    Q_PROPERTY(bool matches MEMBER matches)
-    Q_PROPERTY(bool identifying MEMBER identifying)
+    Q_PROPERTY(Recovery::State state MEMBER state)
   public:
     QString selectedModel, selectedFirmware;
     bool selectedFirmwareEntered = false;
     QString connectedModel, connectedFirmware;
     bool connectedFirmwareEntered = false;
-    bool observed = false, matches = false, identifying = false;
+    Recovery::State state = Recovery::None;
 };
 
 struct OperationStatus {
@@ -240,36 +232,19 @@ struct OperationStatus {
 struct ManagementStatus {
     Q_GADGET
     Q_PROPERTY(QString error MEMBER error)
-    Q_PROPERTY(QString activity READ activity)
+    Q_PROPERTY(QString activity MEMBER activity)
     Q_PROPERTY(QStringList reviewApps MEMBER reviewApps)
-    Q_PROPERTY(bool installDone READ installDone)
-    Q_PROPERTY(bool busy READ busy)
-    Q_PROPERTY(bool canRetry READ canRetry)
+    Q_PROPERTY(bool submitted MEMBER submitted)
+    Q_PROPERTY(bool installDone MEMBER installDone)
+    Q_PROPERTY(bool busy MEMBER busy)
+    Q_PROPERTY(bool canRetry MEMBER canRetry)
   public:
-    enum class Phase : quint8 {
-        Idle,
-        Discovering,
-        Running,
-        NeedsRetry,
-        Installed
-    };
-    Phase phase = Phase::Idle;
-    QString error;
+    QString error, activity;
     QStringList reviewApps;
-
-    bool installDone() const { return phase == Phase::Installed; }
-
-    QString activity() const
-    {
-        if (phase == Phase::Running && !reviewApps.isEmpty()) {
-            return QCoreApplication::translate("Recipe", "Installing your apps");
-        }
-        return {};
-    }
-
-    bool busy() const { return phase == Phase::Discovering || phase == Phase::Running; }
-
-    bool canRetry() const { return phase == Phase::NeedsRetry; }
+    bool submitted = false;
+    bool installDone = false;
+    bool busy = false;
+    bool canRetry = false;
 };
 
 namespace Filler
@@ -330,8 +305,11 @@ struct FillerStatus {
     FillerSpace space;
 
     bool available() const { return space.available; }
+
     qint64 freeBytes() const { return space.freeBytes; }
+
     qint64 ownedBytes() const { return space.ownedBytes; }
+
     bool canFill() const { return space.freeBytes > targetFreeBytes; }
 
     Action action = Action::None;

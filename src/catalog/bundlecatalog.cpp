@@ -1,4 +1,5 @@
 #include "bundlecatalog.h"
+
 #include "storage/storageaccess.h"
 
 #include <QCoreApplication>

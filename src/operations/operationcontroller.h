@@ -41,6 +41,7 @@ class OperationController : public QObject
     bool canInstallApps() const;
     bool canForgetDevice() const;
     bool canReviewFirmware() const;
+
     QString pairingError() const { return m_pairingError; }
 
     ManagementStatus management() const;
@@ -68,18 +69,23 @@ class OperationController : public QObject
 
   private:
     struct ManagementRequest {
-        enum Kind { Install, Remove, Disconnect };
+        enum Kind {
+            Install,
+            Remove,
+            Disconnect
+        };
+
         Kind kind;
         QString session;
         QStringList apps;
         QStringList remainingApps(const AgentStatus &agent) const;
-        bool needsRetry(const AgentStatus &agent) const;
         void run(AgentClient &client) const;
     };
+
     void discoverPairedDevice();
     void runManagement(ManagementRequest request);
     void finishManagement();
-    void clearManagement();
+    void reconcileManagement(const AgentStatus &agent);
     void waitForStorage();
     void enter();
     void agentChanged();
@@ -96,9 +102,26 @@ class OperationController : public QObject
     OperationStatus m_status;
     QTimer m_reconnectTimer, m_advanceTimer;
     SetupRequest m_request;
-    ManagementStatus m_management;
+
+    struct Discovery {
+        bool active = false;
+        QString error;
+    } m_discovery;
+
+    struct Management {
+        enum Phase {
+            Running,
+            NeedsRetry,
+            Installed
+        };
+
+        ManagementRequest request;
+        Phase phase;
+        QString error;
+    };
+
+    std::optional<Management> m_management;
     QString m_pairingError;
-    std::optional<ManagementRequest> m_managementRequest;
     QTimer m_storageTimeout;
 };
 

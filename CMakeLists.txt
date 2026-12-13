@@ -57,7 +57,7 @@ qt_add_executable(oxygen
     src/catalog/appfeeds.cpp src/catalog/appfeeds.h
     src/catalog/opkgindex.cpp src/catalog/opkgindex.h
     src/catalog/catalogdata.cpp src/catalog/catalogdata.h
-    src/catalog/catalogvalidation.cpp
+    src/catalog/catalogvalidation.cpp src/catalog/recipe.h
     src/catalog/bundlecatalog.cpp src/catalog/bundlecatalog.h
     src/devices/kindledetector.cpp src/devices/kindledetector.h
     src/devices/kindleusb.cpp src/devices/kindleusb.h

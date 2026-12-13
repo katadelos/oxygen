@@ -18,31 +18,42 @@ SurfacePage {
     readonly property bool lockedFirmware: lockedModel && !oxygen.firmwareEntryAllowed
     readonly property bool kindle4: oxygen.selection.kindle4
     readonly property bool failed: !!operation.error
-    readonly property bool wrongDevice: failed && !!mismatch.selectedModel
+    readonly property bool wrongDevice: mismatch.state !== App.Recovery.None
+    readonly property bool matched: mismatch.state === App.Recovery.Matched
     readonly property bool showInstructions: !operation.canRetry && !operation.waiting
 
     readonly property string recoveryTitle: {
-        if (!wrongDevice) return "";
-        if (!mismatch.observed) return qsTr("Reconnect the selected Kindle");
-        if (mismatch.matches) return qsTr("The model and firmware match");
-        if (mismatch.identifying) return qsTr("Waiting for Kindle storage");
-        if (mismatch.connectedModel !== mismatch.selectedModel) return qsTr("A different Kindle is connected");
-        return mismatch.connectedFirmware ? qsTr("The firmware version is different") : qsTr("The firmware version is missing");
+        switch (mismatch.state) {
+        case App.Recovery.Disconnected: return qsTr("Reconnect the selected Kindle");
+        case App.Recovery.Matched: return qsTr("The model and firmware match");
+        case App.Recovery.Identifying: return qsTr("Waiting for Kindle storage");
+        case App.Recovery.WrongModel: return qsTr("A different Kindle is connected");
+        case App.Recovery.WrongFirmware: return qsTr("The firmware version is different");
+        case App.Recovery.MissingFirmware: return qsTr("The firmware version is missing");
+        default: return "";
+        }
     }
     readonly property string recoveryInstruction: {
         if (!wrongDevice) return "";
-        const message = mismatch.matches ? qsTr("Check the connection to continue setup.")
-            : mismatch.identifying ? qsTr("Make the Kindle’s storage available, then check the connection.")
-            : oxygen.operation.canReviewFirmware ? qsTr("Review the firmware version before continuing setup.")
-            : qsTr("Reconnect the Kindle selected for setup, then check the connection.");
+        let message;
+        if (matched) message = qsTr("Check the connection to continue setup.");
+        else if (mismatch.state === App.Recovery.Identifying)
+            message = qsTr("Make the Kindle’s storage available, then check the connection.");
+        else if (oxygen.operation.canReviewFirmware)
+            message = qsTr("Review the firmware version before continuing setup.");
+        else message = qsTr("Reconnect the Kindle selected for setup, then check the connection.");
         const apps = oxygen.selection.selectedAppNames;
         if (apps.length === 1) return message + " " + qsTr("%1 stays selected.").arg(apps[0]);
         return apps.length > 1 ? message + " " + qsTr("Your apps stay selected.") : message;
     }
     readonly property string statusMessage: operation.busy && oxygen.jobs.progress.message
         ? oxygen.jobs.progress.message : operation.summary || task.body || ""
-    readonly property string announcement: details ? "" : wrongDevice ? recoveryTitle + ". " + recoveryInstruction
-        : failed || operation.canRetry || operation.waiting ? statusMessage : title
+    readonly property string announcement: {
+        if (details) return "";
+        if (wrongDevice) return recoveryTitle + ". " + recoveryInstruction;
+        if (failed || operation.canRetry || operation.waiting) return statusMessage;
+        return title;
+    }
     property string announced: ""
     function announceStatus() {
         if (!visible || !announcement || announcement === announced) return;
@@ -161,10 +172,10 @@ SurfacePage {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 20; implicitHeight: 20; radius: width / 2
                 color: "transparent"; border.width: 1.5
-                border.color: root.mismatch.matches ? Theme.success : Theme.error
+                border.color: root.matched ? Theme.success : Theme.error
                 Text {
                     anchors.centerIn: parent
-                    text: root.mismatch.matches ? "✓" : "!"; color: parent.border.color
+                    text: root.matched ? "✓" : "!"; color: parent.border.color
                     font.family: Theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
                 }
                 Accessible.ignored: true
@@ -194,7 +205,7 @@ SurfacePage {
             facts: visible ? [
                 {label: qsTr("Selected for setup"), value: root.modelName(root.mismatch.selectedModel),
                     detail: root.firmwareText(root.mismatch.selectedFirmware, root.mismatch.selectedFirmwareEntered)},
-                {label: root.mismatch.observed ? qsTr("Connected by USB") : qsTr("At the last check"),
+                {label: root.mismatch.state !== App.Recovery.Disconnected ? qsTr("Connected by USB") : qsTr("At the last check"),
                     value: root.modelName(root.mismatch.connectedModel), detail: root.firmwareText(root.mismatch.connectedFirmware, root.mismatch.connectedFirmwareEntered)}
             ] : []
         }

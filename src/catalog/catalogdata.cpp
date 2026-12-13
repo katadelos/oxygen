@@ -90,7 +90,8 @@ QJsonObject CatalogData::readArchive(const QByteArray &bytes, QString &error)
     if (status != ARCHIVE_EOF || archive_read_close(reader.get()) != ARCHIVE_OK) {
         return {};
     }
-    const auto methods = documents.value("unlock-methods.json").toObject().value("methods").toArray();
+    const auto methods =
+        documents.value("unlock-methods.json").toObject().value("methods").toArray();
     const auto hasDocument = [&](const QString &name) {
         return documents.contains(name);
     };

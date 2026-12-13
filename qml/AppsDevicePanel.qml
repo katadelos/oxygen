@@ -10,37 +10,21 @@ Dialog {
     required property var selectedIds
     signal browseRequested()
 
-    readonly property bool connected: oxygen.deviceConnected
-    readonly property bool hasModel: (connected || oxygen.retainedDevice) && oxygen.selection.modelIdentified
-    readonly property bool hasFirmware: (connected || oxygen.retainedDevice) && !!oxygen.selection.firmware
+    readonly property var readiness: oxygen.readiness
+    readonly property var reader: oxygen.devices.current
     readonly property bool inProgress: oxygen.operation.status.running
-    readonly property bool management: oxygen.jobs.agent.setupComplete && !inProgress
-    readonly property bool managementBusy: oxygen.operation.managementBusy
-    readonly property bool mounting: !!oxygen.devices.current.mounting
-    readonly property bool waitingForStorage: oxygen.devices.identityPending && !oxygen.jobs.agent.connected
-    readonly property string mountError: oxygen.devices.current.mountError || ""
-    readonly property bool choosingFirmware: !management && !inProgress && oxygen.firmwareEntryAllowed && !mounting && !mountError
-    readonly property bool enterMtpFirmware: !oxygen.settingsLocked && oxygen.devices.mtpFirmwareEntryAllowed && !mounting && !mountError
-    readonly property bool setupUnavailable: oxygen.catalogs.available && !oxygen.settingsLocked && oxygen.setupUnavailableForModel
-    readonly property bool invalid: oxygen.catalogs.available && !management && connected && hasFirmware
-        && (!oxygen.selection.firmwareValid || (hasModel && (!oxygen.selection.compatible || !oxygen.selection.nativeSetup)))
     readonly property var downloads: oxygen.jobs.downloads
     readonly property var request: oxygen.operation.management
-    readonly property string activity: request.activity
-    readonly property string operationError: request.error
-        || (activity ? "" : oxygen.jobs.agent.error || downloads.error || "")
-
-    readonly property bool submitted: management && request.reviewApps.length > 0
     readonly property var reviewApps: oxygen.selection.tools.filter(app =>
-        submitted ? request.reviewApps.includes(app.id) : selectedIds.has(app.id))
-    readonly property bool chooseApps: !reviewApps.length && !inProgress && !managementBusy
+        request.submitted ? request.reviewApps.includes(app.id) : selectedIds.has(app.id))
+    readonly property bool chooseApps: !reviewApps.length && !inProgress && !oxygen.operation.managementBusy
     readonly property Action primaryAction: {
         if (request.installDone) return doneAction;
-        if (submitted && request.canRetry) return retryAction;
+        if (request.submitted && request.canRetry) return retryAction;
         if (inProgress) return resumeAction;
         if (chooseApps) return chooseAction;
-        if (setupUnavailable) return null;
-        return management ? installAction : setupAction;
+        if (readiness.setupUnavailable) return null;
+        return readiness.managing ? installAction : setupAction;
     }
     onClosed: oxygen.operation.dismissInstallation()
 
@@ -71,35 +55,34 @@ Dialog {
     Action {
         id: installAction
         text: qsTr("Install selected")
-        enabled: !root.submitted && oxygen.operation.canInstallApps
+        enabled: !root.request.submitted && oxygen.operation.canInstallApps
         onTriggered: oxygen.operation.installSelectedApps()
     }
     Action {
         id: setupAction
         text: qsTr("Set up and install")
-        enabled: oxygen.operation.canStart &&
-            (!oxygen.selection.kindle4 || oxygen.devices.current.model === oxygen.selection.modelId)
+        enabled: oxygen.operation.canStart
         onTriggered: if (oxygen.startUnlock()) root.close()
     }
 
     readonly property string deviceMessage: {
-        if (mountError) return mountError;
-        if (waitingForStorage && oxygen.retainedDevice) return qsTranslate("AppView", "Waiting for your Kindle’s storage…");
-        if (mounting) return oxygen.devices.current.mountMessage;
-        if (management && !oxygen.jobs.agent.connected)
+        if (reader.mountError) return reader.mountError;
+        if (readiness.waiting && oxygen.retainedDevice) return qsTranslate("AppView", "Waiting for your Kindle’s storage…");
+        if (reader.mounting) return reader.mountMessage;
+        if (readiness.managing && !oxygen.jobs.agent.connected)
             return qsTr("Open Oxygen in your Kindle library, then connect its USB cable to manage apps.");
-        if (!connected) return oxygen.anyDeviceConnected ? qsTr("Choose the connected device you want to set up.")
+        if (!oxygen.deviceConnected) return oxygen.anyDeviceConnected ? qsTr("Choose the connected device you want to set up.")
                                             : qsTr("Use a USB data cable. Your device will appear here automatically.");
-        if (management || !oxygen.catalogs.available) return "";
-        if (setupUnavailable) return oxygen.compatibilityDetail;
-        if (!hasModel) return qsTr("Oxygen needs to identify the model before it can check compatibility.");
-        if (invalid) {
+        if (readiness.managing || !oxygen.catalogs.available) return "";
+        if (readiness.setupUnavailable) return oxygen.compatibilityDetail;
+        if (!readiness.hasModel) return qsTr("Oxygen needs to identify the model before it can check compatibility.");
+        if (readiness.invalid) {
             if (!oxygen.selection.firmwareValid) return qsTr("Check the full firmware version in your Kindle’s Device Info.");
             return oxygen.selection.kindle4 ? oxygen.compatibilityDetail
                 : qsTr("This model and firmware combination is not supported by Oxygen.");
         }
-        if (enterMtpFirmware || hasFirmware) return "";
-        if (choosingFirmware || oxygen.devices.current.storageReady) return oxygen.compatibilityDetail;
+        if (readiness.enterFirmware || readiness.hasFirmware) return "";
+        if (readiness.chooseFirmware || reader.storageReady) return oxygen.compatibilityDetail;
         return qsTr("Waiting for firmware. Make your Kindle’s storage available over USB.");
     }
 
@@ -110,7 +93,7 @@ Dialog {
     padding: 24
     modal: true; focus: true; popupType: Popup.Item
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    title: inProgress ? qsTr("Resume setup") : management ? qsTr("Install apps") : qsTr("Device setup")
+    title: inProgress ? qsTr("Resume setup") : readiness.managing ? qsTr("Install apps") : qsTr("Device setup")
     header: null; footer: null
     Overlay.modal: Rectangle { color: Qt.alpha(Theme.ink, 0.28) }
     background: Rectangle { radius: Theme.panelRadius; color: Theme.paper; border.color: Theme.border }
@@ -149,17 +132,20 @@ Dialog {
                     Layout.fillWidth: true; spacing: 12
                     KindleIcon {
                         Layout.preferredWidth: 28; Layout.preferredHeight: 40
-                        classic: root.hasModel && oxygen.selection.kindle4
+                        classic: root.readiness.hasModel && oxygen.selection.kindle4
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 3
                         PanelText {
-                            text: root.hasModel ? oxygen.selection.deviceName : root.connected ? qsTr("Your Kindle")
-                                : oxygen.anyDeviceConnected ? qsTr("Choose your Kindle") : qsTr("Connect your Kindle")
+                            text: {
+                                if (root.readiness.hasModel) return oxygen.selection.deviceName;
+                                if (oxygen.deviceConnected) return qsTr("Your Kindle");
+                                return oxygen.anyDeviceConnected ? qsTr("Choose your Kindle") : qsTr("Connect your Kindle");
+                            }
                             font.pixelSize: Theme.keySize; font.weight: Font.DemiBold; color: Theme.ink
                         }
                         PanelText {
-                            visible: root.hasFirmware && !root.choosingFirmware && !root.enterMtpFirmware
+                            visible: root.readiness.hasFirmware && !root.readiness.chooseFirmware && !root.readiness.enterFirmware
                             text: qsTr("Firmware %1").arg(oxygen.selection.firmware)
                             font.pixelSize: Theme.captionSize
                         }
@@ -176,24 +162,24 @@ Dialog {
                 }
 
                 DevicePicker {
-                    enabled: !root.managementBusy && !oxygen.jobs.agent.connected
+                    enabled: !oxygen.operation.managementBusy && !oxygen.jobs.agent.connected
                     Layout.fillWidth: true
                 }
 
                 RowLayout {
-                    visible: root.choosingFirmware
+                    visible: root.readiness.chooseFirmware
                     spacing: 10
                     PanelText { text: qsTranslate("DevicePage", "Firmware"); Layout.fillWidth: false }
                     Kindle4FirmwarePicker {
                         implicitWidth: Math.max(90, contentItem.implicitWidth + leftPadding + rightPadding)
                         implicitHeight: 34; leftPadding: 11; rightPadding: 31
                         displayText: currentIndex < 0 ? qsTr("Choose version") : currentText
-                        Accessible.description: root.hasFirmware ? "" : qsTr("Required") + ". " + oxygen.compatibilityDetail
+                        Accessible.description: root.readiness.hasFirmware ? "" : qsTr("Required") + ". " + oxygen.compatibilityDetail
                     }
-                    PanelText { visible: !root.hasFirmware; text: qsTr("Required"); color: Theme.error }
+                    PanelText { visible: !root.readiness.hasFirmware; text: qsTr("Required"); color: Theme.error }
                 }
                 MtpFirmwareEditor {
-                    visible: root.enterMtpFirmware
+                    visible: root.readiness.enterFirmware
                     Layout.fillWidth: true
                 }
 
@@ -214,21 +200,21 @@ Dialog {
                     visible: !!deviceInfo.text
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
-                        visible: root.mounting || root.waitingForStorage
+                        visible: root.reader.mounting || root.readiness.waiting
                         implicitWidth: 18; implicitHeight: 18
                     }
                     PanelText {
                         id: deviceInfo
                         text: root.deviceMessage
-                        color: root.mountError || root.invalid ? Theme.error : Theme.secondary
+                        color: root.reader.mountError || root.readiness.invalid ? Theme.error : Theme.secondary
                     }
                     ActionButton {
-                        visible: !!root.mountError
+                        visible: !!root.reader.mountError
                         text: qsTr("Try again"); quiet: true; onClicked: oxygen.devices.refresh(true)
                     }
                 }
                 ActionButton {
-                    visible: !root.management && !root.inProgress && !oxygen.anyDeviceConnected && !oxygen.developerMode
+                    visible: !root.readiness.managing && !root.inProgress && !oxygen.anyDeviceConnected && !oxygen.developerMode
                     text: qsTr("Check compatibility"); quiet: true
                     onClicked: {
                         root.close();
@@ -242,8 +228,11 @@ Dialog {
                 }
                 PanelText {
                     visible: root.reviewApps.length > 0
-                    text: root.request.installDone ? qsTranslate("AgentClient", "Your selected apps are installed.")
-                        : root.reviewApps.length === 1 ? qsTr("1 app selected") : qsTr("%1 apps selected").arg(root.reviewApps.length)
+                    text: {
+                        if (root.request.installDone) return qsTranslate("AgentClient", "Your selected apps are installed.");
+                        const count = root.reviewApps.length;
+                        return count === 1 ? qsTr("1 app selected") : qsTr("%1 apps selected").arg(count);
+                    }
                     font.pixelSize: Theme.keySize; font.weight: Font.DemiBold; color: Theme.ink
                     Accessible.role: Accessible.Heading
                 }
@@ -252,20 +241,24 @@ Dialog {
                     text: qsTr("Select apps in the catalogue, then return here to install them on your Kindle.")
                 }
                 RowLayout {
-                    visible: !!progress.text || (root.request.canRetry && !root.submitted)
+                    visible: !!progress.text || (root.request.canRetry && !root.request.submitted)
                     Layout.fillWidth: true; spacing: 8
                     ActivityIndicator {
-                        visible: root.managementBusy || root.downloads.busy
+                        visible: oxygen.operation.managementBusy || root.downloads.busy
                         implicitWidth: 18; implicitHeight: 18
                     }
                     PanelText {
                         id: progress
-                        text: root.operationError || (root.downloads.busy ? root.downloads.summary
-                            : root.activity ? oxygen.jobs.progress.message || root.activity : "")
-                        color: root.operationError ? Theme.error : Theme.secondary
+                        text: {
+                            if (root.request.error) return root.request.error;
+                            if (root.downloads.busy) return root.downloads.summary;
+                            if (root.request.activity) return oxygen.jobs.progress.message || root.request.activity;
+                            return "";
+                        }
+                        color: root.request.error ? Theme.error : Theme.secondary
                     }
                     ActionButton {
-                        visible: root.request.canRetry && !root.submitted
+                        visible: root.request.canRetry && !root.request.submitted
                         action: retryAction
                         quiet: true
                     }

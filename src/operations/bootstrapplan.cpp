@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QVersionNumber>
 
+#include <initializer_list>
 #include <iterator>
 
 namespace
@@ -47,26 +48,10 @@ bool canPreloadBrowser(const RecipeContext &context)
             (context.firmware == "5.16.5" && context.method.id == "winterbreak2"));
 }
 
-StepAction action(const QJsonObject &step, int stage)
+StepAction action(const QJsonObject &step)
 {
-    struct Operation {
-        OperationStage::Index stage;
-        StepAction action;
-    };
-    static const QHash<QString, Operation> operations{
-        {"prepare-device", {OperationStage::Prepare, StepAction::PrepareStorage}},
-        {"stage-gold", {OperationStage::Unlock, StepAction::StageAgent}},
-        {"eject-device", {OperationStage::Unlock, StepAction::Eject}},
-        {"verify-gold", {OperationStage::Setup, StepAction::ConnectAgent}},
-        {"install-gold-apps", {OperationStage::Setup, StepAction::InstallApps}},
-        {"finish-gold", {OperationStage::Tools, StepAction::FinishSetup}}};
-    const auto operation = step["operation"].toString();
-    if (!operation.isEmpty()) {
-        const auto found = operations.constFind(operation);
-        if (found == operations.cend() || found->stage != stage) {
-            throw StorageFailure{QStringLiteral("Unknown recipe operation: %1").arg(operation)};
-        }
-        return found->action;
+    if (const auto *operation = recipeOperation(step["operation"].toString())) {
+        return operation->action;
     }
     const auto verification = step["verification"].toObject().value("type");
     return verification == "connected" ? StepAction::WaitStorage : StepAction::Manual;
@@ -101,7 +86,7 @@ OperationStep operationStep(const QString &name, int stage, const QJsonObject &e
     OperationStep result;
     result.stage = stage;
     result.instruction = instruction(name, entry, preload);
-    result.action = action(entry, stage);
+    result.action = action(entry);
     result.autoAdvance = entry["autoAdvance"].toBool();
     if (preload) {
         const auto browser = entry["browserState"].toObject();
@@ -111,19 +96,24 @@ OperationStep operationStep(const QString &name, int stage, const QJsonObject &e
     return result;
 }
 
-void appendRecipe(QList<OperationStep> &result, int stage, const RecipeContext &context)
+QList<OperationStep> buildPlan(const RecipeContext &context,
+                               std::initializer_list<OperationStage::Index> stages)
 {
-    const bool unlock = stage == OperationStage::Unlock;
-    const auto name = unlock ? context.method.id : OperationStage::id(stage);
-    const auto path = (unlock ? "recipes/unlocks/" : "recipes/") + name + ".json";
-    const auto steps = CatalogData::document(path).value("steps").toArray();
-    const bool preload = unlock && canPreloadBrowser(context);
-    for (const auto &value : steps) {
-        const auto entry = value.toObject();
-        if (included(entry, context)) {
-            result.append(operationStep(name, stage, entry, preload));
+    QList<OperationStep> result;
+    for (const auto stage : stages) {
+        const bool unlock = stage == OperationStage::Unlock;
+        const auto name = unlock ? context.method.id : OperationStage::id(stage);
+        const auto path = (unlock ? "recipes/unlocks/" : "recipes/") + name + ".json";
+        const auto steps = CatalogData::document(path).value("steps").toArray();
+        const bool preload = unlock && canPreloadBrowser(context);
+        for (const auto &value : steps) {
+            const auto entry = value.toObject();
+            if (included(entry, context)) {
+                result.append(operationStep(name, stage, entry, preload));
+            }
         }
     }
+    return result;
 }
 
 UnlockMethod pairedMethod(const QString &id)
@@ -143,32 +133,39 @@ UnlockMethod pairedMethod(const QString &id)
 }
 } // namespace
 
-QList<OperationStep>
-bootstrapPlan(const SelectionModel &selection, StorageTransport transport, QString *error)
+QList<OperationStep> bootstrapPlan(const SelectionModel &selection, StorageTransport transport)
 {
-    QList<OperationStep> result;
-    const auto method = selection.method();
-    if (method.id.isEmpty()) {
-        return result;
+    if (!selection.compatible()) {
+        return {};
     }
     const RecipeContext context{selection.modelId(),
                                 selection.firmware(),
-                                method,
+                                selection.method(),
                                 selection.selectedTools(),
                                 transport,
                                 selection.otaStatus() != "retired" && !selection.skipFiller()};
-    try {
-        appendRecipe(result, OperationStage::Prepare, context);
-        appendRecipe(result, OperationStage::Unlock, context);
-        appendRecipe(result, OperationStage::Setup, context);
-        appendRecipe(result, OperationStage::Tools, context);
-    } catch (const StorageFailure &failure) {
-        if (error) {
-            *error = failure.message;
-        }
-        return {};
-    }
-    return result;
+    return buildPlan(context,
+                     {OperationStage::Prepare,
+                      OperationStage::Unlock,
+                      OperationStage::Setup,
+                      OperationStage::Tools});
+}
+
+QList<OperationStep>
+agentSetupPlan(const AgentStatus &agent, StorageTransport transport, bool skipFiller)
+{
+    const RecipeContext context{agent.model,
+                                agent.firmware,
+                                pairedMethod(agent.method),
+                                agent.requestedApps,
+                                transport,
+                                UnlockCatalog::otaStatus(agent.model) != "retired" && !skipFiller};
+    auto plan = buildPlan(context, {OperationStage::Setup, OperationStage::Tools});
+    plan.removeIf([&agent](const OperationStep &step) {
+        return step.action == StepAction::ConnectAgent ||
+               (step.action == StepAction::InstallApps && agent.appsInstalled);
+    });
+    return plan;
 }
 
 namespace
@@ -210,32 +207,4 @@ QStringList OperationStatus::stages()
         titles.append(QCoreApplication::translate("Workflow", stage.title));
     }
     return titles;
-}
-
-QList<OperationStep> agentSetupPlan(const AgentStatus &agent,
-                                   StorageTransport transport,
-                                   bool skipFiller,
-                                   QString *error)
-{
-    QList<OperationStep> result;
-    const RecipeContext context{agent.model,
-                                agent.firmware,
-                                pairedMethod(agent.method),
-                                agent.requestedApps,
-                                transport,
-                                UnlockCatalog::otaStatus(agent.model) != "retired" && !skipFiller};
-    try {
-        appendRecipe(result, OperationStage::Setup, context);
-        appendRecipe(result, OperationStage::Tools, context);
-        result.removeIf([&agent](const OperationStep &step) {
-            return step.action == StepAction::ConnectAgent ||
-                   (step.action == StepAction::InstallApps && agent.appsInstalled);
-        });
-    } catch (const StorageFailure &failure) {
-        if (error) {
-            *error = failure.message;
-        }
-        return {};
-    }
-    return result;
 }
