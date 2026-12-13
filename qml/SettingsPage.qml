@@ -119,7 +119,7 @@ SurfacePage {
                     Layout.fillWidth: true; Layout.minimumWidth: 0; implicitHeight: Theme.controlHeight
                     enabled: !oxygen.settingsLocked
                     text: oxygen.preferences.bundleUrl
-                    placeholderText: qsTr("https://katadelos.gitlab.io/oxygen-bundles/")
+                    placeholderText: "https://katadelos.gitlab.io/oxygen-bundles/"
                     color: Theme.ink; placeholderTextColor: Theme.secondary
                     font.family: Theme.body; font.pixelSize: Theme.labelSize
                     leftPadding: 13; rightPadding: 13; selectByMouse: true

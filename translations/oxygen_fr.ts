@@ -2550,10 +2550,6 @@
         <translation>URL du serveur de paquets</translation>
     </message>
     <message>
-        <source>http://192.168.1.109:80/oxygen-bundles/</source>
-        <translation>http://192.168.1.109:80/oxygen-bundles/</translation>
-    </message>
-    <message>
         <source>Oxygen downloads unlock files from this server. Use HTTPS or the local Oxygen feed.</source>
         <translation>Oxygen télécharge les fichiers de déverrouillage depuis ce serveur. Utilisez HTTPS ou le dépôt Oxygen local.</translation>
     </message>

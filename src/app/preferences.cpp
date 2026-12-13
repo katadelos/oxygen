@@ -14,9 +14,8 @@ QString defaultBundleUrl()
 {
     const QString configured =
         qEnvironmentVariable("OXYGEN_BUNDLE_URL", OXYGEN_DEFAULT_BUNDLE_URL).trimmed();
-    return configured.isEmpty()
-               ? QStringLiteral("https://katadelos.gitlab.io/oxygen-bundles/")
-               : configured;
+    return configured.isEmpty() ? QStringLiteral("https://katadelos.gitlab.io/oxygen-bundles/")
+                                : configured;
 }
 } // namespace
 
