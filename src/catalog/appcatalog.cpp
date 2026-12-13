@@ -194,7 +194,7 @@ void AppCatalog::rebuild()
 {
     const auto hiddenNames = strings(m_metadata.value("hiddenPackages"));
     const QSet<QString> hidden(hiddenNames.cbegin(), hiddenNames.cend());
-    auto apps = feedApps(m_feeds.indexes(), hidden);
+    m_apps = feedApps(m_feeds.indexes(), hidden);
     // KOReader is installed from its upstream archive and has no opkg record.
     if (!hidden.contains(KOReaderId)) {
         App reader;
@@ -202,15 +202,15 @@ void AppCatalog::rebuild()
         reader.name = QStringLiteral("KOReader");
         reader.category = QStringLiteral("Reading");
         reader.platforms = {Kindle5, KindlePW2, KindleHF};
-        apps.insert(reader.id, reader);
+        m_apps.insert(reader.id, reader);
     }
     const auto featured = strings(m_metadata.value("featured"));
     const auto recommended = strings(m_metadata.value("recommended"));
     for (const auto &item : m_metadata.value("apps").toArray()) {
         const auto row = item.toObject();
         const auto id = row.value("id").toString();
-        auto it = apps.find(id);
-        if (it == apps.end()) {
+        auto it = m_apps.find(id);
+        if (it == m_apps.end()) {
             continue;
         }
         it->name = row.value("name").toString(it->name);
@@ -228,19 +228,13 @@ void AppCatalog::rebuild()
             it->platforms = strings(row.value("platforms"));
         }
     }
-    m_apps.clear();
-    m_apps.reserve(apps.size());
-    m_positions.clear();
-    m_positions.reserve(apps.size());
     QStringList availableCategories;
-    for (auto &app : apps) {
-        m_positions.insert(app.id, m_apps.size());
+    for (auto &app : m_apps) {
         app.featuredOrder = featured.indexOf(app.id) + 1;
         app.recommendedOrder = recommended.indexOf(app.id) + 1;
         if (!availableCategories.contains(app.category)) {
             availableCategories.append(app.category);
         }
-        m_apps.append(std::move(app));
     }
     m_categories.clear();
     for (const auto &category : strings(m_metadata.value("categories"))) {
@@ -278,8 +272,8 @@ QString AppCatalog::App::version(const QString &platform) const
 
 const AppCatalog::App *AppCatalog::find(const QString &id) const
 {
-    const auto position = m_positions.constFind(id);
-    return position == m_positions.cend() ? nullptr : &m_apps.at(position.value());
+    const auto app = m_apps.constFind(id);
+    return app == m_apps.cend() ? nullptr : &app.value();
 }
 
 QStringList AppCatalog::packageNames(const QString &platform) const

@@ -679,7 +679,7 @@ void OperationController::resumePairedSetup()
 void OperationController::catalogsReady()
 {
     m_jobs.refreshPairedDevices();
-    emit m_selection.changed();
+    m_selection.catalogsReady();
     resumePairedSetup();
 }
 

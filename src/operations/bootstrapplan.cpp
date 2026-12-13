@@ -128,7 +128,9 @@ void appendRecipe(QList<OperationStep> &result, int stage, const RecipeContext &
 
 UnlockMethod pairedMethod(const QString &id)
 {
-    UnlockMethod method{id, {}, QStringLiteral("opkg"), false};
+    UnlockMethod method;
+    method.id = id;
+    method.tooling = QStringLiteral("opkg");
     for (const auto &value : UnlockCatalog::methods()) {
         const auto entry = value.toObject();
         if (entry.value("id") == id) {

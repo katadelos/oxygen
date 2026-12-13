@@ -423,8 +423,9 @@ QString Application::compatibilityDetail() const
     }
     const auto &device = m_devices.current();
     if (!device.enteredFirmware.isEmpty()) {
-        const auto route = UnlockCatalog::select({device.model, device.enteredFirmware, {}});
-        if (route.value("tooling") != "opkg") {
+        const auto route =
+            UnlockCatalog::matchingMethods(device.model, device.enteredFirmware).preferred;
+        if (route.tooling != "opkg") {
             return QCoreApplication::translate("AppView",
                                                "Setup is unavailable for this firmware version.");
         }

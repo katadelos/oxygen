@@ -2,8 +2,8 @@
 
 #include "catalogdata.h"
 
-#include <QCoreApplication>
 #include <QHash>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QVersionNumber>
 
@@ -11,11 +11,6 @@
 
 namespace
 {
-QString translated(const char *text)
-{
-    return QCoreApplication::translate("UnlockCatalog", text);
-}
-
 int compareVersions(const QString &a, const QString &b)
 {
     return QVersionNumber::compare(QVersionNumber::fromString(a).normalized(),
@@ -83,31 +78,24 @@ QString UnlockCatalog::mtpFirmwareError(const QString &model, const QString &fir
 {
     const QString minimum = minimumMtpFirmware(model);
     if (minimum.isEmpty() || !supportsModel(model)) {
-        return translated("Firmware entry is unavailable for this Kindle.");
+        return tr("Firmware entry is unavailable for this Kindle.");
     }
     if (!firmwareValid(firmware)) {
-        return translated("Enter the full version shown in Device Info, for example 5.17.1.");
+        return tr("Enter the full version shown in Device Info, for example 5.17.1.");
     }
     if (compareVersions(firmware, minimum) < 0) {
-        return translated("Version %1 is the minimum for this Kindle over MTP. Check the version in Device Info.")
+        return tr("Version %1 is the minimum for this Kindle over MTP. Check the version in Device "
+                  "Info.")
             .arg(minimum);
     }
     return {};
 }
 
-bool UnlockCatalog::matches(const QJsonObject &candidate,
-                            const QString &model,
-                            const QString &firmware)
+namespace
 {
-    if (candidate.contains("enabled") && !candidate.value("enabled").toBool()) {
-        return false;
-    }
-    // kittykat supports only the final firmware for the original Paperwhite.
-    if (model == "PW" && firmware != "5.6.1.1") {
-        return false;
-    }
-    const QString released = releaseFirmware(model);
-    if (!firmwareValid(firmware) || released.isEmpty() || compareVersions(firmware, released) < 0) {
+bool matches(const QJsonObject &candidate, const QString &model, const QString &firmware)
+{
+    if (!candidate.value("enabled").toBool(true)) {
         return false;
     }
     const auto rules = candidate.value("matches").toArray();
@@ -127,65 +115,68 @@ bool UnlockCatalog::matches(const QJsonObject &candidate,
     });
 }
 
-namespace
-{
-struct MatchingMethods {
-    QList<QJsonObject> available;
-    QJsonObject preferred;
-};
+} // namespace
 
-MatchingMethods matchingMethods(const QString &model, const QString &firmware)
+UnlockCatalog::MatchingMethods UnlockCatalog::matchingMethods(const QString &model,
+                                                              const QString &firmware)
 {
+    // Only the final firmware for the original Paperwhite is supported.
+    const auto released = releaseFirmware(model);
+    if (released.isEmpty() || !firmwareValid(firmware) || compareVersions(firmware, released) < 0 ||
+        (model == "PW" && firmware != "5.6.1.1")) {
+        return {};
+    }
+
     MatchingMethods result;
     int priority = -1;
-    for (const auto &entry : UnlockCatalog::methods()) {
+    for (const auto &entry : methods()) {
         const auto candidate = entry.toObject();
-        if (!UnlockCatalog::matches(candidate, model, firmware)) {
+        if (!matches(candidate, model, firmware)) {
             continue;
         }
-        result.available.append(candidate);
+        result.available.append(UnlockMethod{candidate.value("id").toString(),
+                                             candidate.value("name").toString(),
+                                             candidate.value("tooling").toString(),
+                                             candidate.value("detail").toString(),
+                                             candidate.value("offline").toBool(),
+                                             candidate.value("resetsDevice").toBool()});
         const int rank = candidate.value("automaticPriority").toInt();
         if (rank > priority) {
-            result.preferred = candidate;
+            result.preferred = result.available.last();
             priority = rank;
         }
     }
     return result;
 }
-} // namespace
 
-QJsonObject UnlockCatalog::select(const Selection &selection)
+UnlockMethod UnlockCatalog::MatchingMethods::find(const QString &id) const
 {
-    const auto matches = matchingMethods(selection.model, selection.firmware);
-    if (!selection.selected.isEmpty()) {
-        for (const auto &method : matches.available) {
-            if (method.value("id") == selection.selected) {
-                return method;
-            }
+    for (const auto &method : available) {
+        if (method.id == id) {
+            return method;
         }
     }
-    return matches.preferred;
+    return {};
 }
 
-QVariantList UnlockCatalog::choices(const QString &model, const QString &firmware)
+QVariantList UnlockCatalog::MatchingMethods::choices() const
 {
-    const auto matches = matchingMethods(model, firmware);
-    const auto automatic = matches.preferred.value("name").toString();
-    QVariantList result{QVariantMap{
-        {"id", ""},
-        {"name", translated("Automatic")},
-        {"detail",
-         automatic.isEmpty()
-             ? translated("Choose a supported model and firmware to see the available methods.")
-             : translated("Recommended: %1.").arg(automatic)},
-        {"resetsDevice", false}}};
-    for (const auto &method : matches.available) {
-        const auto detail = method.value("detail").toString().toUtf8();
-        result.append(
-            QVariantMap{{"id", method.value("id").toString()},
-                        {"name", method.value("name").toString()},
-                        {"detail", QCoreApplication::translate("UnlockMethod", detail.constData())},
-                        {"resetsDevice", method.value("resetsDevice").toBool()}});
+    const auto detail =
+        preferred.name.isEmpty()
+            ? UnlockCatalog::tr(
+                  "Choose a supported model and firmware to see the available methods.")
+            : UnlockCatalog::tr("Recommended: %1.").arg(preferred.name);
+    QVariantList result{QVariantMap{{"id", ""},
+                                    {"name", UnlockCatalog::tr("Automatic")},
+                                    {"detail", detail},
+                                    {"resetsDevice", false}}};
+    for (const auto &method : available) {
+        result.append(QVariantMap{
+            {"id", method.id},
+            {"name", method.name},
+            {"detail",
+             QCoreApplication::translate("UnlockMethod", method.detail.toUtf8().constData())},
+            {"resetsDevice", method.resetsDevice}});
     }
     return result;
 }
@@ -201,36 +192,35 @@ UnlockCatalog::Compatibility
 UnlockCatalog::compatibility(const QString &model, const QString &firmware, bool compatible)
 {
     if (model == "UNKNOWN") {
-        return {translated("Device details needed"),
-                translated("This serial code belongs to a Kindle, but its exact model has not been "
-                           "identified. Oxygen cannot choose an unlock method yet.")};
+        return {tr("Device details needed"),
+                tr("This serial code belongs to a Kindle, but its exact model has not been "
+                   "identified. Oxygen cannot choose an unlock method yet.")};
     }
     if (model.isEmpty() || firmware.isEmpty()) {
-        return {translated("Device details needed"),
-                translated("Choose your model and enter the exact firmware from Settings → Device "
-                           "Options → Device Info.")};
+        return {tr("Device details needed"),
+                tr("Choose your model and enter the exact firmware from Settings → Device "
+                   "Options → Device Info.")};
     }
     if (!firmwareValid(firmware)) {
-        return {translated("Check the firmware version"),
-                translated("Enter the complete dotted version, for example 5.12.2.2. Do not enter "
-                           "the serial number or build number.")};
+        return {tr("Check the firmware version"),
+                tr("Enter the complete dotted version, for example 5.12.2.2. Do not enter "
+                   "the serial number or build number.")};
     }
     if ((model == "K4" || model == "K4B") && firmware != "4.1.4") {
-        return {translated("Update your Kindle"),
-                translated("Kindle 4 setup requires firmware 4.1.4. Update your Kindle to 4.1.4 "
-                           "before continuing.")};
+        return {tr("Update your Kindle"),
+                tr("Kindle 4 setup requires firmware 4.1.4. Update your Kindle to 4.1.4 "
+                   "before continuing.")};
     }
     const auto release = releaseFirmware(model);
     if (!release.isEmpty() && compareVersions(firmware, release) < 0) {
-        return {translated("Check the model and firmware"),
-                translated("This firmware does not match the selected model. Check the version in "
-                           "Settings → Device Options → Device Info.")};
+        return {tr("Check the model and firmware"),
+                tr("This firmware does not match the selected model. Check the version in "
+                   "Settings → Device Options → Device Info.")};
     }
     if (compatible) {
-        return {translated("Ready to set up"),
-                translated("Oxygen can prepare this model and firmware.")};
+        return {tr("Ready to set up"), tr("Oxygen can prepare this model and firmware.")};
     }
-    return {translated("Not supported yet"),
-            translated("Oxygen does not support this model and firmware yet. Keep this firmware "
-                       "version to preserve future unlock options.")};
+    return {tr("Not supported yet"),
+            tr("Oxygen does not support this model and firmware yet. Keep this firmware "
+               "version to preserve future unlock options.")};
 }

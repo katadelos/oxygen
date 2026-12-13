@@ -1,13 +1,11 @@
 #include "selectionmodel.h"
 
-#include "catalog/unlockcatalog.h"
 #include "kindleusb.h"
 #include "operations/devicejobs.h"
 #include "preferences.h"
 
 #include <QCollator>
 #include <QCoreApplication>
-#include <QJsonObject>
 #include <QSet>
 #include <QVersionNumber>
 
@@ -18,11 +16,6 @@
 
 namespace
 {
-QString translated(const char *text)
-{
-    return QCoreApplication::translate("Workflow", text);
-}
-
 auto storeInventory(const AgentStatus &agent)
 {
     return std::tie(agent.model,
@@ -49,8 +42,14 @@ QStringList parentNames(const AppCatalog &catalog, const QStringList &ids)
 }
 
 struct Availability {
+    enum State : quint8 {
+        Available,
+        Unavailable,
+        Unknown
+    };
+
+    State state = Available;
     QString reason;
-    bool unknown = false;
 };
 
 struct StoreTarget {
@@ -67,10 +66,13 @@ struct StoreTarget {
             firmware = QVersionNumber::fromString(selection.firmware()).normalized();
         }
         if (platform.isEmpty() && selection.modelIdentified()) {
-            missingPlatform = AppCatalog::platformDependsOnFirmware(selection.modelId())
-                                  ? missingFirmware()
-                                  : Availability{QCoreApplication::translate(
-                                        "AppCatalog", "Not available for this Kindle.")};
+            if (AppCatalog::platformDependsOnFirmware(selection.modelId())) {
+                missingPlatform = missingFirmware();
+            } else {
+                missingPlatform = {
+                    Availability::Unavailable,
+                    QCoreApplication::translate("AppCatalog", "Not available for this Kindle.")};
+            }
         }
         if (sameModel && agent.catalogueKnown && agent.platform == platform) {
             deviceFeed.emplace(agent.availablePackages.cbegin(), agent.availablePackages.cend());
@@ -87,23 +89,27 @@ struct StoreTarget {
         }
         if (deviceFeed && app.id != AppCatalog::KOReaderId) {
             if (!deviceFeed->contains(app.id)) {
-                return {translated("Not available in this Kindle’s package feed.")};
+                return {Availability::Unavailable,
+                        QCoreApplication::translate(
+                            "Workflow", "Not available in this Kindle’s package feed.")};
             }
         } else if (!app.platforms.contains(platform)) {
             if (!hasIndex && app.id != AppCatalog::KOReaderId) {
-                return {SelectionModel::tr(
+                return {Availability::Unknown,
+                        SelectionModel::tr(
                             "Availability on %1 is unknown until its package list loads.")
-                            .arg(platform),
-                        true};
+                            .arg(platform)};
             }
-            return {SelectionModel::tr("No build for %1.").arg(platform)};
+            return {Availability::Unavailable,
+                    SelectionModel::tr("No build for %1.").arg(platform)};
         }
         if (!app.minimumFirmware.isEmpty()) {
             if (firmware.isNull()) {
                 return missingFirmware();
             }
             if (firmware < QVersionNumber::fromString(app.minimumFirmware).normalized()) {
-                return {QCoreApplication::translate("AppCatalog",
+                return {Availability::Unavailable,
+                        QCoreApplication::translate("AppCatalog",
                                                     "Requires Kindle firmware %1 or later.")
                             .arg(app.minimumFirmware)};
             }
@@ -114,7 +120,8 @@ struct StoreTarget {
   private:
     static Availability missingFirmware()
     {
-        return {SelectionModel::tr("Enter the Kindle firmware to check compatibility."), true};
+        return {Availability::Unknown,
+                SelectionModel::tr("Enter the Kindle firmware to check compatibility.")};
     }
 
     QVersionNumber firmware;
@@ -131,7 +138,10 @@ SelectionModel::SelectionModel(const Preferences &preferences,
     : m_preferences(preferences), m_jobs(jobs), m_catalog(catalog)
 {
     connect(&preferences, &Preferences::skipFillerChanged, this, &SelectionModel::changed);
-    connect(&preferences, &Preferences::languageChanged, this, &SelectionModel::catalogUpdated);
+    connect(&preferences, &Preferences::languageChanged, this, [this] {
+        translateMethods();
+        catalogUpdated();
+    });
     connect(&catalog, &AppCatalog::changed, this, &SelectionModel::catalogUpdated);
     connect(&catalog, &AppCatalog::statusChanged, this, &SelectionModel::catalogChanged);
     connect(&jobs, &DeviceJobs::agentChanged, this, [this] {
@@ -147,30 +157,41 @@ SelectionModel::SelectionModel(const Preferences &preferences,
         emit changed();
     });
     m_lastInventory = m_jobs.agentStatus();
+    refreshMethods();
     catalogUpdated();
 }
 
-UnlockMethod SelectionModel::method() const
+void SelectionModel::catalogsReady()
 {
-    const auto value = UnlockCatalog::select({m_modelId, m_firmware, m_selectedMethod});
-    return {value.value("id").toString(),
-            value.value("name").toString(),
-            value.value("tooling").toString(),
-            value.value("offline").toBool()};
+    refreshMethods();
+    emit changed();
+}
+
+void SelectionModel::refreshMethods()
+{
+    m_methods = UnlockCatalog::matchingMethods(m_modelId, m_firmware);
+    m_selectedMethod = m_methods.find(m_selectedMethod.id);
+    m_otaStatus = UnlockCatalog::otaStatus(m_modelId);
+    translateMethods();
+}
+
+void SelectionModel::translateMethods()
+{
+    m_methodChoices = m_methods.choices();
+    m_compatibility = UnlockCatalog::compatibility(m_modelId, m_firmware, compatible());
 }
 
 void SelectionModel::setSelectedMethod(const QString &id)
 {
-    if (m_selectedMethod == id) {
+    if (m_selectedMethod.id == id) {
         return;
     }
-    if (!id.isEmpty()) {
-        const auto method = UnlockCatalog::select({m_modelId, m_firmware, id});
-        if (method.value("id") != id) {
-            return;
-        }
+    const auto choice = m_methods.find(id);
+    if (choice.id != id) {
+        return;
     }
-    m_selectedMethod = id;
+    m_selectedMethod = choice;
+    translateMethods();
     emit changed();
 }
 
@@ -187,14 +208,16 @@ void SelectionModel::setDevice(const QString &id, const QString &firmware)
     }
     m_modelId = id;
     m_firmware = cleaned;
-    m_selectedMethod.clear();
+    m_selectedMethod = {};
+    refreshMethods();
     refreshChoices();
     emit changed();
 }
 
 void SelectionModel::reset()
 {
-    m_selectedMethod.clear();
+    m_selectedMethod = {};
+    translateMethods();
     if (!m_selectedApps.isEmpty()) {
         m_selectedApps.clear();
         emit selectedAppsChanged();
@@ -205,18 +228,13 @@ void SelectionModel::reset()
 QString SelectionModel::deviceName() const
 {
     const auto label = kindleModelLabel(m_modelId);
-    return label.isEmpty() ? translated("No Kindle selected")
-                           : translated(label.toUtf8().constData());
+    return label.isEmpty() ? QCoreApplication::translate("Workflow", "No Kindle selected")
+                           : QCoreApplication::translate("Workflow", label.toUtf8().constData());
 }
 
 bool SelectionModel::firmwareValid() const
 {
     return UnlockCatalog::firmwareValid(m_firmware);
-}
-
-QString SelectionModel::otaStatus() const
-{
-    return UnlockCatalog::otaStatus(m_modelId);
 }
 
 bool SelectionModel::fillerEnabled() const
@@ -227,37 +245,35 @@ bool SelectionModel::fillerEnabled() const
 QString SelectionModel::fillerDetail() const
 {
     if (nativeSetup()) {
-        return translated("Oxygen keeps storage available for the complete offline bundle.");
+        return QCoreApplication::translate(
+            "Workflow", "Oxygen keeps storage available for the complete offline bundle.");
     }
     if (otaStatus() == "retired") {
-        return translated(
+        return QCoreApplication::translate(
+            "Workflow",
             "This model is no longer receiving firmware updates. Filler files are not needed.");
     }
     if (skipFiller()) {
-        return translated("Filler preparation is disabled in Advanced settings.");
+        return QCoreApplication::translate("Workflow",
+                                           "Filler preparation is disabled in Advanced settings.");
     }
     if (offlineMethod()) {
-        return translated("This unlock works offline. Filler files are not needed.");
+        return QCoreApplication::translate(
+            "Workflow", "This unlock works offline. Filler files are not needed.");
     }
     if (fillerRecommended()) {
-        return translated(
+        return QCoreApplication::translate(
+            "Workflow",
             "This model still receives firmware updates. Filler files reserve space to prevent an "
             "update during unlocking.");
     }
     return m_modelId.isEmpty()
-               ? translated("Connect your Kindle to check whether filler files are needed.")
-               : translated("OTA support has not been confirmed for this model. Oxygen will not "
-                            "create filler files automatically.");
-}
-
-QString SelectionModel::compatibilityTitle() const
-{
-    return UnlockCatalog::compatibility(m_modelId, m_firmware, compatible()).title;
-}
-
-QString SelectionModel::compatibilityDetail() const
-{
-    return UnlockCatalog::compatibility(m_modelId, m_firmware, compatible()).detail;
+               ? QCoreApplication::translate(
+                     "Workflow", "Connect your Kindle to check whether filler files are needed.")
+               : QCoreApplication::translate(
+                     "Workflow",
+                     "OTA support has not been confirmed for this model. Oxygen will not "
+                     "create filler files automatically.");
 }
 
 bool SelectionModel::selectionReady() const
@@ -295,7 +311,7 @@ bool SelectionModel::setToolSelected(const QString &id, bool selected)
 
 void SelectionModel::catalogUpdated()
 {
-    m_orderedApps = m_catalog.entries();
+    m_orderedApps = m_catalog.entries().values();
     const QCollator collator(QLocale(m_preferences.language()));
     std::sort(m_orderedApps.begin(), m_orderedApps.end(), [&](const auto &left, const auto &right) {
         const int order = collator.compare(left.name, right.name);
@@ -326,11 +342,12 @@ void SelectionModel::refreshChoices()
     for (const auto &app : std::as_const(m_orderedApps)) {
         const auto support = target.availability(app);
         const bool installed = target.sameModel && installedIds.contains(app.id);
-        const bool available = support.reason.isEmpty();
+        const bool available = support.state == Availability::Available;
         if (!installed && available) {
             m_selectable.insert(app.id, app.name);
         }
-        if (!installed && (available || support.unknown) && m_selectedApps.contains(app.id)) {
+        if (!installed && support.state != Availability::Unavailable &&
+            m_selectedApps.contains(app.id)) {
             selected.insert(app.id, app.name);
         }
         m_appChoices.append(QVariantMap{
@@ -350,7 +367,7 @@ void SelectionModel::refreshChoices()
             {"featuredOrder", app.featuredOrder},
             {"recommendedOrder", app.recommendedOrder},
             {"available", available},
-            {"compatibilityUnknown", support.unknown},
+            {"compatibilityUnknown", support.state == Availability::Unknown},
             {"reason", support.reason},
             {"installed", installed},
             {"removable", installed && agent.canRemove(app.id)},
@@ -380,13 +397,9 @@ QVariantList SelectionModel::deviceChoices()
     QVariantList result{QVariantMap{
         {"id", ""}, {"label", QCoreApplication::translate("AppView", "Choose your Kindle")}}};
     for (const auto &device : knownKindleModels()) {
-        result.append(QVariantMap{{"id", device.id},
-                                  {"label", translated(device.label.toUtf8().constData())}});
+        result.append(QVariantMap{
+            {"id", device.id},
+            {"label", QCoreApplication::translate("Workflow", device.label.toUtf8().constData())}});
     }
     return result;
-}
-
-QVariantList SelectionModel::methodChoices() const
-{
-    return UnlockCatalog::choices(m_modelId, m_firmware);
 }

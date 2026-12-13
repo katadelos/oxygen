@@ -3,7 +3,6 @@
 
 #include "appfeeds.h"
 
-#include <QHash>
 #include <QJsonObject>
 #include <QMap>
 #include <QNetworkAccessManager>
@@ -32,7 +31,7 @@ class AppCatalog : public QObject
     AppCatalog();
     ~AppCatalog() override;
 
-    const QList<App> &entries() const { return m_apps; }
+    const QMap<QString, App> &entries() const { return m_apps; }
 
     const App *find(const QString &id) const;
 
@@ -66,8 +65,7 @@ class AppCatalog : public QObject
     QUrl m_storeUrl, m_artworkBase;
     QJsonObject m_metadata;
     QString m_metadataError;
-    QList<App> m_apps;
-    QHash<QString, qsizetype> m_positions;
+    QMap<QString, App> m_apps;
     QStringList m_categories;
 };
 

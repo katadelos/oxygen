@@ -1,6 +1,7 @@
 #ifndef OXYGEN_SELECTIONMODEL_H
 #define OXYGEN_SELECTIONMODEL_H
 #include "catalog/appcatalog.h"
+#include "catalog/unlockcatalog.h"
 #include "gold/agentstatus.h"
 
 #include <QHash>
@@ -12,11 +13,6 @@
 
 class Preferences;
 class DeviceJobs;
-
-struct UnlockMethod {
-    QString id, name, tooling;
-    bool offline = false;
-};
 
 class SelectionModel : public QObject
 {
@@ -70,14 +66,19 @@ class SelectionModel : public QObject
 
     bool canRemove(const QString &id) const;
     static QVariantList deviceChoices();
-    QVariantList methodChoices() const;
-    UnlockMethod method() const;
+
+    const QVariantList &methodChoices() const { return m_methodChoices; }
+
+    const UnlockMethod &method() const
+    {
+        return m_selectedMethod.id.isEmpty() ? m_methods.preferred : m_selectedMethod;
+    }
 
     QString modelId() const { return m_modelId; }
 
     QString firmware() const { return m_firmware; }
 
-    QString selectedMethod() const { return m_selectedMethod; }
+    QString selectedMethod() const { return m_selectedMethod.id; }
 
     QString deviceName() const;
 
@@ -93,7 +94,7 @@ class SelectionModel : public QObject
 
     bool compatible() const { return !methodId().isEmpty(); }
 
-    QString otaStatus() const;
+    QString otaStatus() const { return m_otaStatus; }
 
     bool fillerRecommended() const { return otaStatus() == "supported"; }
 
@@ -102,8 +103,9 @@ class SelectionModel : public QObject
 
     bool skipFiller() const;
 
-    QString compatibilityTitle() const;
-    QString compatibilityDetail() const;
+    QString compatibilityTitle() const { return m_compatibility.title; }
+
+    QString compatibilityDetail() const { return m_compatibility.detail; }
 
     QStringList selectedTools() const { return m_selectedApps.keys(); }
 
@@ -112,6 +114,7 @@ class SelectionModel : public QObject
     bool isToolSelected(const QString &id) const { return m_selectedApps.contains(id); }
 
     bool selectionReady() const;
+    void catalogsReady();
     void setDevice(const QString &id, const QString &firmware);
     void setSelectedMethod(const QString &id);
     bool setToolSelected(const QString &id, bool selected);
@@ -123,9 +126,15 @@ class SelectionModel : public QObject
     void catalogChanged();
 
   private:
+    void refreshMethods();
+    void translateMethods();
     void catalogUpdated();
     void refreshChoices();
-    QString m_modelId, m_firmware, m_selectedMethod;
+    QString m_modelId, m_firmware, m_otaStatus;
+    UnlockCatalog::MatchingMethods m_methods;
+    UnlockMethod m_selectedMethod;
+    UnlockCatalog::Compatibility m_compatibility;
+    QVariantList m_methodChoices;
     const Preferences &m_preferences;
     const DeviceJobs &m_jobs;
     AppCatalog &m_catalog;
