@@ -187,7 +187,7 @@ QJsonObject SimulatorServer::resizeWindow(const QJsonObject &request)
         return failure("Requested size is outside the supported window dimensions");
     }
     m_window->resize(width, height);
-    return {};
+    return state();
 }
 
 QJsonObject SimulatorServer::sendKey(const QJsonObject &request)
@@ -218,7 +218,7 @@ QJsonObject SimulatorServer::sendKey(const QJsonObject &request)
     QKeyEvent release(QEvent::KeyRelease, *key, modifiers);
     QCoreApplication::sendEvent(m_window, &press);
     QCoreApplication::sendEvent(m_window, &release);
-    return {};
+    return state();
 }
 
 QJsonObject SimulatorServer::tapWindow(const QJsonObject &request)
@@ -243,7 +243,7 @@ QJsonObject SimulatorServer::tapWindow(const QJsonObject &request)
         QEvent::MouseButtonRelease, point, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     QCoreApplication::sendEvent(m_window, &press);
     QCoreApplication::sendEvent(m_window, &release);
-    return {};
+    return state();
 }
 
 QByteArray SimulatorServer::screenshot(QString &error) const

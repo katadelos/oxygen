@@ -44,9 +44,6 @@ class SimulatorServer final : public QObject
                         const QByteArray &body);
     static void respondJson(QHttpServerResponder &responder, int status, const QJsonObject &body);
 
-    struct Command;
-    static const Command commands[];
-
     Application &m_app;
     const QPointer<QQuickWindow> &m_window;
     QSocketNotifier *m_console = nullptr;

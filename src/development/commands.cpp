@@ -93,10 +93,10 @@ FillerStatus::Phase fillerPhase(const QJsonObject &fields)
                                              : FillerStatus::Phase::Idle;
 }
 
-QJsonObject applyFixture(Application &app, const QJsonObject &action)
+QString applyFixture(Application &app, const QJsonObject &action)
 {
     if (!app.jobs()->simulated()) {
-        return {{"error", "Fixtures require simulation or Developer Mode"}};
+        return "Fixtures require simulation or Developer Mode";
     }
     const auto value = action.value("state").toObject();
     const auto source = value.value("device").toObject();
@@ -156,23 +156,26 @@ bool rewindToStage(OperationController &operation, int stage)
     return operation.status().stage() == stage;
 }
 
-bool selectScenario(Application &app, const QString &name)
+QString selectScenario(Application &app, const QString &name)
 {
+    if (!app.jobs()->simulated()) {
+        return "Scenarios require Developer Mode or --simulator";
+    }
     if (name == "language") {
         app.preferences()->showLanguageSelection();
-        return true;
+        return {};
     }
     const auto stage = OperationStage::indexOf(name);
     if (stage <= OperationStage::Device && name != "normal" && name != "supported" &&
         name != "newer" && name != "unsupported" && name != "empty") {
-        return false;
+        return "Unknown scenario: " + name;
     }
     app.operation()->reset();
     app.selection()->reset();
     if (name == "empty") {
         app.setDevice({}, {});
         app.preferences()->showLanguageSelection();
-        return true;
+        return {};
     }
     if (name == "newer") {
         app.setDevice("PW6", "5.19.6");
@@ -182,41 +185,36 @@ bool selectScenario(Application &app, const QString &name)
     if (stage > OperationStage::Device) {
         app.operation()->setToolSelected(AppCatalog::KOReaderId, true);
         if (!app.operation()->preview(stage)) {
-            return false;
+            return "Unknown scenario: " + name;
         }
     }
     app.preferences()->acceptLanguage();
-    return true;
+    return {};
 }
 
-QJsonObject navigate(OperationController &operation, const QString &page)
+QString navigate(OperationController &operation, const QString &page)
 {
     const int stage = OperationStage::indexOf(page);
     if (stage < 0) {
-        return {{"error", "Unknown page"}};
+        return "Unknown page";
     }
     if (stage > operation.status().stage()) {
-        return {{"error", "Use next to complete steps in order, or load a simulator scenario"}};
+        return "Use next to complete steps in order, or load a simulator scenario";
     }
     if (!rewindToStage(operation, stage)) {
-        return {{"error", "Cannot move back to that page from the current step"}};
+        return "Cannot move back to that page from the current step";
     }
     return {};
 }
 
-QJsonObject checked(bool success, const char *error)
-{
-    return success ? QJsonObject{} : QJsonObject{{"error", QLatin1StringView(error)}};
-}
-
-QJsonObject setDevice(Application &app, const QJsonObject &request)
+QString setDevice(Application &app, const QJsonObject &request)
 {
     const auto model = request.value("model").toString();
     const auto models = knownKindleModels();
     if (!model.isEmpty() && std::none_of(models.cbegin(), models.cend(), [&](const auto &entry) {
             return entry.id == model;
         })) {
-        return {{"error", "Unknown Kindle model"}};
+        return "Unknown Kindle model";
     }
     app.setDevice(model, request.value("firmware").toString());
     return {};
@@ -234,10 +232,12 @@ QString configurePreview(Application &app, const QCommandLineParser &parser)
     if (scenario == "complete") {
         scenario = "done";
     }
-    if (!scenario.isEmpty() && !selectScenario(app, scenario)) {
-        return "Unknown scenario: " + scenario;
+    if (!scenario.isEmpty()) {
+        if (const auto error = selectScenario(app, scenario); !error.isEmpty()) {
+            return error;
+        }
     }
-    if (pageStage > OperationStage::Device && !selectScenario(app, page)) {
+    if (pageStage > OperationStage::Device && !selectScenario(app, page).isEmpty()) {
         return "Could not preview page: " + page;
     }
     if (pageStage == OperationStage::Device && !rewindToStage(*app.operation(), pageStage)) {
@@ -263,183 +263,131 @@ QString configurePreview(Application &app, const QCommandLineParser &parser)
     return {};
 }
 
-struct SimulatorServer::Command {
-    const char *name;
-    QJsonObject (*run)(SimulatorServer &, const QJsonObject &);
+namespace
+{
+using Action = void (*)(Application &, const QJsonObject &);
 
-    template <void (OperationController::*action)()>
-    static QJsonObject operation(SimulatorServer &server, const QJsonObject &)
-    {
-        (server.m_app.operation()->*action)();
-        return {};
-    }
-};
-
-// Empty replies request a fresh snapshot after the command has finished.
-constexpr SimulatorServer::Command SimulatorServer::commands[]{
-    {"state", [](auto &server, const auto &) { return server.state(); }},
-    {"logs",
-     [](auto &, const auto &) { return QJsonObject{{"text", DiagnosticLog::instance().text()}}; }},
-    {"quit",
-     [](auto &, const auto &) {
-         QTimer::singleShot(100, QCoreApplication::instance(), &QCoreApplication::quit);
-         return QJsonObject{{"ok", true}};
-     }},
-    {"screenshot",
-     [](auto &server, const auto &request) {
-         const auto path = request.value("path").toString();
-         const auto error = server.saveScreenshot(path);
-         return error.isEmpty() ? QJsonObject{{"ok", true}, {"path", path}}
-                                : QJsonObject{{"ok", false}, {"error", error}};
-     }},
-    {"resize", [](auto &server, const auto &request) { return server.resizeWindow(request); }},
-    {"key", [](auto &server, const auto &request) { return server.sendKey(request); }},
-    {"tap", [](auto &server, const auto &request) { return server.tapWindow(request); }},
-    {"fixture",
-     [](auto &server, const auto &request) { return applyFixture(server.m_app, request); }},
-    {"scenario",
-     [](auto &server, const auto &request) {
-         if (!server.m_app.jobs()->simulated()) {
-             return QJsonObject{{"error", "Scenarios require Developer Mode or --simulator"}};
-         }
-         return checked(selectScenario(server.m_app, request.value("name").toString()),
-                        "Unknown scenario");
-     }},
-    {"navigate",
-     [](auto &server, const auto &request) {
-         return navigate(*server.m_app.operation(), request.value("page").toString());
-     }},
-    {"preview",
-     [](auto &server, const auto &request) {
-         return checked(server.m_app.operation()->preview(request.value("stage").toInt(),
-                                                          request.value("index").toInt()),
-                        "Screen previews require Developer Mode or the simulator");
-     }},
-    {"preview-method",
-     [](auto &server, const auto &request) {
-         return checked(server.m_app.setPreviewMethod(request.value("name").toString()),
-                        "This method has no supported preview device and firmware");
-     }},
+const QHash<QString, Action> actions{
     {"developer-mode",
-     [](auto &server, const auto &request) {
-         server.m_app.setDeveloperMode(request.value("enabled").toBool());
-         return QJsonObject{};
-     }},
-    {"mock-connected",
-     [](auto &server, const auto &request) {
-         if (!server.m_app.developerMode()) {
-             return QJsonObject{{"error", "Mock connection requires Developer Mode"}};
-         }
-         server.m_app.setMockConnected(request.value("connected").toBool());
-         return QJsonObject{};
+     [](Application &app, const auto &request) {
+         app.setDeveloperMode(request.value("enabled").toBool());
      }},
     {"surface",
-     [](auto &server, const auto &request) {
-         server.m_app.openSurface(request.value("name").toString());
-         return QJsonObject{};
+     [](Application &app, const auto &request) {
+         app.openSurface(request.value("name").toString());
      }},
     {"close-logs",
-     [](auto &server, const auto &) {
-         if (server.m_app.surface() == Surface::Logs) {
-             server.m_app.goBack();
+     [](Application &app, const auto &) {
+         if (app.surface() == Surface::Logs) {
+             app.goBack();
          }
-         return QJsonObject{};
-     }},
-    {"language",
-     [](auto &server, const auto &request) {
-         return checked(server.m_app.preferences()->setLanguage(request.value("code").toString()),
-                        "Unknown or unavailable language");
      }},
     {"accept-language",
-     [](auto &server, const auto &) {
-         server.m_app.preferences()->acceptLanguage();
-         return QJsonObject{};
-     }},
+     [](Application &app, const auto &) { app.preferences()->acceptLanguage(); }},
     {"show-language",
-     [](auto &server, const auto &) {
-         server.m_app.preferences()->showLanguageSelection();
-         return QJsonObject{};
-     }},
-    {"bundle-url",
-     [](auto &server, const auto &request) {
-         return checked(server.m_app.setBundleUrl(request.value("url").toString()),
-                        "Invalid bundle server URL or setup is already running");
-     }},
-    {"select-mount",
-     [](auto &server, const auto &request) {
-         return checked(server.m_app.devices()->select(request.value("path").toString()),
-                        "Unknown mounted Kindle");
-     }},
-    {"rescan",
-     [](auto &server, const auto &) {
-         server.m_app.devices()->refresh(true);
-         return QJsonObject{};
-     }},
+     [](Application &app, const auto &) { app.preferences()->showLanguageSelection(); }},
+    {"rescan", [](Application &app, const auto &) { app.devices()->refresh(true); }},
     {"refresh-catalog",
-     [](auto &server, const auto &) {
-         server.m_app.selection()->refreshCatalog();
-         server.m_app.catalogs()->refresh();
-         return QJsonObject{};
-     }},
-    {"set-device",
-     [](auto &server, const auto &request) { return setDevice(server.m_app, request); }},
-    {"device", [](auto &server, const auto &request) { return setDevice(server.m_app, request); }},
-    {"select-method",
-     [](auto &server, const auto &request) {
-         const auto id = request.value("id").toString();
-         server.m_app.setSelectedMethod(id);
-         return checked(server.m_app.selection()->selectedMethod() == id,
-                        "Method is not compatible with this device and firmware");
+     [](Application &app, const auto &) {
+         app.selection()->refreshCatalog();
+         app.catalogs()->refresh();
      }},
     {"skip-filler",
-     [](auto &server, const auto &request) {
-         server.m_app.setSkipFiller(request.value("enabled").toBool());
-         return QJsonObject{};
-     }},
-    {"tool",
-     [](auto &server, const auto &request) {
-         return checked(
-             server.m_app.operation()->setToolSelected(request.value("name").toString(),
-                                                       request.value("selected").toBool(true)),
-             "Unknown or unavailable tool");
-     }},
-    {"install-apps",
-     [](auto &server, const auto &) {
-         return checked(server.m_app.operation()->installSelectedApps(),
-                        "App installation is not ready");
+     [](Application &app, const auto &request) {
+         app.setSkipFiller(request.value("enabled").toBool());
      }},
     {"uninstall-app",
-     [](auto &server, const auto &request) {
-         server.m_app.operation()->uninstallApp(request.value("name").toString());
-         return QJsonObject{};
+     [](Application &app, const auto &request) {
+         app.operation()->uninstallApp(request.value("name").toString());
      }},
-    {"retry-management", Command::operation<&OperationController::retryManagement>},
-    {"disconnect-agent", Command::operation<&OperationController::disconnect>},
-    {"retry-task", Command::operation<&OperationController::retry>},
-    {"stop-task", Command::operation<&OperationController::stop>},
-    {"start-unlock",
-     [](auto &server, const auto &) {
-         return checked(server.m_app.startUnlock(), "This device is not supported");
-     }},
-    {"restart-unlock",
-     [](auto &server, const auto &) {
-         server.m_app.operation()->reset();
-         return checked(server.m_app.startUnlock(), "This device is not supported");
-     }},
-    {"next",
-     [](auto &server, const auto &) {
-         return checked(server.m_app.operation()->next(), "Complete this step before continuing");
-     }},
-    {"back",
-     [](auto &server, const auto &) {
-         auto *operation = server.m_app.operation();
-         const bool moved = operation->back();
-         if (operation->status().atDeviceStage()) {
-             server.m_app.setSurface(Surface::Home);
-         }
-         return checked(moved, "Already at the first step");
-     }},
-    {"reset", Command::operation<&OperationController::reset>}};
+    {"retry-management",
+     [](Application &app, const auto &) { app.operation()->retryManagement(); }},
+    {"disconnect-agent", [](Application &app, const auto &) { app.operation()->disconnect(); }},
+    {"retry-task", [](Application &app, const auto &) { app.operation()->retry(); }},
+    {"stop-task", [](Application &app, const auto &) { app.operation()->stop(); }},
+    {"reset", [](Application &app, const auto &) { app.operation()->reset(); }}};
+
+QString checked(bool ok, const QString &error)
+{
+    return ok ? QString{} : error;
+}
+
+QString applyCheckedCommand(Application &app, const QString &command, const QJsonObject &request)
+{
+    const auto name = request.value("name").toString();
+    auto &operation = *app.operation();
+    if (command == "fixture") {
+        return applyFixture(app, request);
+    }
+    if (command == "scenario") {
+        return selectScenario(app, name);
+    }
+    if (command == "mock-connected") {
+        if (!app.developerMode()) {
+            return "Mock connection requires Developer Mode";
+        }
+        app.setMockConnected(request.value("connected").toBool());
+        return {};
+    }
+    if (command == "language") {
+        return checked(app.preferences()->setLanguage(request.value("code").toString()),
+                       "Unknown or unavailable language");
+    }
+    if (command == "bundle-url") {
+        return checked(app.setBundleUrl(request.value("url").toString()),
+                       "Invalid bundle server URL or setup is already running");
+    }
+    if (command == "select-mount") {
+        return checked(app.devices()->select(request.value("path").toString()),
+                       "Unknown mounted Kindle");
+    }
+    if (command == "set-device") {
+        return setDevice(app, request);
+    }
+    if (command == "select-method") {
+        const auto id = request.value("id").toString();
+        app.setSelectedMethod(id);
+        return checked(app.selection()->selectedMethod() == id,
+                       "Method is not compatible with this device and firmware");
+    }
+    if (command == "preview-method") {
+        return checked(app.setPreviewMethod(name),
+                       "This method has no supported preview device and firmware");
+    }
+    if (command == "navigate") {
+        return navigate(operation, request.value("page").toString());
+    }
+    if (command == "preview") {
+        return checked(
+            operation.preview(request.value("stage").toInt(), request.value("index").toInt()),
+            "Screen previews require Developer Mode or the simulator");
+    }
+    if (command == "tool") {
+        return checked(operation.setToolSelected(name, request.value("selected").toBool(true)),
+                       "Unknown or unavailable tool");
+    }
+    if (command == "install-apps") {
+        return checked(operation.installSelectedApps(), "App installation is not ready");
+    }
+    if (command == "start-unlock" || command == "restart-unlock") {
+        if (command == "restart-unlock") {
+            operation.reset();
+        }
+        return checked(app.startUnlock(), "This device is not supported");
+    }
+    if (command == "next") {
+        return checked(operation.next(), "Complete this step before continuing");
+    }
+    if (command == "back") {
+        const bool moved = operation.back();
+        if (operation.status().atDeviceStage()) {
+            app.setSurface(Surface::Home);
+        }
+        return checked(moved, "Already at the first step");
+    }
+    return "Unknown command";
+}
+} // namespace
 
 QJsonObject SimulatorServer::dispatch(const QJsonObject &request)
 {
@@ -447,13 +395,37 @@ QJsonObject SimulatorServer::dispatch(const QJsonObject &request)
     if (command.isEmpty()) {
         return {{"ok", false}, {"error", "A command is required"}};
     }
-    for (const auto &[name, run] : commands) {
-        if (command == QLatin1StringView(name)) {
-            const auto reply = run(*this, request);
-            return reply.isEmpty() ? state() : reply;
-        }
+    if (command == "state") {
+        return state();
     }
-    return {{"error", "Unknown command"}};
+    if (command == "logs") {
+        return {{"text", DiagnosticLog::instance().text()}};
+    }
+    if (command == "quit") {
+        QTimer::singleShot(100, QCoreApplication::instance(), &QCoreApplication::quit);
+        return {{"ok", true}};
+    }
+    if (command == "screenshot") {
+        const auto path = request.value("path").toString();
+        const auto error = saveScreenshot(path);
+        return error.isEmpty() ? QJsonObject{{"ok", true}, {"path", path}}
+                               : QJsonObject{{"ok", false}, {"error", error}};
+    }
+    if (command == "resize") {
+        return resizeWindow(request);
+    }
+    if (command == "key") {
+        return sendKey(request);
+    }
+    if (command == "tap") {
+        return tapWindow(request);
+    }
+    if (const auto action = actions.value(command)) {
+        action(m_app, request);
+        return state();
+    }
+    const auto error = applyCheckedCommand(m_app, command, request);
+    return error.isEmpty() ? state() : QJsonObject{{"error", error}};
 }
 
 namespace
