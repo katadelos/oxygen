@@ -12,6 +12,7 @@ class QTemporaryDir;
 // without moving Qt's shared HTTP listener across threads.
 class ArtifactService final : public QObject
 {
+    Q_OBJECT
   public:
     using Prepared = std::function<void(PreparedApps, QString)>;
     using Done = std::function<void(QString)>;
@@ -26,7 +27,6 @@ class ArtifactService final : public QObject
     void fetch(const QString &address,
                const QString &path,
                Done done,
-               bool allowHttp = false,
                qint64 limit = 64LL * 1024 * 1024);
     QString servePackages(const QString &session);
     void stopServing();

@@ -45,7 +45,6 @@ struct DownloadStatus {
 // user journey; no status update starts another setup or management operation.
 struct AgentStatus {
     Q_GADGET
-    Q_PROPERTY(bool busy MEMBER busy)
     Q_PROPERTY(bool prepared MEMBER prepared)
     Q_PROPERTY(bool verified MEMBER verified)
     Q_PROPERTY(bool connected MEMBER connected)
@@ -76,7 +75,6 @@ struct AgentStatus {
     Q_PROPERTY(QStringList availablePackages MEMBER availablePackages)
     Q_PROPERTY(QStringList expectedPackages MEMBER expectedPackages)
   public:
-    bool busy = false;
     bool prepared = false;
     bool verified = false;
     bool connected = false;

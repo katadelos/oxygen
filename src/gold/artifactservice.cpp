@@ -102,7 +102,11 @@ void ArtifactService::prepare(const QStringList &apps,
 
 void ArtifactService::finishPart(const QString &error)
 {
-    if (!m_done || (error.isEmpty() && --m_pending > 0)) {
+    if (!m_done) {
+        return;
+    }
+    --m_pending;
+    if (error.isEmpty() && m_pending > 0) {
         return;
     }
     auto done = std::move(m_done);
@@ -150,13 +154,17 @@ void ArtifactService::downloadSdk(const QString &platform,
 QString ArtifactService::SdkFile::verify() const
 {
     if (digest.isEmpty()) {
-        return QFileInfo(path).size() > 0 ? QString() : tr("The SDK bootstrap download is empty.");
+        return QFileInfo(path).size() > 0
+                   ? QString()
+                   : QCoreApplication::translate("ArtifactService::SdkFile",
+                                                 "The SDK bootstrap download is empty.");
     }
     QFile file(path);
     QCryptographicHash hash(QCryptographicHash::Sha256);
     if (!file.open(QIODevice::ReadOnly) || file.size() != size || !hash.addData(&file) ||
         file.error() != QFileDevice::NoError || hash.result().toHex() != digest.toLatin1()) {
-        return tr("A setup package did not match the package feed.");
+        return QCoreApplication::translate("ArtifactService::SdkFile",
+                                           "A setup package did not match the package feed.");
     }
     return {};
 }
@@ -171,28 +179,23 @@ void ArtifactService::downloadNextSdkFile()
     if (progress) {
         progress(file.message);
     }
-    fetch(
-        file.url,
-        file.path,
-        [this, file](QString error) {
-            if (error.isEmpty()) {
-                error = file.verify();
-            }
-            if (error.isEmpty()) {
-                downloadNextSdkFile();
-            } else {
-                finishPart(error);
-            }
-        },
-        true);
+    fetch(file.url, file.path, [this, file](QString error) {
+        if (error.isEmpty()) {
+            error = file.verify();
+        }
+        if (error.isEmpty()) {
+            downloadNextSdkFile();
+        } else {
+            finishPart(error);
+        }
+    });
 }
 
-void ArtifactService::fetch(
-    const QString &address, const QString &path, Done done, bool allowHttp, qint64 limit)
+void ArtifactService::fetch(const QString &address, const QString &path, Done done, qint64 limit)
 {
     const QUrl url(address);
-    if ((url.scheme() != "https" && !(allowHttp && url.scheme() == "http")) ||
-        url.host().isEmpty() || !url.userInfo().isEmpty()) {
+    if ((url.scheme() != "https" && url.scheme() != "http") || url.host().isEmpty() ||
+        !url.userInfo().isEmpty()) {
         done(QCoreApplication::translate("PayloadTransfer",
                                          "The download URL is not a valid HTTPS address."));
         return;

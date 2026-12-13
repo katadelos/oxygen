@@ -17,7 +17,6 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-#include <optional>
 #include <utility>
 
 struct DeviceJobs::Private {
@@ -26,11 +25,27 @@ struct DeviceJobs::Private {
     DeviceSession &devices;
     const AppCatalog &catalog;
     bool physical, shuttingDown = false;
-    struct ActiveJob {
+    using Cancellation = std::shared_ptr<std::atomic_bool>;
+
+    struct Job {
+        enum Kind {
+            Idle,
+            Operation,
+            FillerWrite,
+            Fixture,
+            FillerFixture
+        };
+
+        Kind kind = Idle;
         QString target;
         Completion done;
-    };
-    std::optional<ActiveJob> active;
+        Cancellation cancelled = std::make_shared<std::atomic_bool>(false);
+
+        bool busy() const { return kind != Idle; }
+    } job;
+
+    // Only the worker reads this copy. Queued replies must still belong to the UI's job.
+    Cancellation workerToken = job.cancelled;
     ArtifactService artifacts;
     DeviceEjector ejector;
     QObject *worker;
@@ -41,9 +56,6 @@ struct DeviceJobs::Private {
     std::unique_ptr<AgentClient> agent;
     SimulatedDevice *simulation = nullptr;
     QString simulationError;
-    // Also identifies queued status updates and idle discovery after the job finishes.
-    std::shared_ptr<std::atomic_bool> cancellation = std::make_shared<std::atomic_bool>(false);
-    std::shared_ptr<std::atomic_bool> jobCancellation = cancellation;
     AgentStatus agentState;
     QVariantList pairedDevices;
     DownloadStatus downloadState;
@@ -66,7 +78,7 @@ struct DeviceJobs::Private {
     ~Private()
     {
         shuttingDown = true;
-        cancellation->store(true);
+        job.cancelled->store(true);
         devices.mtp().cancel();
         ejector.cancel();
         artifacts.stop();
@@ -80,7 +92,7 @@ struct DeviceJobs::Private {
         devices.mtp().pauseDiscovery(false);
     }
 
-    template <class T, class Start> T awaitMain(Start start)
+    template <class T, class Start> T awaitResult(Start start)
     {
         struct Reply {
             QSemaphore ready;
@@ -89,7 +101,7 @@ struct DeviceJobs::Private {
         };
 
         auto reply = std::make_shared<Reply>();
-        auto token = jobCancellation;
+        auto token = workerToken;
         QMetaObject::invokeMethod(owner, [start = std::move(start), reply, token]() mutable {
             if (token->load()) {
                 reply->ready.release();
@@ -120,17 +132,25 @@ struct DeviceJobs::Private {
         return std::move(reply->value);
     }
 
-    template <class Call> void main(Call call)
+    template <class Start> void awaitMain(Start start)
     {
-        awaitMain<bool>([call = std::move(call)](const auto &done) {
+        const auto error = awaitResult<QString>(std::move(start));
+        if (!error.isEmpty()) {
+            throw StorageFailure{error};
+        }
+    }
+
+    template <class Call> void onMain(Call call)
+    {
+        awaitMain([call = std::move(call)](const auto &done) {
             call();
-            done(true);
+            done({});
         });
     }
 
     quint16 listen()
     {
-        return awaitMain<quint16>([](const auto &done) {
+        return awaitResult<quint16>([](const auto &done) {
             auto &server = HttpServer::instance();
             QString error;
             if (!server.listen(0, &error)) {
@@ -155,18 +175,15 @@ struct DeviceJobs::Private {
     {
         AgentServices services;
         services.dataRoot = dataRoot;
-        services.pairingsChanged = [this] { publishPairedDevices(); };
+        services.pairingsChanged = [this] {
+            publishPairedDevices();
+        };
         services.listen = [this] {
             return listen();
         };
         services.fetchBundleFile = [this](const QString &url, const QString &path, qint64 limit) {
-            awaitMain<bool>([this, url, path, limit](const auto &done) {
-                artifacts.fetch(
-                    url,
-                    path,
-                    [done](QString error) { done(true, std::move(error)); },
-                    true,
-                    limit);
+            awaitMain([this, url, path, limit](const auto &done) {
+                artifacts.fetch(url, path, done, limit);
             });
         };
         services.prepareApps = [this](const QStringList &apps,
@@ -177,13 +194,13 @@ struct DeviceJobs::Private {
             if (simulation) {
                 QStringList names;
                 if (!PreparedApps::readerOnly(apps, sdkPackages)) {
-                    names = awaitMain<QStringList>([this, platform](const auto &done) {
+                    names = awaitResult<QStringList>([this, platform](const auto &done) {
                         done(catalog.packageNames(platform));
                     });
                 }
                 return simulation->prepareApps(apps, platform, directory, sdkPackages, names);
             }
-            return awaitMain<PreparedApps>(
+            return awaitResult<PreparedApps>(
                 [this, apps, platform, upstream, directory, sdkPackages](auto done) {
                     artifacts.prepare(
                         apps, platform, upstream, directory, sdkPackages, std::move(done));
@@ -193,7 +210,7 @@ struct DeviceJobs::Private {
             if (simulation) {
                 return;
             }
-            main([this, session] {
+            onMain([this, session] {
                 const auto error = artifacts.servePackages(session);
                 if (!error.isEmpty()) {
                     throw StorageFailure{error};
@@ -213,15 +230,11 @@ struct DeviceJobs::Private {
         } else if (!state.connected && poller->isActive()) {
             poller->stop();
         }
-        QMetaObject::invokeMethod(owner, [this, state, downloads, token = jobCancellation] {
-            if (token != cancellation) {
+        QMetaObject::invokeMethod(owner, [this, state, downloads, token = workerToken] {
+            if (token != job.cancelled) {
                 return;
             }
-            const bool wasBusy = owner->busy();
             agentState = state;
-            if (owner->busy() != wasBusy) {
-                emit owner->busyChanged();
-            }
             if (downloadState.busy && !downloads.busy) {
                 progressState = {};
             }
@@ -242,7 +255,7 @@ struct DeviceJobs::Private {
                     poller->setInterval(idlePollMilliseconds);
                 }
             }
-            if (jobCancellation->load()) {
+            if (workerToken->load()) {
                 return;
             }
             try {
@@ -259,7 +272,7 @@ struct DeviceJobs::Private {
     {
         std::unique_ptr<AgentTransport> transport;
         if (physical) {
-            transport = std::make_unique<SshConnection>(jobCancellation);
+            transport = std::make_unique<SshConnection>(workerToken);
         } else {
             try {
                 auto simulated = std::make_unique<SimulatedDevice>(dataRoot);
@@ -280,23 +293,17 @@ struct DeviceJobs::Private {
         publishPairedDevices();
     }
 
-    void releaseJob()
+    void complete(const StorageOutcome &outcome, const Cancellation &token)
     {
-        active.reset();
-        devices.mtp().pauseDiscovery(false);
-    }
-
-    void complete(const StorageOutcome &outcome, const std::shared_ptr<std::atomic_bool> &token)
-    {
-        if (token != cancellation) {
+        if (token != job.cancelled) {
             return;
         }
-        if (active) {
-            auto done = std::move(active->done);
-            releaseJob();
-            if (done) {
-                done(outcome);
-            }
+        auto done = std::move(job.done);
+        job.kind = Job::Idle;
+        job.target.clear();
+        devices.mtp().pauseDiscovery(false);
+        if (done) {
+            done(outcome);
         }
         emit owner->busyChanged();
         emit owner->changed();
@@ -315,14 +322,16 @@ struct DeviceJobs::Private {
         return false;
     }
 
-    void start(const QString &target, std::function<void()> work, Completion done)
+    void start(const QString &target,
+               std::function<void()> work,
+               Completion done,
+               Job::Kind kind = Job::Operation)
     {
-        active = ActiveJob{target, std::move(done)};
-        cancellation = std::make_shared<std::atomic_bool>(false);
-        auto token = cancellation;
+        job = {kind, target, std::move(done)};
+        const auto token = job.cancelled;
         devices.mtp().pauseDiscovery(true);
         QMetaObject::invokeMethod(worker, [this, work = std::move(work), token] {
-            jobCancellation = token;
+            workerToken = token;
             StorageOutcome outcome;
             try {
                 if (token->load()) {
@@ -346,9 +355,7 @@ struct DeviceJobs::Private {
 
     void interrupt()
     {
-        cancellation->store(true);
-        cancellation = std::make_shared<std::atomic_bool>(false);
-        agentState.busy = false;
+        job.cancelled->store(true);
         devices.mtp().cancel();
         ejector.cancel();
         artifacts.stop();
@@ -356,9 +363,9 @@ struct DeviceJobs::Private {
 
     StorageJobContext context()
     {
-        return {jobCancellation, [this, token = jobCancellation](const StorageProgress &value) {
+        return {workerToken, [this, token = workerToken](const StorageProgress &value) {
                     QMetaObject::invokeMethod(owner, [this, token, value] {
-                        if (token->load()) {
+                        if (token != job.cancelled) {
                             return;
                         }
                         progressState = value;
@@ -388,19 +395,18 @@ struct DeviceJobs::Private {
     void release(const DeviceInfo &device)
     {
         if (simulation) {
-            main([this] { devices.setFixtureDevice({}); });
+            onMain([this] { devices.setFixtureDevice({}); });
             return;
         }
         if (device.transport == StorageTransport::Mtp) {
             devices.mtp().release(device.storageBinding(), context());
             return;
         }
-        awaitMain<bool>([this, device](const auto &done) {
+        awaitMain([this, device](const auto &done) {
             if (!devices.holdMount(device)) {
                 throw StorageFailure{QStringLiteral("The selected Kindle connection changed.")};
             }
-            ejector.eject(
-                device.root, device.volume, [done](const QString &error) { done(true, error); });
+            ejector.eject(device.root, device.volume, done);
         });
     }
 
@@ -488,7 +494,8 @@ struct DeviceJobs::Private {
                 if (done) {
                     done(outcome);
                 }
-            });
+            },
+            inspect ? Job::Operation : Job::FillerWrite);
         return true;
     }
 };
@@ -524,18 +531,21 @@ DeviceJobs::DeviceJobs(bool physical,
         });
     };
     connect(&devices, &DeviceSession::storageChanged, this, [this, d] {
-        if (d->active && d->fillerState.busy()) {
+        if (d->job.kind == Private::Job::FillerWrite) {
             d->progressState = {};
             d->fillerState.space = {};
             cancel();
             return;
         }
-        if (!d->active) {
+        const bool endFixture = d->job.kind == Private::Job::FillerFixture;
+        if (endFixture) {
+            d->job.kind = Private::Job::Idle;
+        }
+        if (!d->job.busy()) {
             d->progressState = {};
         }
-        const bool wasBusy = busy();
         d->fillerState = {};
-        if (busy() != wasBusy) {
+        if (endFixture) {
             emit busyChanged();
         }
         emit changed();
@@ -547,13 +557,12 @@ DeviceJobs::~DeviceJobs() = default;
 
 bool DeviceJobs::busy() const
 {
-    return m_private->active.has_value() || m_private->agentState.busy ||
-           m_private->fillerState.busy();
+    return m_private->job.busy();
 }
 
 QString DeviceJobs::writingDevice() const
 {
-    return m_private->active ? m_private->active->target : QString{};
+    return m_private->job.target;
 }
 
 bool DeviceJobs::simulated() const
@@ -595,11 +604,12 @@ FillerStatus DeviceJobs::fillerStatus() const
 {
     auto status = m_private->fillerState;
     if (status.finished() && status.summary.isEmpty()) {
-        status.summary = QCoreApplication::translate(
-            "FillerManager",
+        status.summary =
             status.action == Filler::Action::Remove
-                ? "Oxygen’s filler files and downloaded updates have been removed."
-                : "Storage is ready.");
+                ? QCoreApplication::translate(
+                      "FillerManager",
+                      "Oxygen’s filler files and downloaded updates have been removed.")
+                : QCoreApplication::translate("FillerManager", "Storage is ready.");
     }
     return status;
 }
@@ -686,7 +696,7 @@ void DeviceJobs::readWifi(const QString &peer)
         },
         [this, peer, networks](const StorageOutcome &outcome) {
             emit wifiRead(peer,
-                          *networks,
+                          outcome.cancelled ? QVariantMap{} : *networks,
                           outcome.cancelled ? tr("Reading networks was interrupted.")
                                             : outcome.error);
         });
@@ -694,7 +704,7 @@ void DeviceJobs::readWifi(const QString &peer)
 
 QString DeviceJobs::wifiValidationError(const QString &ssid,
                                         const QString &security,
-                                        const QString &password) const
+                                        const QString &password)
 {
     return WifiNetworks::validationError(ssid, security, password);
 }
@@ -721,7 +731,7 @@ void DeviceJobs::addWifi(const QString &peer,
         [this, peer, ssid, networks](const StorageOutcome &outcome) {
             emit wifiAdded(peer,
                            ssid,
-                           *networks,
+                           outcome.cancelled ? QVariantMap{} : *networks,
                            outcome.cancelled ? tr("Adding the network was interrupted.")
                                              : outcome.error);
         });
@@ -730,7 +740,7 @@ void DeviceJobs::addWifi(const QString &peer,
 void DeviceJobs::cancel()
 {
     auto *d = m_private.get();
-    const bool waitForStorage = d->active && d->fillerState.busy();
+    const bool waitForStorage = d->job.kind == Private::Job::FillerWrite;
     if (waitForStorage) {
         if (d->fillerState.cancelling()) {
             return;
@@ -740,9 +750,10 @@ void DeviceJobs::cancel()
         d->fillerState.phase = FillerStatus::Phase::Stopped;
     }
     d->interrupt();
-    auto token = d->cancellation;
+    d->job.cancelled = std::make_shared<std::atomic_bool>(false);
+    const auto token = d->job.cancelled;
     QMetaObject::invokeMethod(d->worker, [d, token, waitForStorage] {
-        d->jobCancellation = token;
+        d->workerToken = token;
         if (d->agent) {
             d->agent->setCancellation(token);
             d->agent->cancel();
@@ -762,11 +773,12 @@ void DeviceJobs::reset()
 {
     auto *d = m_private.get();
     d->interrupt();
-    d->releaseJob();
-    QMetaObject::invokeMethod(d->worker, [d, token = d->cancellation] {
+    d->job = {};
+    d->devices.mtp().pauseDiscovery(false);
+    QMetaObject::invokeMethod(d->worker, [d, token = d->job.cancelled] {
         if (d->agent) {
             d->agent->reset();
-            d->jobCancellation = token;
+            d->workerToken = token;
             d->agent->setCancellation(token);
         }
     });
@@ -822,7 +834,14 @@ void DeviceJobs::setFixture(const DeviceFixture &fixture)
         d->agentState.clearConnection();
     }
     d->downloadState = fixture.downloads;
-    if (!d->active) {
+    using Job = Private::Job;
+    if (d->job.kind != Job::Operation && d->job.kind != Job::FillerWrite) {
+        d->job.kind = Job::Idle;
+        if (fixture.busy) {
+            d->job.kind = Job::Fixture;
+        } else if (fixture.filler.busy()) {
+            d->job.kind = Job::FillerFixture;
+        }
         d->fillerState = fixture.filler;
         d->progressState = fixture.progress;
     }
@@ -855,13 +874,13 @@ void DeviceJobs::setConnected(bool connected)
 void DeviceJobs::checkAgentAvailability()
 {
     auto *d = m_private.get();
-    const auto token = d->cancellation;
+    const auto token = d->job.cancelled;
     QMetaObject::invokeMethod(d->worker, [d, token] {
         if (token->load() || !d->agent || !d->agent->transportAvailable()) {
             return;
         }
         QMetaObject::invokeMethod(d->owner, [d, token] {
-            if (token == d->cancellation) {
+            if (token == d->job.cancelled) {
                 emit d->owner->agentAvailable();
             }
         });

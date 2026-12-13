@@ -20,6 +20,7 @@ struct DeviceFixture {
     StorageProgress progress;
     QString commandError;
     bool connected = true;
+    bool busy = false;
 };
 
 // Executes complete operations on one device worker. UI state is a published copy;
@@ -47,9 +48,8 @@ class DeviceJobs final : public QObject
                              const QString &ssid,
                              const QString &security,
                              const QString &password);
-    Q_INVOKABLE QString wifiValidationError(const QString &ssid,
-                                            const QString &security,
-                                            const QString &password) const;
+    Q_INVOKABLE static QString
+    wifiValidationError(const QString &ssid, const QString &security, const QString &password);
     QString writingDevice() const;
     DeviceJobs(bool physical,
                DeviceSession &devices,

@@ -111,7 +111,9 @@ QJsonObject applyFixture(Application &app, const QJsonObject &action)
     DeviceFixture fixture;
     fixture.connected = !device.id.isEmpty();
     fixture.commandError = value.value("commandError").toString();
-    fixture.agent = fixtureProperties<AgentStatus>(value.value("agent").toObject());
+    const auto agent = value.value("agent").toObject();
+    fixture.agent = fixtureProperties<AgentStatus>(agent);
+    fixture.busy = agent.value("busy").toBool();
     if (fixture.agent.deviceIdentity.isEmpty()) {
         fixture.agent.deviceIdentity = device.id;
     }
