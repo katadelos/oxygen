@@ -6,9 +6,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QUrl>
 #include <QtEndian>
 
@@ -20,11 +20,6 @@ namespace
 constexpr QLatin1StringView
     databaseRelative(".active_content_sandbox/browser/resource/LocalStorage/file__0.localstorage");
 
-QString translated(const char *text)
-{
-    return QCoreApplication::translate("BrowserStatePreparer", text);
-}
-
 void check(int code, StorageJobContext &context)
 {
     context.check();
@@ -33,10 +28,12 @@ void check(int code, StorageJobContext &context)
     }
     DiagnosticLog::instance().record("ERROR", "browser", QString::fromUtf8(sqlite3_errstr(code)));
     if (code == SQLITE_BUSY || code == SQLITE_LOCKED) {
-        throw StorageFailure{translated(
+        throw StorageFailure{QCoreApplication::translate(
+            "BrowserStatePreparer",
             "The browser database is in use. Close tools accessing the Kindle and retry.")};
     }
-    throw StorageFailure{translated(
+    throw StorageFailure{QCoreApplication::translate(
+        "BrowserStatePreparer",
         "The browser’s startup page could not be updated. Reconnect your Kindle and retry.")};
 }
 
@@ -60,7 +57,8 @@ void validateUrl(const QString &address)
     const QUrl url(address, QUrl::StrictMode);
     if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https") ||
         url.host().isEmpty() || !url.userInfo().isEmpty()) {
-        throw StorageFailure{translated("The browser startup address is invalid.")};
+        throw StorageFailure{QCoreApplication::translate(
+            "BrowserStatePreparer", "The browser startup address is invalid.")};
     }
 }
 
@@ -69,6 +67,23 @@ struct StoredValue {
     int type = SQLITE_TEXT;
     QByteArray json;
 };
+
+[[noreturn]] void invalidStoredValue()
+{
+    throw StorageFailure{QCoreApplication::translate(
+        "BrowserStatePreparer", "The browser’s saved startup page has an unsupported format.")};
+}
+
+StorageEntry browserFile(FilesystemAccess &storage, const QString &path)
+{
+    const auto entry = storage.stat(path);
+    if (entry.exists() && !entry.file()) {
+        throw StorageFailure{QCoreApplication::translate(
+            "BrowserStatePreparer",
+            "A browser file has an unexpected type. Oxygen left it untouched.")};
+    }
+    return entry;
+}
 
 StoredValue storedValue(sqlite3 *database, const char *key, StorageJobContext &context)
 {
@@ -93,21 +108,18 @@ StoredValue storedValue(sqlite3 *database, const char *key, StorageJobContext &c
         const auto *bytes = static_cast<const char *>(sqlite3_column_blob(query.get(), 0));
         const int length = sqlite3_column_bytes(query.get(), 0);
         if (length % 2 != 0) {
-            throw StorageFailure{
-                translated("The browser’s saved startup page has an unsupported format.")};
+            invalidStoredValue();
         }
         QString decoded(length / 2, QChar());
         for (int i = 0; i < length / 2; ++i) {
             decoded[i] = QChar(qFromLittleEndian<quint16>(bytes + i * 2));
         }
         if (!decoded.isValidUtf16()) {
-            throw StorageFailure{
-                translated("The browser’s saved startup page has an unsupported format.")};
+            invalidStoredValue();
         }
         value.json = decoded.toUtf8();
     } else {
-        throw StorageFailure{
-            translated("The browser’s saved startup page has an unsupported format.")};
+        invalidStoredValue();
     }
     return value;
 }
@@ -138,8 +150,7 @@ void writeValue(sqlite3 *database,
     check(sqlite3_bind_text(update.get(), 2, key, -1, SQLITE_STATIC), context);
     check(sqlite3_step(update.get()), context);
     if (sqlite3_changes(database) != 1) {
-        throw StorageFailure{
-            translated("The browser’s saved startup page has an unsupported format.")};
+        invalidStoredValue();
     }
 }
 
@@ -151,8 +162,7 @@ void updateBrowser(sqlite3 *database, const QString &url, StorageJobContext &con
         QJsonParseError error;
         const auto document = QJsonDocument::fromJson(previousSettings.json, &error);
         if (error.error != QJsonParseError::NoError || !document.isObject()) {
-            throw StorageFailure{
-                translated("The browser’s saved startup page has an unsupported format.")};
+            invalidStoredValue();
         }
         settings = document.object();
     }
@@ -164,10 +174,9 @@ void updateBrowser(sqlite3 *database, const QString &url, StorageJobContext &con
                previousSettings,
                context);
 
-    const auto wrapped = QJsonDocument(QJsonArray{url}).toJson(QJsonDocument::Compact);
     writeValue(database,
                "lastUrl",
-               wrapped.mid(1, wrapped.size() - 2),
+               QJsonValue(url).toJson(QJsonValue::JsonFormat::Compact),
                storedValue(database, "lastUrl", context),
                context);
 }
@@ -181,19 +190,11 @@ void BrowserState::prepare(const StorageBinding &binding,
     context.check();
     validateUrl(url);
     FilesystemAccess storage(binding, context);
-    const auto existing = storage.stat(databaseRelative);
-    if (existing.exists() && !existing.file()) {
-        throw StorageFailure{
-            translated("A browser file has an unexpected type. Oxygen left it untouched.")};
-    }
+    const auto existing = browserFile(storage, databaseRelative);
     storage.mkdir(QFileInfo(QString(databaseRelative)).path());
     // SQLite owns its journal/WAL. Only verify those paths stay on this storage.
     for (const auto suffix : {"-journal", "-wal", "-shm"}) {
-        const auto sidecar = storage.stat(databaseRelative + suffix);
-        if (sidecar.exists() && !sidecar.file()) {
-            throw StorageFailure{
-                translated("A browser file has an unexpected type. Oxygen left it untouched.")};
-        }
+        browserFile(storage, databaseRelative + suffix);
     }
     storage.capacity();
     sqlite3 *raw = nullptr;
@@ -231,11 +232,7 @@ void BrowserState::prepare(const StorageBinding &binding,
     // Closing an uncommitted connection rolls back any failed/cancelled update.
     database.reset();
     if (clearLog) {
-        const auto log = storage.stat(QStringLiteral("kindlebreak_log.txt"));
-        if (log.exists() && !log.file()) {
-            throw StorageFailure{
-                translated("A browser file has an unexpected type. Oxygen left it untouched.")};
-        }
+        const auto log = browserFile(storage, QStringLiteral("kindlebreak_log.txt"));
         if (log.file()) {
             storage.remove(log);
         }

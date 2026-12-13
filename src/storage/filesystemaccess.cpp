@@ -1,11 +1,14 @@
 #include "filesystemaccess.h"
 
+#include "storagepath.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QStorageInfo>
 
 #include <filesystem>
@@ -88,8 +91,7 @@ QString FilesystemAccess::resolve(const QString &path) const
     if (path.isEmpty() || path == ".") {
         return m_binding.root;
     }
-    require(!QDir::isAbsolutePath(path) && !path.contains('\\') && !path.contains(QChar::Null) &&
-                QDir::cleanPath(path) == path && path != ".." && !path.startsWith("../"),
+    require(StoragePath::isRelative(path),
             QT_TRANSLATE_NOOP("FilesystemAccess", "The storage path is unsafe."));
     auto target = m_binding.root;
     for (const auto &part : path.split('/')) {
@@ -173,9 +175,9 @@ void FilesystemAccess::mkdir(const QString &path)
     }
 
     const auto reason = QString::fromLocal8Bit(error.message().c_str());
-    auto message =
-        QCoreApplication::translate("FilesystemAccess", "Could not create the folder “%1” on your Kindle. %2")
-            .arg(path, reason);
+    auto message = QCoreApplication::translate(
+                       "FilesystemAccess", "Could not create the folder “%1” on your Kindle. %2")
+                       .arg(path, reason);
 #ifdef Q_OS_MACOS
     if (!m_binding.volume.isEmpty() &&
         (error == std::errc::operation_not_permitted || error == std::errc::permission_denied)) {
@@ -204,24 +206,25 @@ void FilesystemAccess::write(const QString &path,
             QT_TRANSLATE_NOOP("FilesystemAccess",
                               "There is not enough writable storage for this file."));
     mkdir(QFileInfo(path).path());
-    const bool create = mode == ReplaceMode::CreateOnly;
-    QFile file(target);
-    QSaveFile replacement(target);
-    QFileDevice &output = create ? static_cast<QFileDevice &>(file) : replacement;
-    require(
-        output.open(QIODevice::WriteOnly | (create ? QIODevice::NewOnly : QIODevice::OpenMode{})),
-        QT_TRANSLATE_NOOP("FilesystemAccess", "The storage file could not be opened for writing."));
-    try {
-        copyContents(source, output, size, progress);
+    constexpr auto openError =
+        QT_TRANSLATE_NOOP("FilesystemAccess", "The storage file could not be opened for writing.");
+    constexpr auto saveError =
+        QT_TRANSLATE_NOOP("FilesystemAccess", "The storage file could not be saved.");
+    if (mode == ReplaceMode::CreateOnly) {
+        QFile file(target);
+        require(file.open(QIODevice::WriteOnly | QIODevice::NewOnly), openError);
+        auto cleanup = qScopeGuard([&] { file.remove(); });
+        copyContents(source, file, size, progress);
         requireVolume();
-        require(create ? file.flush() : replacement.commit(),
-                QT_TRANSLATE_NOOP("FilesystemAccess", "The storage file could not be saved."));
-    } catch (...) {
-        if (create) {
-            file.remove();
-        }
-        throw;
+        require(file.flush(), saveError);
+        cleanup.dismiss();
+        return;
     }
+    QSaveFile replacement(target);
+    require(replacement.open(QIODevice::WriteOnly), openError);
+    copyContents(source, replacement, size, progress);
+    requireVolume();
+    require(replacement.commit(), saveError);
 }
 
 void FilesystemAccess::remove(const StorageEntry &expected)

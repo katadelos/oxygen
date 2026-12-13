@@ -1,6 +1,7 @@
 #include "kindleusb.h"
 
 #include "catalog/catalogdata.h"
+#include "gold/goldfiles.h"
 
 #include <QCryptographicHash>
 #include <QDebug>
@@ -25,11 +26,19 @@ namespace
 {
 const QString amazonVendorHex = QString::number(UsbKindle::amazonVendorId, 16);
 
-// USB-storage IDs identify a Kindle even when it omits its serial number.
-bool storageProduct(const QString &id)
+#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX)
+bool isKindle(const UsbKindle &device, const QString &product)
 {
-    return id == "0001" || id == "0002" || id == "0004" || id == "0324";
+    if (!device.modelId.isEmpty())
+        return true;
+    if (product.contains("Fire", Qt::CaseInsensitive))
+        return false;
+    // Kindle USB storage products can advertise only "Internal Storage".
+    const auto &id = device.productId;
+    return id == "0001" || id == "0002" || id == "0004" || id == "0324" ||
+           product.contains("Kindle", Qt::CaseInsensitive);
 }
+#endif
 
 struct SerialCatalog {
     QList<KindleModelOption> models;
@@ -177,12 +186,7 @@ QString oxygenPairingSession(const QByteArray &metadata)
     if (metadata.size() > KindleStorageMetadata::maxPairingBytes) {
         return {};
     }
-    const auto record = QJsonDocument::fromJson(metadata).object();
-    const auto session = record.value("session").toString();
-    static const QRegularExpression identifier("\\A[0-9a-f]{32}\\z");
-    return record.value("schema").toDouble() == 1 && identifier.match(session).hasMatch()
-               ? session
-               : QString();
+    return GoldFiles::recordSession(QJsonDocument::fromJson(metadata).object());
 }
 
 #ifdef Q_OS_MACOS
@@ -254,19 +258,13 @@ UsbKindle linuxUsbKindle(const QString &directory)
         return {};
     const QString serial = sysfsText(directory, "serial");
     const QString product = sysfsText(directory, "product");
-    // Kindle USB-storage IDs recorded by calibre's KINDLE/KINDLE2 drivers.
-    // These identify a Kindle, not its model: some devices omit their serial
-    // and advertise only "Internal Storage".
-    const bool knownStorageProduct = storageProduct(sysfsText(directory, "idProduct"));
     UsbKindle result;
     result.vendorId = amazonVendorHex;
     result.productId = sysfsText(directory, "idProduct");
     result.usbRevision = sysfsText(directory, "bcdDevice");
     result.serialPresent = !serial.isEmpty();
     result.modelId = modelFromSerial(serial, &result.modelCode);
-    if (result.modelId.isEmpty() &&
-        (product.contains("Fire", Qt::CaseInsensitive) ||
-         (!knownStorageProduct && !product.contains("Kindle", Qt::CaseInsensitive))))
+    if (!isKindle(result, product))
         return {};
     result.busNumber = sysfsText(directory, "busnum").toUInt();
     result.deviceAddress = quint8(sysfsText(directory, "devnum").toUInt());
@@ -309,33 +307,27 @@ namespace
 #ifdef Q_OS_MACOS
 UsbKindle macUsbKindle(io_service_t entry)
 {
-    const QString product = stringProperty(entry, CFSTR("USB Product Name"));
-    if (numberProperty(entry, CFSTR("idVendor")) == UsbKindle::amazonVendorId) {
-        UsbKindle device;
-        device.vendorId = amazonVendorHex;
-        device.productId = QStringLiteral("%1").arg(
-            numberProperty(entry, CFSTR("idProduct")), 4, 16, QLatin1Char('0'));
-        device.usbRevision = QStringLiteral("%1").arg(
-            numberProperty(entry, CFSTR("bcdDevice")), 4, 16, QLatin1Char('0'));
-        const QString serial = stringProperty(entry, CFSTR("USB Serial Number"));
-        device.serialPresent = !serial.trimmed().isEmpty();
-        device.modelId = modelFromSerial(serial, &device.modelCode);
-        if (!device.modelId.isEmpty() || (!product.contains("Fire", Qt::CaseInsensitive) &&
-                                          (storageProduct(device.productId) ||
-                                           product.contains("Kindle", Qt::CaseInsensitive)))) {
-            device.id = registryId(entry);
-            uint64_t connection = 0;
-            if (IORegistryEntryGetRegistryEntryID(entry, &connection) == KERN_SUCCESS) {
-                device.connectionId = QStringLiteral("usb-entry:%1").arg(connection);
-            }
-            device.busNumber = quint32(numberProperty(entry, CFSTR("locationID"))) >> 24;
-            device.deviceAddress = quint8(numberProperty(entry, CFSTR("USB Address")));
-            if (!device.id.isEmpty()) {
-                return device;
-            }
-        }
+    if (numberProperty(entry, CFSTR("idVendor")) != UsbKindle::amazonVendorId)
+        return {};
+    UsbKindle device;
+    device.vendorId = amazonVendorHex;
+    device.productId = QStringLiteral("%1").arg(
+        numberProperty(entry, CFSTR("idProduct")), 4, 16, QLatin1Char('0'));
+    device.usbRevision = QStringLiteral("%1").arg(
+        numberProperty(entry, CFSTR("bcdDevice")), 4, 16, QLatin1Char('0'));
+    const QString serial = stringProperty(entry, CFSTR("USB Serial Number")).trimmed();
+    device.serialPresent = !serial.isEmpty();
+    device.modelId = modelFromSerial(serial, &device.modelCode);
+    if (!isKindle(device, stringProperty(entry, CFSTR("USB Product Name"))))
+        return {};
+    uint64_t connection = 0;
+    if (IORegistryEntryGetRegistryEntryID(entry, &connection) == KERN_SUCCESS) {
+        device.connectionId = QStringLiteral("usb-entry:%1").arg(connection);
     }
-    return {};
+    device.id = serial.isEmpty() ? device.connectionId : usbKindleIdForSerial(serial);
+    device.busNumber = quint32(numberProperty(entry, CFSTR("locationID"))) >> 24;
+    device.deviceAddress = quint8(numberProperty(entry, CFSTR("USB Address")));
+    return device;
 }
 #endif
 

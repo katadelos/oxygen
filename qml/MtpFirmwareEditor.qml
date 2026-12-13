@@ -5,29 +5,25 @@ import QtQuick.Layouts
 ColumnLayout {
     id: editor
     readonly property string savedVersion: oxygen.devices.current.enteredFirmware
-    readonly property string deviceId: oxygen.devices.current.id
     readonly property string connection: oxygen.devices.current.connection
     property bool revising: false
     readonly property bool editing: revising || !savedVersion
     property string feedback: ""
     spacing: Theme.textGap
 
-    function resetDraft() {
+    function resetDraft(restoreFocus = false) {
         revising = false;
         feedback = "";
         if (versionField) versionField.clear();
+        if (restoreFocus) editButton.forceActiveFocus();
     }
     function save() {
-        const version = versionField.text.trim();
-        feedback = oxygen.devices.mtpFirmwareError(version);
-        if (feedback) {
+        feedback = oxygen.devices.confirmMtpFirmware(versionField.text);
+        if (feedback)
             versionField.forceActiveFocus();
-        } else if (oxygen.devices.confirmMtpFirmware(version)) {
-            resetDraft();
-            editButton.forceActiveFocus();
-        }
+        else
+            resetDraft(true);
     }
-    onDeviceIdChanged: resetDraft()
     onConnectionChanged: resetDraft()
     onVisibleChanged: if (!visible) resetDraft()
 
@@ -55,10 +51,7 @@ ColumnLayout {
             Accessible.description: editor.feedback || instruction.text
             onTextEdited: editor.feedback = ""
             onAccepted: editor.save()
-            Keys.onEscapePressed: if (editor.revising) {
-                editor.resetDraft();
-                editButton.forceActiveFocus();
-            }
+            Keys.onEscapePressed: if (editor.revising) editor.resetDraft(true)
             background: Rectangle {
                 color: Theme.paper; radius: Theme.radius
                 border.color: editor.feedback ? Theme.error : versionField.activeFocus ? Theme.accent : Theme.controlBorder
@@ -73,10 +66,7 @@ ColumnLayout {
         ActionButton {
             visible: editor.revising
             text: qsTranslate("DevicePage", "Cancel"); quiet: true; implicitHeight: 34
-            onClicked: {
-                editor.resetDraft();
-                editButton.forceActiveFocus();
-            }
+            onClicked: editor.resetDraft(true)
         }
     }
     Text {

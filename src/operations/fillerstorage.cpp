@@ -13,11 +13,6 @@
 
 namespace
 {
-QString translated(const char *text)
-{
-    return QCoreApplication::translate("FillerManager", text);
-}
-
 constexpr QLatin1StringView folder("oxygen-filler");
 constexpr qint64 maximumManifestBytes = 64LL * 1024;
 constexpr qint64 progressIntervalMs = 100;
@@ -78,12 +73,14 @@ class ZeroSource final : public QIODevice
 
 void clearUpdates(StorageAccess &storage, StorageJobContext &context)
 {
-    require(storage.capacity().writable, translated("The selected storage is not writable."));
+    require(storage.capacity().writable,
+            QCoreApplication::translate("FillerManager", "The selected storage is not writable."));
     for (const auto &entry : storage.list({})) {
         context.check();
         if (QDir::match({"update*.bin", "update.bin.tmp.partial"}, entry.path)) {
             require(entry.file(),
-                    translated("Only regular downloaded-update files can be removed."));
+                    QCoreApplication::translate(
+                        "FillerManager", "Only regular downloaded-update files can be removed."));
             storage.remove(entry);
         }
     }
@@ -92,7 +89,9 @@ void clearUpdates(StorageAccess &storage, StorageJobContext &context)
 void createFiles(StorageAccess &storage, StorageJobContext &context)
 {
     qint64 free = storage.capacity().available;
-    require(free >= minimumFree, translated("Free at least 50 MB before preparing storage."));
+    require(free >= minimumFree,
+            QCoreApplication::translate("FillerManager",
+                                        "Free at least 50 MB before preparing storage."));
     if (free > FillerStatus::targetFreeBytes &&
         !storage.stat(FillerStorage::manifestPath).exists()) {
         storage.mkdir(folder);
@@ -132,18 +131,27 @@ void createFiles(StorageAccess &storage, StorageJobContext &context)
                     transferred > 0
                         ? qint64(double(left) / double(transferred) * double(elapsed) / 1000.0)
                         : -1;
-                context.report({transferred, total, translated("Creating filler files…"), eta});
+                context.report(
+                    {transferred,
+                     total,
+                     QCoreApplication::translate("FillerManager", "Creating filler files…"),
+                     eta});
             });
         done += amount;
         const auto remaining = storage.capacity().available;
         require(remaining < free,
-                translated("Storage did not update its free-space report. Creation stopped."));
-        require(remaining >= minimumFree,
-                translated("Free space fell below 50 MB. Remove filler files and retry."));
+                QCoreApplication::translate(
+                    "FillerManager",
+                    "Storage did not update its free-space report. Creation stopped."));
+        require(
+            remaining >= minimumFree,
+            QCoreApplication::translate(
+                "FillerManager", "Free space fell below 50 MB. Remove filler files and retry."));
         free = remaining;
     }
     if (context.report) {
-        context.report({done, total, translated("Storage is ready.")});
+        context.report(
+            {done, total, QCoreApplication::translate("FillerManager", "Storage is ready.")});
     }
 }
 } // namespace
@@ -160,7 +168,8 @@ FillerStorage::run(FillerStatus::Action action, StorageAccess &storage, StorageJ
     auto files = ownedFiles(storage, context);
     if (Filler::writesStorage(action)) {
         if (!files) {
-            throw StorageFailure{translated(
+            throw StorageFailure{QCoreApplication::translate(
+                "FillerManager",
                 "The filler folder has no valid Oxygen record. Its contents were left untouched.")};
         }
         clearUpdates(storage, context);

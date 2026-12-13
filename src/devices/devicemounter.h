@@ -5,9 +5,20 @@
 
 #include <QObject>
 #include <QString>
-#include <QVariantMap>
 
 #include <memory>
+#include <optional>
+
+struct MountStatus {
+    QString path, message, error;
+    bool busy = false;
+
+    bool operator==(const MountStatus &other) const
+    {
+        return path == other.path && message == other.message && error == other.error &&
+               busy == other.busy;
+    }
+};
 
 // Mounts only recognized Kindle userstores through the Linux desktop service.
 class DeviceMounter : public QObject
@@ -16,7 +27,7 @@ class DeviceMounter : public QObject
   public:
     explicit DeviceMounter(bool enabled = true, QObject *parent = nullptr);
     ~DeviceMounter() override;
-    QVariantMap status(const QString &id, const QString &connection) const;
+    std::optional<MountStatus> status(const QString &id, const QString &connection) const;
     void setEnabled(bool enabled);
     void refresh(bool retryFailed = false);
     void setInventory(const QList<UsbKindle> &devices);

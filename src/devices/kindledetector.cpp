@@ -84,7 +84,13 @@ bool DeviceInfo::operator==(const DeviceInfo &other) const
                         d.statusText,
                         d.fixture,
                         d.firmwareFromSettings,
-                        d.metadata);
+                        d.evidence,
+                        d.modelCode,
+                        d.usbRevision,
+                        d.modelEvidence,
+                        d.storageBytes,
+                        d.mountPath,
+                        d.mtp);
     };
     return fields(*this) == fields(other);
 }
@@ -102,10 +108,10 @@ DeviceInfo KindleDetector::inspectRoot(const QString &root, const QString &name,
     device.root = canonicalRoot;
     device.transport = StorageTransport::Filesystem;
     device.name = name.isEmpty() ? QStringLiteral("Kindle") : name;
-    device.metadata["evidence"] = fixture ? "fixture-path" : "volume-label";
+    device.evidence = fixture ? "fixture-path" : "volume-label";
     device.status = "missing-version";
-    device.statusText = KindleDetector::tr(
-        "Firmware could not be read. Reconnect your Kindle and make its storage available over USB.");
+    device.statusText = KindleDetector::tr("Firmware could not be read. Reconnect your Kindle and "
+                                           "make its storage available over USB.");
     device.fixture = fixture;
     device.session = pairingSession(canonicalRoot);
 
@@ -121,7 +127,7 @@ DeviceInfo KindleDetector::inspectRoot(const QString &root, const QString &name,
     if (!versionInfo.exists()) {
         return device;
     }
-    device.metadata["evidence"] = KindleStorageMetadata::versionFile;
+    device.evidence = KindleStorageMetadata::versionFile;
     QString rootPrefix = canonicalRoot;
     if (!rootPrefix.endsWith('/')) {
         rootPrefix += '/';
@@ -157,6 +163,16 @@ DeviceInfo KindleDetector::inspectRoot(const QString &root, const QString &name,
 
 namespace
 {
+void identifyUsb(DeviceInfo &device, const UsbKindle &usb)
+{
+    device.id = usb.id;
+    device.connection = usb.connectionId;
+    device.model = usb.modelId;
+    device.modelCode = usb.modelCode;
+    device.usbRevision = usb.usbRevision;
+    device.evidence = usb.id.startsWith("usb:") ? "usb-serial" : "usb-device";
+}
+
 DeviceInfo inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &usbDevices)
 {
     if (!volume.isValid() || !volume.isReady() || volume.isRoot()) {
@@ -190,18 +206,13 @@ DeviceInfo inspectVolume(const QStorageInfo &volume, const QList<UsbKindle> &usb
     }
     candidate.volume = volume.device();
     if (usb != usbDevices.cend()) {
-        candidate.id = usb->id;
-        candidate.model = usb->modelId;
-        candidate.connection = usb->connectionId;
-        candidate.metadata["modelCode"] = usb->modelCode;
-        candidate.metadata["evidence"] = usb->id.startsWith("usb:") ? "usb-serial" : "usb-device";
-        candidate.metadata["usbRevision"] = usb->usbRevision;
+        identifyUsb(candidate, *usb);
         const auto storageModel =
             usbKindleStorageModel(volume.device(), volume.fileSystemType(), *usb);
         if (!storageModel.modelId.isEmpty()) {
             candidate.model = storageModel.modelId;
-            candidate.metadata["modelEvidence"] = storageModel.evidence;
-            candidate.metadata["storageBytes"] = storageModel.storageBytes;
+            candidate.modelEvidence = storageModel.evidence;
+            candidate.storageBytes = storageModel.storageBytes;
         }
     }
     return candidate;
@@ -232,14 +243,9 @@ QList<DeviceInfo> scanMountedDevices(const QList<UsbKindle> &usbDevices)
             continue;
         }
         DeviceInfo device;
-        device.id = usb.id;
+        identifyUsb(device, usb);
         device.name = "Kindle";
-        device.connection = usb.connectionId;
-        device.model = usb.modelId;
         device.status = "usb-only";
-        device.metadata = {{"usbRevision", usb.usbRevision},
-                           {"modelCode", usb.modelCode},
-                           {"evidence", usb.id.startsWith("usb:") ? "usb-serial" : "usb-device"}};
         found.append(std::move(device));
     }
     std::sort(found.begin(), found.end(), [](const DeviceInfo &a, const DeviceInfo &b) {

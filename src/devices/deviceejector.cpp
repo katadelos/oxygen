@@ -209,9 +209,8 @@ struct DeviceEjector::Operation {
 
     static void unmounted(DADiskRef, DADissenterRef dissenter, void *context)
     {
-        auto *operation = static_cast<Operation *>(context);
+        std::unique_ptr<Operation> operation(static_cast<Operation *>(context));
         if (!operation->current()) {
-            delete operation;
             return;
         }
         if (dissenter) {
@@ -220,16 +219,16 @@ struct DeviceEjector::Operation {
                 DeviceEjector::tr(
                     "Could not safely unmount the Kindle: %1. Close files using it and retry.")
                     .arg(reason(dissenter)));
-            delete operation;
             return;
         }
         // Keep the retained DA disk object rather than looking up a possibly reused BSD name.
-        DADiskEject(operation->disk, kDADiskEjectOptionDefault, &Operation::ejected, operation);
+        auto *pending = operation.release();
+        DADiskEject(pending->disk, kDADiskEjectOptionDefault, &Operation::ejected, pending);
     }
 
     static void ejected(DADiskRef, DADissenterRef dissenter, void *context)
     {
-        auto *operation = static_cast<Operation *>(context);
+        std::unique_ptr<Operation> operation(static_cast<Operation *>(context));
         if (operation->current()) {
             operation->owner->complete(
                 operation->generation,
@@ -238,7 +237,6 @@ struct DeviceEjector::Operation {
                           .arg(reason(dissenter))
                     : QString());
         }
-        delete operation;
     }
 };
 #endif

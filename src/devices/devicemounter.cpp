@@ -24,12 +24,15 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QStorageInfo>
+#include <QVariantMap>
 
 #include <sys/stat.h>
 #endif
 
 namespace
 {
+using MountRecords = QHash<QString, MountStatus>;
+
 struct MountControl {
     QMutex mutex;
     bool enabled = false;
@@ -86,7 +89,7 @@ bool sameInstance(const StorageTarget &target)
            usbKindleConnectionForDisk(target.device) == target.usb.connectionId;
 }
 
-QVariantMap mountedState(const StorageTarget &target)
+std::optional<MountStatus> mountedState(const StorageTarget &target)
 {
     for (const auto &volume : QStorageInfo::mountedVolumes()) {
         if (!volume.isValid() || !volume.isReady() || volume.isRoot() ||
@@ -97,15 +100,15 @@ QVariantMap mountedState(const StorageTarget &target)
         const QString path = QFileInfo(volume.rootPath()).canonicalFilePath();
         if (path.isEmpty())
             continue;
-        const QString error =
-            volume.isReadOnly()
-                ? DeviceMounter::tr(
-                      "Kindle storage is read-only. Reconnect it and retry before adding files.")
-                : QString();
-        return {{"mountPath", path},
-                {"mountError", error},
-                {"mountMessage",
-                 error.isEmpty() ? DeviceMounter::tr("Kindle storage is available.") : QString()}};
+        MountStatus status;
+        status.path = path;
+        if (volume.isReadOnly()) {
+            status.error = DeviceMounter::tr(
+                "Kindle storage is read-only. Reconnect it and retry before adding files.");
+        } else {
+            status.message = DeviceMounter::tr("Kindle storage is available.");
+        }
+        return status;
     }
     return {};
 }
@@ -124,7 +127,7 @@ class DeviceMountScan final : public QThread
     }
 
   signals:
-    void updated(const QVariantMap &);
+    void updated(const MountRecords &);
 
   private:
     void run() override
@@ -171,31 +174,27 @@ class DeviceMountScan final : public QThread
         m_control->failures.remove(key);
     }
 
-    QVariantMap m_records;
+    MountRecords m_records;
 
-    void publish(const QString &key, const QVariantMap &fields)
+    void publish(const QString &key, const MountStatus &status)
     {
-        auto record = m_records.value(key).toMap();
-        record.insert(fields);
-        m_records.insert(key, record);
+        m_records.insert(key, status);
         emit updated(m_records);
     }
 
     void reportFailure(const QString &key, const QString &error, const QString &detail)
     {
         fail(key, error, detail);
-        publish(key, {{"mountError", error}, {"mountMessage", QString()}, { "mountBusy", false }});
+        publish(key, {{}, {}, error});
     }
 
-    void publishMounted(const QString &key, QVariantMap fields)
+    void publishMounted(const QString &key, const MountStatus &status)
     {
-        const auto error = fields.value("mountError").toString();
-        if (error.isEmpty())
+        if (status.error.isEmpty())
             clearFailure(key);
         else
-            fail(key, error, "Kindle storage is read-only");
-        fields.insert("mountBusy", false);
-        publish(key, fields);
+            fail(key, status.error, "Kindle storage is read-only");
+        publish(key, status);
     }
 
     QList<StorageTarget> storageTargets()
@@ -230,18 +229,10 @@ class DeviceMountScan final : public QThread
             if (!current())
                 return;
             const QString key = instanceKey(target.usb.id, target.usb.connectionId);
-            if (!m_records.contains(key)) {
-                m_records.insert(key,
-                                 QVariantMap{{"mountBusy", false},
-                                             {"mountPath", QString()},
-                                             {"mountMessage", QString()},
-                                             { "mountError",
-                                               QString() }});
-            }
-            const auto mounted = mountedState(target);
-            if (!mounted.isEmpty()) {
+            m_records.tryEmplace(key);
+            if (const auto mounted = mountedState(target)) {
                 mountedKeys.insert(key);
-                publishMounted(key, mounted);
+                publishMounted(key, *mounted);
             } else if (!held(key) && !mountedKeys.contains(key) && canMount(bus, target, key)) {
                 unmounted[key].append(target);
             }
@@ -269,7 +260,7 @@ class DeviceMountScan final : public QThread
     {
         const auto previousError = failure(key);
         if (!previousError.isEmpty()) {
-            publish(key, {{ "mountError", previousError }});
+            publish(key, {{}, {}, previousError});
             return false;
         }
         if (!bus.isConnected()) {
@@ -331,9 +322,8 @@ class DeviceMountScan final : public QThread
         }
         const auto mounts = qdbus_cast<QList<QByteArray>>(fsReply.value().value("MountPoints"));
         if (!mounts.isEmpty()) {
-            const auto mounted = mountedState(target);
-            if (!mounted.isEmpty())
-                publish(key, mounted);
+            if (const auto mounted = mountedState(target))
+                publishMounted(key, *mounted);
             else {
                 const QString error =
                     DeviceMounter::tr("Kindle storage is mounted but unavailable to Oxygen. "
@@ -351,11 +341,7 @@ class DeviceMountScan final : public QThread
                 return;
             m_control->activeMount = key;
         }
-        publish(key,
-                {{"mountBusy", true},
-                 {"mountError", QString()},
-                 { "mountMessage",
-                   DeviceMounter::tr("Opening Kindle storage…") }});
+        publish(key, {{}, DeviceMounter::tr("Opening Kindle storage…"), {}, true});
         DiagnosticLog::instance().record(
             "INFO", "mount", "Opening recognized Kindle storage with UDisks2");
         auto request = QDBusMessage::createMethodCall(
@@ -373,13 +359,12 @@ class DeviceMountScan final : public QThread
         if (!current())
             return;
         if (!sameInstance(target)) {
-            publish(key, {{ "mountBusy", false }});
+            publish(key, {});
             return;
         }
-        const auto mounted = mountedState(target);
-        if (!mounted.isEmpty()) {
-            publishMounted(key, mounted);
-            if (mounted.value("mountError").toString().isEmpty())
+        if (const auto mounted = mountedState(target)) {
+            publishMounted(key, *mounted);
+            if (mounted->error.isEmpty())
                 DiagnosticLog::instance().record("INFO", "mount", "Kindle storage opened");
         } else {
             const QString error = mountError(mountedMessage.errorName());
@@ -396,7 +381,7 @@ class DeviceMountScan final : public QThread
 struct DeviceMounter::Private {
     std::shared_ptr<MountControl> control = std::make_shared<MountControl>();
     bool scanning = false;
-    QVariantMap devices;
+    MountRecords devices;
     QList<UsbKindle> usbDevices;
     bool retryPending = false;
 };
@@ -416,9 +401,12 @@ DeviceMounter::~DeviceMounter()
     // exits after the reply; shutdown never waits on USB or authorization.
 }
 
-QVariantMap DeviceMounter::status(const QString &id, const QString &connection) const
+std::optional<MountStatus> DeviceMounter::status(const QString &id, const QString &connection) const
 {
-    return m_private->devices.value(instanceKey(id, connection)).toMap();
+    const auto found = m_private->devices.constFind(instanceKey(id, connection));
+    if (found == m_private->devices.cend())
+        return std::nullopt;
+    return *found;
 }
 
 void DeviceMounter::setEnabled(bool enabled)
@@ -485,7 +473,7 @@ void DeviceMounter::refresh(bool retryFailed)
         scan,
         &DeviceMountScan::updated,
         this,
-        [this, generation](const QVariantMap &records) {
+        [this, generation](const MountRecords &records) {
             {
                 const QMutexLocker lock(&m_private->control->mutex);
                 if (!m_private->control->enabled || m_private->control->generation != generation) {

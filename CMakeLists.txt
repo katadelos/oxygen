@@ -40,7 +40,7 @@ qt_add_executable(oxygen
     src/operations/payloadtransfer.cpp src/operations/payloadtransfer.h
     src/operations/fillerstorage.cpp src/operations/fillerstorage.h
     src/operations/operationstatus.h
-    src/storage/filesystemaccess.cpp src/storage/filesystemaccess.h src/storage/storageaccess.h
+    src/storage/filesystemaccess.cpp src/storage/filesystemaccess.h src/storage/storageaccess.h src/storage/storagepath.h
     src/app/preferences.cpp src/app/preferences.h
     src/development/commands.cpp
     src/development/simulateddevice.cpp src/development/simulateddevice.h

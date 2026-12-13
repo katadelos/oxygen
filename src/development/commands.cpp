@@ -454,6 +454,47 @@ QJsonObject SimulatorServer::dispatch(const QJsonObject &request)
     return {{"error", "Unknown command"}};
 }
 
+namespace
+{
+QJsonObject storageDetails(const DeviceInfo &device)
+{
+    QJsonObject fields;
+    if (!device.evidence.isEmpty()) {
+        fields["evidence"] = device.evidence;
+    }
+    if (!device.connection.isEmpty()) {
+        fields["modelCode"] = device.modelCode;
+        fields["usbRevision"] = device.usbRevision;
+    }
+    if (!device.modelEvidence.isEmpty()) {
+        fields["modelEvidence"] = device.modelEvidence;
+        fields["storageBytes"] = device.storageBytes;
+    }
+    if (!device.mountPath.isNull()) {
+        fields["mountPath"] = device.mountPath;
+    }
+    if (!device.mtp) {
+        return fields;
+    }
+    const auto &mtp = *device.mtp;
+    fields["writable"] = mtp.capacity.writable;
+    fields["readOnly"] = !mtp.capacity.writable;
+    fields["freeBytes"] = mtp.capacity.available;
+    fields["totalBytes"] = mtp.capacity.total;
+    if (mtp.storageId) {
+        fields["storageId"] = qint64(mtp.storageId);
+    }
+    if (mtp.sessionId) {
+        fields["sessionId"] = qint64(mtp.sessionId);
+        fields["capabilities"] = QJsonObject{{"read", true},
+                                             {"write", mtp.capacity.writable},
+                                             {"browserPreload", false},
+                                             {"filesystem", false}};
+    }
+    return fields;
+}
+} // namespace
+
 QJsonObject SimulatorServer::state() const
 {
     const auto *operation = m_app.operation();
@@ -465,7 +506,7 @@ QJsonObject SimulatorServer::state() const
     filler.insert("progress", progress);
     QJsonArray mounted;
     for (const auto &device : m_app.devices()->devices()) {
-        auto fields = QJsonObject::fromVariantMap(device.metadata);
+        auto fields = storageDetails(device);
         fields["id"] = device.id;
         fields["connectionId"] = device.connection;
         fields["modelId"] = device.model;

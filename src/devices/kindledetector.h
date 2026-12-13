@@ -2,15 +2,16 @@
 #define OXYGEN_KINDLEDETECTOR_H
 
 #include "kindleusb.h"
+#include "storage/mtpstorage.h"
 
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QTimer>
-#include <QVariantMap>
+
+#include <optional>
 
 class QThread;
-struct StorageBinding;
 
 enum class StorageTransport : quint8 {
     None,
@@ -43,7 +44,9 @@ struct DeviceInfo {
     QString mountError, mountMessage;
     QString name, storageKey, statusText;
     bool fixture = false, firmwareFromSettings = false;
-    QVariantMap metadata;
+    QString evidence, modelCode, usbRevision, modelEvidence, mountPath;
+    qint64 storageBytes = 0;
+    std::optional<MtpDetails> mtp;
 
     bool matches(const QString &identity, const QString &pairing) const
     {
@@ -51,6 +54,7 @@ struct DeviceInfo {
     }
 
     bool operator==(const DeviceInfo &other) const;
+
     bool operator!=(const DeviceInfo &other) const { return !(*this == other); }
 
     bool present() const { return !id.isEmpty(); }
@@ -70,7 +74,9 @@ class KindleDetector : public QObject
   public:
     explicit KindleDetector(bool scanMountedVolumes = true, QObject *parent = nullptr);
     ~KindleDetector() override;
+
     const QList<DeviceInfo> &devices() const { return m_devices; }
+
     static DeviceInfo inspectRoot(const QString &root, const QString &name, bool fixture);
 
     void setScanMountedVolumes(bool enabled);

@@ -7,10 +7,13 @@
 
 bool DeviceInfo::storageReady() const
 {
-    return identified() &&
-           (transport == StorageTransport::Mtp ? status == KindleStorageMetadata::readyStatus
-                                               : transport == StorageTransport::Filesystem &&
-                                                     !root.isEmpty() && !volume.isEmpty());
+    if (!identified()) {
+        return false;
+    }
+    if (transport == StorageTransport::Mtp) {
+        return status == KindleStorageMetadata::readyStatus;
+    }
+    return transport == StorageTransport::Filesystem && !root.isEmpty() && !volume.isEmpty();
 }
 
 StorageBinding DeviceInfo::storageBinding() const
@@ -226,28 +229,40 @@ void DeviceSession::applyEnteredMtpFirmware(QList<DeviceInfo> &devices)
     }
 }
 
+void DeviceSession::applyStorageStatus(DeviceInfo &device) const
+{
+    const auto mount = m_mounter.status(device.id, device.connection);
+    if (mount) {
+        device.mounting = mount->busy;
+        device.mountMessage = mount->message;
+        device.mountError = mount->error;
+        device.mountPath = mount->path;
+    }
+    if (!device.root.isEmpty()) {
+        return;
+    }
+    const auto mtp = m_mtp.status(device.id, device.connection);
+    if (!mtp) {
+        return;
+    }
+    device.transport = StorageTransport::Mtp;
+    device.firmware = mtp->firmware;
+    device.session = mtp->session;
+    device.storageKey = mtp->storageKey;
+    device.status = mtp->code();
+    device.statusText = mtp->message;
+    device.mtp = mtp->details;
+    if (!mount && mtp->state == MtpStatus::Unavailable) {
+        device.mountError = mtp->message;
+    }
+}
+
 void DeviceSession::update()
 {
     auto devices = m_fixtureDevices ? *m_fixtureDevices : m_detector.devices();
     if (m_physical) {
         for (auto &device : devices) {
-            QVariantMap status;
-            if (device.root.isEmpty()) {
-                status = m_mtp.status(device.id, device.connection);
-            }
-            if (!status.isEmpty()) {
-                device.transport = StorageTransport::Mtp;
-                device.firmware = status.take("firmware").toString();
-                device.session = status.take("oxygenSession").toString();
-                device.storageKey = status.take("storageKey").toString();
-                device.status = status.take("status").toString();
-                device.statusText = status.take("statusText").toString();
-            }
-            status.insert(m_mounter.status(device.id, device.connection));
-            device.mounting = status.take("mountBusy").toBool();
-            device.mountMessage = status.take("mountMessage").toString();
-            device.mountError = status.take("mountError").toString();
-            device.metadata.insert(status);
+            applyStorageStatus(device);
         }
     }
     applyConfirmedFirmware(devices);
@@ -348,20 +363,20 @@ bool DeviceSession::mtpFirmwareEntryAllowed() const
            UnlockCatalog::supportsModel(m_current.model);
 }
 
-QString DeviceSession::mtpFirmwareError(const QString &version) const
+QString DeviceSession::confirmMtpFirmware(const QString &version)
 {
-    return UnlockCatalog::mtpFirmwareError(m_current.model, version.trimmed());
-}
-
-bool DeviceSession::confirmMtpFirmware(const QString &version)
-{
+    if (!mtpFirmwareEntryAllowed()) {
+        return MtpStorage::tr(
+            "The selected MTP storage session changed. Refresh the device and retry.");
+    }
     const auto cleaned = version.trimmed();
-    if (!mtpFirmwareEntryAllowed() || !mtpFirmwareError(cleaned).isEmpty()) {
-        return false;
+    const auto error = UnlockCatalog::mtpFirmwareError(m_current.model, cleaned);
+    if (!error.isEmpty()) {
+        return error;
     }
     m_enteredMtpFirmware.insert(m_current.id, {m_current.connection, m_current.model, cleaned});
     update();
-    return true;
+    return {};
 }
 
 bool DeviceSession::pairedStorage(const QString &session, const QString &identity) const

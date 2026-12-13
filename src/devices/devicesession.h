@@ -37,7 +37,9 @@ class DeviceSession : public QObject
     const DeviceInfo &current() const { return m_current; }
 
     const QList<DeviceInfo> &devices() const { return m_devices; }
+
     int count() const { return m_devices.size(); }
+
     const DeviceInfo *observed() const;
 
     QString selectedId() const { return m_selected; }
@@ -48,8 +50,7 @@ class DeviceSession : public QObject
     bool firmwareEntryAllowed() const;
     void confirmFirmware(const QString &version);
     bool mtpFirmwareEntryAllowed() const;
-    Q_INVOKABLE QString mtpFirmwareError(const QString &version) const;
-    Q_INVOKABLE bool confirmMtpFirmware(const QString &version);
+    Q_INVOKABLE QString confirmMtpFirmware(const QString &version);
     bool pairedStorage(const QString &session, const QString &identity) const;
     bool holdMount(const DeviceInfo &expected);
 
@@ -66,6 +67,7 @@ class DeviceSession : public QObject
     bool applySelection(const DeviceInfo &device);
     void updateSelection();
     void setCurrent(const DeviceInfo &device);
+    void applyStorageStatus(DeviceInfo &device) const;
     void applyConfirmedFirmware(QList<DeviceInfo> &devices);
     void applyEnteredMtpFirmware(QList<DeviceInfo> &devices);
     KindleDetector m_detector;
@@ -74,12 +76,15 @@ class DeviceSession : public QObject
     QTimer m_updateTimer;
     QList<DeviceInfo> m_devices;
     DeviceInfo m_current;
+
     struct {
         QString id, model, version;
     } m_confirmedFirmware;
+
     struct MtpFirmwareEntry {
         QString connection, model, version;
     };
+
     QHash<QString, MtpFirmwareEntry> m_enteredMtpFirmware;
     QString m_selected, m_boundIdentity, m_boundSession;
     StorageTransport m_transport = StorageTransport::None;
