@@ -1569,6 +1569,10 @@
         <translation>Le stockage n’a pas actualisé l’espace libre indiqué. La création a été arrêtée.</translation>
     </message>
     <message>
+        <source>Oxygen’s filler files and downloaded updates have been removed.</source>
+        <translation>Les fichiers de remplissage d’Oxygen et les mises à jour téléchargées ont été supprimés.</translation>
+    </message>
+    <message>
         <source>Storage is ready.</source>
         <translation>Le stockage est prêt.</translation>
     </message>
@@ -2290,20 +2294,8 @@
         <translation>Impossible d’ouvrir un fichier du paquet local pour le transférer.</translation>
     </message>
     <message>
-        <source>A protected bundle file exceeds its size limit.</source>
-        <translation>Un fichier protégé du paquet dépasse sa taille maximale.</translation>
-    </message>
-    <message>
-        <source>An existing %1 must be moved aside before setup.</source>
-        <translation>Le fichier %1 existant doit être déplacé avant l’installation.</translation>
-    </message>
-    <message>
         <source>Copying %1…</source>
         <translation>Copie de %1…</translation>
-    </message>
-    <message>
-        <source>Could not prepare the Supernet public keys.</source>
-        <translation>Impossible de préparer les clés publiques de Supernet.</translation>
     </message>
     <message>
         <source>The download URL is not a valid HTTPS address.</source>
@@ -2966,10 +2958,6 @@
     <message>
         <source>Your apps are in the Kindle library. Open Oxygen there whenever you want to connect to this computer and install more.</source>
         <translation>Vos applications sont dans la bibliothèque du Kindle. Ouvrez-y Oxygen pour vous connecter à cet ordinateur et en installer d’autres.</translation>
-    </message>
-    <message>
-        <source>Connected Kindle</source>
-        <translation>Kindle connecté</translation>
     </message>
     <message>
         <source>Reconnect the selected Kindle</source>

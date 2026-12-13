@@ -1569,6 +1569,10 @@
         <translation>Der Speicher hat die Angabe zum freien Platz nicht aktualisiert. Die Erstellung wurde gestoppt.</translation>
     </message>
     <message>
+        <source>Oxygen’s filler files and downloaded updates have been removed.</source>
+        <translation>Die Fülldateien von Oxygen und die heruntergeladenen Updates wurden entfernt.</translation>
+    </message>
+    <message>
         <source>Storage is ready.</source>
         <translation>Speicher ist bereit.</translation>
     </message>
@@ -2290,20 +2294,8 @@
         <translation>Eine lokale Paketdatei konnte nicht zur Übertragung geöffnet werden.</translation>
     </message>
     <message>
-        <source>A protected bundle file exceeds its size limit.</source>
-        <translation>Eine geschützte Paketdatei überschreitet ihre Größenbegrenzung.</translation>
-    </message>
-    <message>
-        <source>An existing %1 must be moved aside before setup.</source>
-        <translation>Die vorhandene Datei %1 muss vor der Einrichtung an einen anderen Ort verschoben werden.</translation>
-    </message>
-    <message>
         <source>Copying %1…</source>
         <translation>%1 wird kopiert…</translation>
-    </message>
-    <message>
-        <source>Could not prepare the Supernet public keys.</source>
-        <translation>Die öffentlichen Supernet-Schlüssel konnten nicht vorbereitet werden.</translation>
     </message>
     <message>
         <source>The download URL is not a valid HTTPS address.</source>
@@ -2966,10 +2958,6 @@
     <message>
         <source>Your apps are in the Kindle library. Open Oxygen there whenever you want to connect to this computer and install more.</source>
         <translation>Deine Apps findest du in der Kindle-Bibliothek. Öffne dort Oxygen, wenn du dich mit diesem Computer verbinden und weitere Apps installieren möchtest.</translation>
-    </message>
-    <message>
-        <source>Connected Kindle</source>
-        <translation>Verbundener Kindle</translation>
     </message>
     <message>
         <source>Reconnect the selected Kindle</source>

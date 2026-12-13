@@ -1569,6 +1569,10 @@
         <translation>El almacenamiento no actualizó su informe de espacio libre. Se detuvo la creación.</translation>
     </message>
     <message>
+        <source>Oxygen’s filler files and downloaded updates have been removed.</source>
+        <translation>Se han eliminado los archivos de relleno de Oxygen y las actualizaciones descargadas.</translation>
+    </message>
+    <message>
         <source>Storage is ready.</source>
         <translation>El almacenamiento está listo.</translation>
     </message>
@@ -2290,20 +2294,8 @@
         <translation>No se pudo abrir un archivo del paquete local para transferirlo.</translation>
     </message>
     <message>
-        <source>A protected bundle file exceeds its size limit.</source>
-        <translation>Un archivo protegido del paquete supera su límite de tamaño.</translation>
-    </message>
-    <message>
-        <source>An existing %1 must be moved aside before setup.</source>
-        <translation>Debes mover el archivo %1 existente a otra ubicación antes de la instalación.</translation>
-    </message>
-    <message>
         <source>Copying %1…</source>
         <translation>Copiando %1…</translation>
-    </message>
-    <message>
-        <source>Could not prepare the Supernet public keys.</source>
-        <translation>No se pudieron preparar las claves públicas de Supernet.</translation>
     </message>
     <message>
         <source>The download URL is not a valid HTTPS address.</source>
@@ -2966,10 +2958,6 @@
     <message>
         <source>Your apps are in the Kindle library. Open Oxygen there whenever you want to connect to this computer and install more.</source>
         <translation>Tus aplicaciones están en la biblioteca del Kindle. Abre Oxygen allí cuando quieras conectarte a este ordenador e instalar más.</translation>
-    </message>
-    <message>
-        <source>Connected Kindle</source>
-        <translation>Kindle conectado</translation>
     </message>
     <message>
         <source>Reconnect the selected Kindle</source>
