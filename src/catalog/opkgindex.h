@@ -24,10 +24,11 @@ struct Package {
     bool validDownload() const;
 };
 
-inline constexpr qsizetype sizeLimit = 16 * 1024 * 1024;
+inline constexpr char defaultFeedUrl[] = "https://katadelos.github.io/eink-opkg-beta/";
+inline constexpr qsizetype sizeLimit = 16LL * 1024 * 1024;
 
 bool validPackageName(const QString &name);
-QUrl feedRoot(const QUrl &source);
+QUrl feedRoot(const QString &address);
 // An "all" package belongs to the platform index which actually lists it.
 QList<Package> parse(const QByteArray &data,
                      const QString &platform,

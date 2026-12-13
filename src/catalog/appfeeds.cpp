@@ -55,8 +55,8 @@ struct LoadedIndex {
     QString error;
 };
 
-LoadedIndex parseAndSave(const QString &directory, const QString &platform, QByteArray bytes,
-                         QByteArray etag)
+LoadedIndex
+parseAndSave(const QString &directory, const QString &platform, QByteArray bytes, QByteArray etag)
 {
     LoadedIndex result;
     result.index.packages = OpkgIndex::parse(bytes, platform, result.error);
@@ -78,10 +78,8 @@ LoadedIndex parseAndSave(const QString &directory, const QString &platform, QByt
 } // namespace
 
 AppFeeds::AppFeeds(QObject *parent)
-    : QObject(parent),
-      m_root(OpkgIndex::feedRoot(QUrl(
-          qEnvironmentVariable("OXYGEN_FEED_URL", "https://katadelos.github.io/eink-opkg-beta/"),
-          QUrl::StrictMode))),
+    : QObject(parent), m_root(OpkgIndex::feedRoot(
+                           qEnvironmentVariable("OXYGEN_FEED_URL", OpkgIndex::defaultFeedUrl))),
       m_cacheDirectory(m_root.isEmpty() ? QString{} : cacheDirectory(m_root))
 {
 }

@@ -2,16 +2,16 @@
 
 #include "agentclient.h"
 #include "appcatalog.h"
-#include "goldconfiguration.h"
-#include "storage/storageaccess.h"
 #include "devices/kindleusb.h"
+#include "goldconfiguration.h"
 #include "goldfiles.h"
+#include "storage/storageaccess.h"
+#include "storage/storagepath.h"
 
 #include <QDirIterator>
 #include <QFile>
 #include <QJsonArray>
 #include <QSet>
-
 
 namespace
 {
@@ -97,7 +97,7 @@ class BundleBuilder
         validatePayloadFiles(requiredFiles);
         for (const auto &file : requiredFiles) {
             const QFileInfo info(m_config.sharedDirectory + '/' + file);
-            if (!GoldFiles::relativePath(file) || !info.isFile() || info.isSymLink() ||
+            if (!StoragePath::isRelative(file) || !info.isFile() || info.isSymLink() ||
                 !info.isReadable() || info.size() <= 0 ||
                 !info.canonicalFilePath().startsWith(m_config.sharedDirectory + '/')) {
                 throw StorageFailure{
@@ -116,7 +116,7 @@ class BundleBuilder
         for (const auto &file : payloadFiles) {
             const auto destination = file.toObject().value("destination").toString();
             const auto mode = file.toObject().value("mode").toDouble();
-            if (!GoldFiles::relativePath(destination) ||
+            if (!StoragePath::isRelative(destination) ||
                 (!destination.startsWith("bin/") && !destination.startsWith("lib/") &&
                  !destination.startsWith("share/")) ||
                 (mode != 0644 && mode != 0755) || payloadDestinations.contains(destination)) {
@@ -145,7 +145,7 @@ class BundleBuilder
                 continue;
             }
             const QString destination = prefix + relative;
-            if (!GoldFiles::relativePath(destination) || m_destinations.contains(destination) ||
+            if (!StoragePath::isRelative(destination) || m_destinations.contains(destination) ||
                 (!info.isDir() && m_directories.contains(destination))) {
                 throw StorageFailure{
                     AgentClient::tr("The offline inputs have a conflicting destination: %1")

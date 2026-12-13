@@ -1,17 +1,18 @@
 #include "goldconfiguration.h"
 
 #include "agentclient.h"
+#include "catalog/opkgindex.h"
 #include "goldfiles.h"
 #include "storage/storageaccess.h"
+#include "storage/storagepath.h"
 
 #include <QJsonArray>
-#include <QUrl>
 
 namespace
 {
 QString bundleDirectory(const QString &root, const QString &relative)
 {
-    if (root.isEmpty() || !GoldFiles::relativePath(relative)) {
+    if (root.isEmpty() || !StoragePath::isRelative(relative)) {
         throw StorageFailure{AgentClient::tr("Invalid shared bundle directory.")};
     }
     QString path = root;
@@ -46,10 +47,7 @@ GoldConfiguration GoldConfiguration::load(const BundleDownload::Result &bundle)
     config.manifest = GoldFiles::readObject(path);
     const auto opkg = config.manifest.value("opkg").toObject();
     config.upstream = opkg.value("upstreamUrl").toString();
-    const QUrl url(config.upstream, QUrl::StrictMode);
-    if ((url.scheme() != "http" && url.scheme() != "https") || url.host().isEmpty() ||
-        !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment() ||
-        !config.upstream.endsWith('/')) {
+    if (OpkgIndex::feedRoot(config.upstream).isEmpty() || !config.upstream.endsWith('/')) {
         throw StorageFailure{AgentClient::tr("Invalid package feed URL.")};
     }
     for (const auto &value : opkg.value("downloads").toArray()) {

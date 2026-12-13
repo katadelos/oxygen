@@ -2,6 +2,7 @@
 
 #include "appcatalog.h"
 #include "downloadreply.h"
+#include "storage/storagepath.h"
 // Adapted from K2 conventions; see assets/notices/k2/LICENSE and UPSTREAM.md.
 
 #include <QCryptographicHash>
@@ -40,9 +41,7 @@ struct Inspection {
 bool safeEntry(archive_entry *entry, const QString &name)
 {
     const auto type = archive_entry_filetype(entry);
-    return !name.isEmpty() && name != "." && name != ".." && !name.startsWith("../") &&
-           !name.contains('\\') && !name.contains(QChar::Null) && !QDir::isAbsolutePath(name) &&
-           QDir::cleanPath(name) == name && (type == AE_IFREG || type == AE_IFDIR) &&
+    return StoragePath::isRelative(name) && (type == AE_IFREG || type == AE_IFDIR) &&
            (name != "koreader" || type == AE_IFDIR) && !archive_entry_symlink(entry) &&
            !archive_entry_hardlink(entry) && !(archive_entry_perm(entry) & 07000) &&
            !archive_entry_is_encrypted(entry) && archive_entry_size(entry) >= 0 &&

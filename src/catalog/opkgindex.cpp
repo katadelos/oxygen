@@ -202,8 +202,9 @@ bool OpkgIndex::Package::validDownload() const
            digestPattern.match(digest).hasMatch();
 }
 
-QUrl OpkgIndex::feedRoot(const QUrl &source)
+QUrl OpkgIndex::feedRoot(const QString &address)
 {
+    const QUrl source(address, QUrl::StrictMode);
     if (!source.isValid() || (source.scheme() != "https" && source.scheme() != "http") ||
         source.host().isEmpty() || !source.userInfo().isEmpty() || source.hasQuery() ||
         source.hasFragment()) {
@@ -328,11 +329,11 @@ void OpkgIndex::fetch(QNetworkAccessManager &network,
                      QString error;
                      const auto status =
                          reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                     const bool success = status == 200 || (conditional && status == 304);
                      if (bytes.size() > sizeLimit) {
                          error = QCoreApplication::translate(
                              "OpkgIndex", "The package index exceeded its size limit.");
-                     } else if (reply->error() != QNetworkReply::NoError ||
-                                (status != 200 && !(conditional && status == 304))) {
+                     } else if (reply->error() != QNetworkReply::NoError || !success) {
                          error = QCoreApplication::translate(
                                      "OpkgIndex", "Could not download the package index: %1")
                                      .arg(reply->errorString());

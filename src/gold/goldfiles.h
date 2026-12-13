@@ -1,8 +1,10 @@
 #ifndef OXYGEN_GOLDFILES_H
 #define OXYGEN_GOLDFILES_H
 
-#include <QDir>
+#include "agentstatus.h"
+
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -27,11 +29,32 @@ inline bool validSession(const QString &session)
     return pattern.match(session).hasMatch();
 }
 
-inline bool relativePath(const QString &path)
+inline QString recordSession(const QJsonObject &record)
 {
-    return !path.isEmpty() && !path.contains(QChar::Null) && !path.contains('\\') &&
-           !QDir::isAbsolutePath(path) && QDir::cleanPath(path) == path && path != "." &&
-           path != ".." && !path.startsWith("../");
+    const auto session = record.value("session").toString();
+    return record.value("schema").toInt() == 1 && validSession(session) ? session : QString{};
+}
+
+inline QByteArray pairingRecord(const QString &session, const QByteArray &key)
+{
+    const QJsonObject record{
+        {"schema", 1}, {"session", session}, {"publicKey", QString::fromUtf8(key)}};
+    return QJsonDocument(record).toJson();
+}
+
+inline QByteArray desktopRecord(const AgentStatus &agent, const QString &upstream)
+{
+    const QJsonObject record{{"schema", 1},
+                             {"session", agent.session},
+                             {"deviceIdentity", agent.deviceIdentity},
+                             {"method", agent.method},
+                             {"model", agent.model},
+                             {"firmware", agent.firmware},
+                             {"platform", agent.platform},
+                             {"upstreamUrl", upstream},
+                             {"setupComplete", agent.setupComplete},
+                             {"requestedApps", QJsonArray::fromStringList(agent.requestedApps)}};
+    return QJsonDocument(record).toJson();
 }
 
 inline QJsonObject readObject(const QString &path)

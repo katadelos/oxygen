@@ -1,6 +1,7 @@
 #include "simulateddevice.h"
 
 #include "catalog/appcatalog.h"
+#include "catalog/opkgindex.h"
 #include "gold/agentclient.h"
 #include "gold/goldfiles.h"
 #include "operations/fillerstorage.h"
@@ -212,22 +213,10 @@ AgentTransport::Result SimulatedDevice::runSdk(const QStringList &args,
 void SimulatedDevice::savePairing()
 {
     const QDir directory(QDir(m_dataRoot).filePath("setup/" + m_agent.session));
-    const QJsonObject desktop{{"schema", 1},
-                              {"session", m_agent.session},
-                              {"deviceIdentity", m_agent.deviceIdentity},
-                              {"method", m_agent.method},
-                              {"model", m_agent.model},
-                              {"firmware", m_agent.firmware},
-                              {"platform", m_agent.platform},
-                              {"upstreamUrl", "https://katadelos.github.io/eink-opkg-beta/"},
-                              {"setupComplete", m_agent.setupComplete},
-                              {"requestedApps", QJsonArray::fromStringList(m_agent.requestedApps)}};
-    writeFile(directory.filePath(GoldFiles::DesktopRecord), QJsonDocument(desktop).toJson());
-    writeFile(
-        directory.filePath(GoldFiles::PairingRecord),
-        QJsonDocument(
-            QJsonObject{{"schema", 1}, {"session", m_agent.session}, {"publicKey", publicKey}})
-            .toJson());
+    writeFile(directory.filePath(GoldFiles::DesktopRecord),
+              GoldFiles::desktopRecord(m_agent, OpkgIndex::defaultFeedUrl));
+    writeFile(directory.filePath(GoldFiles::PairingRecord),
+              GoldFiles::pairingRecord(m_agent.session, publicKey));
     writeFile(directory.filePath(GoldFiles::PrivateKey), privateKey);
     writeFile(directory.filePath(GoldFiles::PublicKey), QByteArray(publicKey) + '\n');
     writeFile(directory.filePath(GoldFiles::KnownHosts),

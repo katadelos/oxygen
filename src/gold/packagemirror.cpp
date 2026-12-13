@@ -199,7 +199,7 @@ void PackageMirror::stop()
 void PackageMirror::prepare(const QString &platform, const QString &upstreamUrl, Prepared done)
 {
     stop();
-    const auto root = OpkgIndex::feedRoot(QUrl(upstreamUrl, QUrl::StrictMode));
+    const auto root = OpkgIndex::feedRoot(upstreamUrl);
     if (root.isEmpty()) {
         m_catalogue.reset();
         done({},

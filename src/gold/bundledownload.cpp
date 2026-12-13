@@ -4,6 +4,7 @@
 #include "bundlecatalog.h"
 #include "goldfiles.h"
 #include "storage/storageaccess.h"
+#include "storage/storagepath.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -48,7 +49,7 @@ ArchiveSpec archiveSpec(const QJsonObject &catalog, const QString &directory)
     const auto metadata = catalog.value("archives").toObject().value(directory).toObject();
     const auto digest = metadata.value("sha256").toString();
     const auto size = metadata.value("size").toInteger();
-    if (!GoldFiles::relativePath(directory) || !pathPattern.match(directory).hasMatch() ||
+    if (!StoragePath::isRelative(directory) || !pathPattern.match(directory).hasMatch() ||
         !digestPattern.match(digest).hasMatch() || size <= 0 || size > archiveLimit) {
         fail("The bundle catalog has invalid archive metadata for " + directory + '.');
     }
@@ -105,7 +106,7 @@ void extractEntry(archive *reader,
     if (isDirectory && name.endsWith('/')) {
         name.chop(1);
     }
-    if (!GoldFiles::relativePath(name) || paths.contains(name) ||
+    if (!StoragePath::isRelative(name) || paths.contains(name) ||
         (!isDirectory && archive_entry_filetype(entry) != AE_IFREG)) {
         fail("The bundle ZIP contains an unsafe or duplicate path.");
     }
@@ -194,8 +195,7 @@ QString BundleDownload::urlError(const QString &address)
     const QHostAddress host(url.host());
     const bool local = url.scheme() == "http" &&
                        (url.host() == "localhost" || host.isLoopback() ||
-                        (host.isInSubnet(QHostAddress("192.168.1.0"), 24) &&
-                         url.port(80) == 80 &&
+                        (host.isInSubnet(QHostAddress("192.168.1.0"), 24) && url.port(80) == 80 &&
                          (url.path() == "/oxygen-bundles" || url.path() == "/oxygen-bundles/")));
     if (!url.isValid() || (url.scheme() != "https" && !local) || url.host().isEmpty() ||
         !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment()) {

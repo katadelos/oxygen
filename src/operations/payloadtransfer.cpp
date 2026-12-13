@@ -1,32 +1,15 @@
 #include "payloadtransfer.h"
 
-#include "gold/goldfiles.h"
+#include "storage/storagepath.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
-#include <QTemporaryFile>
 
 namespace
 {
 constexpr qint64 protectedLimit = 64LL * 1024;
-
-QString translated(const char *message)
-{
-    return QCoreApplication::translate("PayloadTransfer", message);
-}
-
-[[noreturn]] void fail(const char *message)
-{
-    throw StorageFailure{translated(message)};
-}
-
-void requirePath(const QString &path)
-{
-    if (!GoldFiles::relativePath(path)) {
-        fail("The release contains an unsafe file path.");
-    }
-}
 
 void report(StorageJobContext &context, qint64 completed, qint64 total, const QString &message)
 {
@@ -38,37 +21,43 @@ void report(StorageJobContext &context, qint64 completed, qint64 total, const QS
 
 void writeFile(StorageAccess &storage,
                StorageJobContext &context,
-               QFile &source,
+               QIODevice &source,
                const QString &destination,
                bool allowEmpty)
 {
     context.check();
-    requirePath(destination);
-    if (!source.seek(0) || (source.size() == 0 && !allowEmpty)) {
-        fail("The prepared file is empty or unreadable.");
+    const auto size = source.size();
+    if (!source.seek(0) || (size == 0 && !allowEmpty)) {
+        throw StorageFailure{QCoreApplication::translate(
+            "PayloadTransfer", "The prepared file is empty or unreadable.")};
     }
     const auto parent = QFileInfo(destination).path();
     if (parent != ".") {
         storage.mkdir(parent);
     }
     storage.write(
-        destination,
-        source,
-        source.size(),
-        StorageAccess::ReplaceMode::ReplaceFile,
-        [&](qint64 completed) {
-            report(context, completed, source.size(), translated("Copying %1…").arg(destination));
+        destination, source, size, StorageAccess::ReplaceMode::ReplaceFile, [&](qint64 completed) {
+            report(context,
+                   completed,
+                   size,
+                   QCoreApplication::translate("PayloadTransfer", "Copying %1…").arg(destination));
         });
 }
 
-void validateLocal(const StagedFile &file)
+void validateFile(const StagedFile &file)
 {
+    if (!StoragePath::isRelative(file.destination)) {
+        throw StorageFailure{QCoreApplication::translate(
+            "PayloadTransfer", "The release contains an unsafe file path.")};
+    }
     const QFileInfo root(file.localRoot);
     const QFileInfo source(file.source);
     const auto canonicalRoot = root.canonicalFilePath();
     if (!root.isDir() || root.isSymLink() || canonicalRoot.isEmpty() || !source.isFile() ||
         source.isSymLink() || !source.canonicalFilePath().startsWith(canonicalRoot + '/')) {
-        fail("The local bundle file is missing or outside its bundle directory.");
+        throw StorageFailure{QCoreApplication::translate(
+            "PayloadTransfer",
+            "The local bundle file is missing or outside its bundle directory.")};
     }
 }
 
@@ -88,10 +77,8 @@ void appendLine(StorageAccess &storage,
         }
         contents += line + '\n';
     }
-    QTemporaryFile merged;
-    if (!merged.open() || merged.write(contents) != contents.size()) {
-        fail("Could not prepare the Supernet public keys.");
-    }
+    QBuffer merged(&contents);
+    merged.open(QIODevice::ReadOnly);
     writeFile(storage, context, merged, destination, false);
 }
 
@@ -107,10 +94,11 @@ void PayloadTransfer::stageFiles(StorageAccess &storage,
     }
     for (const auto &file : payload.files) {
         context.check();
-        validateLocal(file);
+        validateFile(file);
         QFile source(file.source);
         if (!source.open(QIODevice::ReadOnly)) {
-            fail("A local bundle file could not be opened for transfer.");
+            throw StorageFailure{QCoreApplication::translate(
+                "PayloadTransfer", "A local bundle file could not be opened for transfer.")};
         }
         if (file.appendLines) {
             appendLine(storage, context, source, file.destination);
