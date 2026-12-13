@@ -40,6 +40,31 @@ echo nearby
 hashes scanList || echo unavailable
 )SH";
 
+QVariantList networkRows(const QMap<QString, QVariantMap> &networks, const QString &current)
+{
+    QVariantList result;
+    for (const auto &entry : networks) {
+        const QString ssid = entry.value("essid").toString();
+        QString method = entry.value("smethod").toString().toLower();
+        if (entry.value("secured") == "no")
+            method = "open";
+        else if (method.isEmpty())
+            method = "wpa2";
+        const bool connected = current == ssid;
+        const QVariantMap row{{"ssid", ssid},
+                              {"security", method},
+                              {"connected", connected},
+                              {"supported",
+                               entry.value("supported") != "no" &&
+                                   (method == "open" || method == "wpa" || method == "wpa2")}};
+        if (connected)
+            result.prepend(row);
+        else
+            result.append(row);
+    }
+    return result;
+}
+
 QVariantMap snapshot(const QByteArray &data)
 {
     QMap<QString, QVariantMap> saved, nearby;
@@ -73,30 +98,9 @@ QVariantMap snapshot(const QByteArray &data)
         }
     }
     finish();
-    auto rows = [&current](const QMap<QString, QVariantMap> &networks) {
-        QVariantList result;
-        for (const auto &entry : networks) {
-            const QString ssid = entry.value("essid").toString();
-            QString method = entry.value("smethod").toString().toLower();
-            if (entry.value("secured") == "no")
-                method = "open";
-            else if (method.isEmpty())
-                method = "wpa2";
-            const bool connected = current == ssid;
-            const QVariantMap row{{"ssid", ssid},
-                                  {"security", method},
-                                  {"connected", connected},
-                                  {"supported",
-                                   entry.value("supported") != "no" &&
-                                       (method == "open" || method == "wpa" || method == "wpa2")}};
-            if (connected)
-                result.prepend(row);
-            else
-                result.append(row);
-        }
-        return result;
-    };
-    return {{"saved", rows(saved)}, {"nearby", rows(nearby)}, {"scanState", scanState}};
+    return {{"saved", networkRows(saved, current)},
+            {"nearby", networkRows(nearby, current)},
+            {"scanState", scanState}};
 }
 
 } // namespace

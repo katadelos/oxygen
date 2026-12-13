@@ -2,50 +2,58 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Oxygen as App
 
-App.SurfacePage {
+SurfacePage {
     id: page
     title: qsTranslate("DevicePage", "Wi-Fi networks")
     maxContentWidth: Theme.workspaceWidth
-    readonly property string peer: oxygen.wifiPeer
-    readonly property bool available: !!peer && oxygen.jobs.agent.session === peer
-        && oxygen.jobs.agent.verified && oxygen.jobs.agent.connected
+    readonly property string peer: oxygen.jobs.agent.verified && oxygen.jobs.agent.connected
+        && oxygen.jobs.agent.session === oxygen.wifiPeer ? oxygen.wifiPeer : ""
+    readonly property bool available: !!peer
     property var networks: null
     property string error: ""
     property string notice: ""
-    property bool loading: false
-    property bool adding: false
-    property bool waiting: false
-    property bool ready: false
+    enum Phase { Initializing, Idle, Waiting, Reading, Adding }
+    property int phase: WifiPage.Initializing
+    readonly property bool adding: phase === WifiPage.Adding
 
     function refresh() {
-        if (!available || !ready || loading) return;
-        if (oxygen.jobs.busy) { waiting = true; return; }
-        waiting = false;
-        loading = true;
+        if (!peer || phase !== WifiPage.Idle) return;
+        if (oxygen.jobs.busy) {
+            phase = WifiPage.Waiting;
+            return;
+        }
+        phase = WifiPage.Reading;
         error = "";
+        notice = "";
         oxygen.jobs.readWifi(peer);
     }
-    Component.onCompleted: { ready = true; refresh(); }
-    onAvailableChanged: {
-        if (available) refresh();
-        else {
-            form.close();
-            networks = null; error = ""; notice = ""; loading = false; adding = false; waiting = false;
-        }
+    Component.onCompleted: { phase = WifiPage.Idle; refresh(); }
+    onPeerChanged: {
+        if (phase === WifiPage.Initializing) return;
+        form.close();
+        networks = null;
+        error = "";
+        notice = "";
+        phase = WifiPage.Idle;
+        refresh();
     }
     Connections {
         target: oxygen.jobs
-        function onBusyChanged() { if (page.waiting && !oxygen.jobs.busy) page.refresh(); }
+        function onBusyChanged() {
+            if (page.phase !== WifiPage.Waiting || oxygen.jobs.busy) return;
+            page.phase = WifiPage.Idle;
+            page.refresh();
+        }
         function onWifiRead(peer, networks, error) {
-            if (!page.available || peer !== page.peer) return;
-            page.loading = false; page.error = error;
+            if (page.phase !== WifiPage.Reading || peer !== page.peer) return;
+            page.phase = WifiPage.Idle;
+            page.error = error;
             if (!error) page.networks = networks;
         }
         function onWifiAdded(peer, ssid, networks, error) {
-            if (!page.available || peer !== page.peer) return;
-            page.adding = false;
+            if (page.phase !== WifiPage.Adding || peer !== page.peer) return;
+            page.phase = WifiPage.Idle;
             if (error) { form.feedback = error; return; }
             form.close();
             if (networks.saved) page.networks = networks;
@@ -57,7 +65,7 @@ App.SurfacePage {
     headerAction: available ? addAction : null
     Component {
         id: addAction
-        App.ActionButton {
+        ActionButton {
             objectName: "addWifiButton"
             text: qsTr("Add network")
             enabled: !page.adding && !oxygen.jobs.busy
@@ -67,14 +75,14 @@ App.SurfacePage {
 
     Text {
         Layout.fillWidth: true
-        visible: !page.available || !!page.error || !!page.notice || (!page.networks && page.loading)
+        visible: !page.available || !!page.error || !!page.notice || (!page.networks && page.phase === WifiPage.Reading)
         text: !page.available ? qsTranslate("DevicePage", "Connect this Kindle over SSH to manage its networks.")
             : page.error || page.notice || qsTr("Reading Wi-Fi networks…")
         textFormat: Text.PlainText; wrapMode: Text.Wrap
         font.family: Theme.body; font.pixelSize: Theme.bodySize
         color: page.error ? Theme.error : Theme.secondary
     }
-    App.ActionButton {
+    ActionButton {
         visible: page.available && !!page.error && !page.networks
         Layout.alignment: Qt.AlignLeft
         text: qsTr("Try again"); enabled: !oxygen.jobs.busy
@@ -109,10 +117,10 @@ App.SurfacePage {
                 font.pixelSize: Theme.sectionSize; font.weight: Font.DemiBold; color: Theme.ink
                 Accessible.role: Accessible.Heading
             }
-            App.ActionButton {
+            ActionButton {
                 visible: group.nearby; quiet: true
-                text: page.loading ? qsTr("Scanning…") : qsTr("Refresh")
-                enabled: !oxygen.jobs.busy; onClicked: { page.notice = ""; page.refresh(); }
+                text: page.phase === WifiPage.Reading ? qsTr("Scanning…") : qsTr("Refresh")
+                enabled: !oxygen.jobs.busy; onClicked: page.refresh()
             }
         }
         Pane {
@@ -146,13 +154,15 @@ App.SurfacePage {
                                 font.family: Theme.body; font.pixelSize: Theme.bodySize; color: Theme.ink
                             }
                             Text {
-                                text: row.modelData.connected ? qsTr("Connected")
-                                    : !row.modelData.supported ? qsTr("Unsupported security")
-                                    : row.modelData.security === "open" ? qsTr("Open") : qsTr("Secured")
+                                text: {
+                                    if (row.modelData.connected) return qsTr("Connected");
+                                    if (!row.modelData.supported) return qsTr("Unsupported security");
+                                    return row.modelData.security === "open" ? qsTr("Open") : qsTr("Secured");
+                                }
                                 font.family: Theme.body; font.pixelSize: Theme.captionSize
                                 color: row.modelData.connected ? Theme.success : Theme.secondary
                             }
-                            App.ActionButton {
+                            ActionButton {
                                 visible: group.nearby && row.modelData.supported
                                 text: qsTr("Add"); quiet: true; enabled: !oxygen.jobs.busy
                                 Accessible.name: qsTr("Add %1").arg(row.modelData.ssid)
@@ -181,12 +191,13 @@ App.SurfacePage {
         }
         readonly property var methods: [{label: "WPA2 Personal", value: "wpa2"}, {label: "WPA Personal", value: "wpa"}, {label: qsTr("Open"), value: "open"}]
         function submit() {
-            if (page.adding || !page.available || oxygen.jobs.busy) return;
+            if (!page.peer || page.phase !== WifiPage.Idle || oxygen.jobs.busy) return;
             const mode = security.currentValue;
             const password = mode === "open" ? "" : passwordField.text;
             feedback = oxygen.jobs.wifiValidationError(nameField.text, mode, password);
             if (feedback) return;
-            page.adding = true; page.notice = "";
+            page.phase = WifiPage.Adding;
+            page.notice = "";
             oxygen.jobs.addWifi(page.peer, nameField.text, mode, password);
         }
         onOpened: {
@@ -212,7 +223,7 @@ App.SurfacePage {
                 Accessible.name: qsTr("Network name")
             }
             Label { Layout.topMargin: 6; text: qsTr("Security"); font.family: Theme.body; font.pixelSize: Theme.labelSize; color: Theme.secondary }
-            App.FormPicker {
+            FormPicker {
                 id: security; Layout.fillWidth: true
                 model: form.methods; textRole: "label"; valueRole: "value"; enabled: !page.adding && !form.discovered
                 onActivated: { form.feedback = ""; if (currentValue === "open") passwordField.clear(); }
@@ -237,8 +248,8 @@ App.SurfacePage {
             RowLayout {
                 Layout.fillWidth: true; Layout.topMargin: 12; spacing: 8
                 Item { Layout.fillWidth: true }
-                App.ActionButton { text: qsTranslate("ConfirmDialog", "Cancel"); enabled: !page.adding; onClicked: form.close(); }
-                App.ActionButton {
+                ActionButton { text: qsTranslate("ConfirmDialog", "Cancel"); enabled: !page.adding; onClicked: form.close(); }
+                ActionButton {
                     id: saveButton; objectName: "saveWifiNetwork"; primary: true
                     text: page.adding ? qsTr("Saving…") : qsTr("Save network")
                     enabled: page.available && !oxygen.jobs.busy && !page.adding; onClicked: form.submit()
