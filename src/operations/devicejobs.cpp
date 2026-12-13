@@ -57,7 +57,7 @@ struct DeviceJobs::Private {
     SimulatedDevice *simulation = nullptr;
     QString simulationError;
     AgentStatus agentState;
-    QVariantList pairedDevices;
+    QList<PairedDevice> pairedDevices;
     DownloadStatus downloadState;
     StorageProgress progressState;
     FillerStatus fillerState;
@@ -575,7 +575,7 @@ AgentStatus DeviceJobs::agentStatus() const
     return m_private->agentState;
 }
 
-const QVariantList &DeviceJobs::pairedDevices() const
+const QList<PairedDevice> &DeviceJobs::pairedDevices() const
 {
     return m_private->pairedDevices;
 }

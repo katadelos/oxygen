@@ -41,6 +41,26 @@ struct DownloadStatus {
     QString summary;
 };
 
+struct PairedDevice {
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id)
+    Q_PROPERTY(QString model MEMBER model)
+    Q_PROPERTY(QString session MEMBER session)
+    Q_PROPERTY(QString label MEMBER label)
+    Q_PROPERTY(QString firmware MEMBER firmware)
+    Q_PROPERTY(bool setupComplete MEMBER setupComplete)
+  public:
+    QString id, model, session, label, firmware;
+    bool setupComplete = false;
+
+    bool operator==(const PairedDevice &other) const
+    {
+        return id == other.id && model == other.model && session == other.session &&
+               label == other.label && firmware == other.firmware &&
+               setupComplete == other.setupComplete;
+    }
+};
+
 // Facts observed by the desktop client. The operation controller decides the
 // user journey; no status update starts another setup or management operation.
 struct AgentStatus {

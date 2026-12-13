@@ -9,12 +9,11 @@ SurfacePage {
     title: qsTranslate("Sidebar", "Devices")
     showBack: false
     maxContentWidth: Theme.workspaceWidth
-    headerAction: entries.length && !pairings.length ? openAppsAction : null
-    readonly property var pairings: oxygen.jobs.pairedDevices
+    headerAction: entries.length && !oxygen.hasPairings ? openAppsAction : null
     readonly property bool managing: oxygen.jobs.agent.connected
     readonly property var entries: oxygen.deviceEntries
     function openDevice(entry) {
-        if (entry.pairing) oxygen.showPairedDevice(entry.pairing.id);
+        if (entry.pairingId) oxygen.showPairedDevice(entry.pairingId);
         else if (entry.managed || (entry.readerId && oxygen.devices.select(entry.readerId)))
             oxygen.surface = App.Surface.Device;
     }
@@ -80,19 +79,14 @@ SurfacePage {
                 ItemDelegate {
                     id: row
                     readonly property var entry: groupRow.modelData
-                    readonly property var pairing: entry.pairing
-                    readonly property string modelId: pairing?.model || entry.model || (entry.managed ? oxygen.jobs.agent.model : "")
-                    readonly property string name: pairing?.label ? qsTranslate("Workflow", pairing.label)
-                        : entry.name || oxygen.connectedDeviceName || qsTranslate("HomePage", "Kindle")
                     readonly property string meta: {
                         const firmware = entry.firmware;
                         const parts = [];
                         if (firmware) parts.push(qsTranslate("HomePage", "Firmware %1").arg(firmware));
-                        if (pairing && !pairing.setupComplete) parts.push(qsTr("Setup incomplete"));
-                        else if (entry.online) parts.push(pairing || (entry.managed && oxygen.jobs.agent.paired)
-                                                         ? qsTr("Paired") : qsTr("Not paired"));
-                        if (pairing && page.pairings.some(item => item.id !== pairing.id && item.label === pairing.label))
-                            parts.push(qsTranslate("DevicePage", "Pairing ID") + " " + pairing.session.slice(-6).toUpperCase());
+                        if (entry.paired && !entry.setupComplete) parts.push(qsTr("Setup incomplete"));
+                        else if (entry.online) parts.push(entry.paired ? qsTr("Paired") : qsTr("Not paired"));
+                        if (entry.duplicateName)
+                            parts.push(qsTranslate("DevicePage", "Pairing ID") + " " + entry.pairingCode);
                         return parts.join("  ·  ");
                     }
                     readonly property string connection: entry.connection
@@ -101,9 +95,9 @@ SurfacePage {
                     implicitHeight: Math.max(70, implicitContentHeight + topPadding + bottomPadding)
                     horizontalPadding: 6; verticalPadding: 12
                     hoverEnabled: true; focusPolicy: Qt.StrongFocus
-                    enabled: !!pairing || entry.managed || (!page.managing && !!entry.readerId &&
+                    enabled: !!entry.pairingId || entry.managed || (!page.managing && !!entry.readerId &&
                         (entry.current || (!oxygen.jobs.busy && !oxygen.settingsLocked)))
-                    Accessible.name: row.name
+                    Accessible.name: row.entry.name
                     Accessible.description: [row.meta, row.connection].filter(Boolean).join(", ")
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
@@ -114,14 +108,14 @@ SurfacePage {
                         KindleIcon {
                             Layout.row: 0; Layout.column: 0; Layout.rowSpan: row.compact ? 2 : 1
                             Layout.preferredWidth: 30; Layout.preferredHeight: 42
-                            classic: ["K4", "K4B"].includes(row.modelId)
+                            classic: ["K4", "K4B"].includes(row.entry.model)
                         }
                         ColumnLayout {
                             Layout.row: 0; Layout.column: 1; Layout.fillWidth: true; Layout.minimumWidth: 0
                             spacing: 3
                             Text {
                                 Layout.fillWidth: true
-                                text: row.name; textFormat: Text.PlainText
+                                text: row.entry.name; textFormat: Text.PlainText
                                 font.family: Theme.body; font.pixelSize: Theme.keySize; font.weight: Font.DemiBold
                                 color: Theme.ink; wrapMode: Text.Wrap
                             }

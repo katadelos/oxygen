@@ -8,7 +8,6 @@
 #include <QJsonObject>
 #include <QMetaEnum>
 #include <QSignalBlocker>
-#include <QSet>
 
 #include <algorithm>
 
@@ -19,39 +18,11 @@ QString surfaceKey(Surface::Id surface)
     return QString::fromLatin1(QMetaEnum::fromType<Surface::Id>().valueToKey(surface));
 }
 
-QString translated(const char *text)
+int sectionIndex(Surface::Id section)
 {
-    return QCoreApplication::translate("AppView", text);
-}
-QString readerName(const DeviceInfo &reader)
-{
-    const auto label = kindleModelLabel(reader.model);
-    if (!label.isEmpty()) {
-        return QCoreApplication::translate("Workflow", label.toUtf8().constData());
-    }
-    return reader.name.isEmpty() ? QCoreApplication::translate("HomePage", "Kindle") : reader.name;
-}
-
-bool managesPairing(const AgentStatus &agent, const QVariantMap &pairing)
-{
-    return agent.connected &&
-           ((!agent.session.isEmpty() && pairing.value("session") == agent.session) ||
-            (!agent.deviceIdentity.isEmpty() && pairing.value("id") == agent.deviceIdentity));
-}
-
-QString channel(const DeviceInfo *reader, bool managed)
-{
-    if (managed) {
-        return translated("SSH over USB");
-    }
-    if (!reader) {
-        return QCoreApplication::translate("DevicePage", "Offline");
-    }
-    if (reader->transport == StorageTransport::Mtp) {
-        return translated("MTP");
-    }
-    return reader->root.isEmpty() ? translated("USB · waiting for storage")
-                                  : translated("File storage");
+    static const QList<Surface::Id> sections{
+        Surface::Home, Surface::Devices, Surface::Shell, Surface::Settings};
+    return sections.indexOf(section);
 }
 } // namespace
 
@@ -66,10 +37,9 @@ Application::Application(bool simulated, Preferences &preferences, QObject *pare
         m_controller->catalogsReady();
         emit catalogsReady();
     });
-    connect(&m_devices, &DeviceSession::changed, this, &Application::changed);
-    connect(&m_devices, &DeviceSession::changed, this, &Application::devicesChanged);
-    connect(&m_preferences, &Preferences::languageChanged, this, &Application::devicesChanged);
-    connect(this, &Application::modeChanged, this, &Application::devicesChanged);
+    connect(&m_devices, &DeviceSession::changed, this, &Application::refreshDevices);
+    connect(&m_preferences, &Preferences::languageChanged, this, &Application::refreshDevices);
+    connect(this, &Application::modeChanged, this, &Application::refreshDevices);
     connect(&m_preferences, &Preferences::changed, this, &Application::changed);
     connect(this, &Application::surfaceChanged, this, &Application::changed);
 }
@@ -84,16 +54,12 @@ void Application::createController()
     m_controller = std::make_unique<OperationController>(
         m_preferences, m_devices, m_catalog, physical(), this);
     connect(m_controller.get(), &OperationController::changed, this, &Application::changed);
-    connect(jobs(), &DeviceJobs::agentChanged, this, &Application::devicesChanged);
+    connect(jobs(), &DeviceJobs::agentChanged, this, &Application::refreshDevices);
     connect(jobs(), &DeviceJobs::pairedDevicesChanged, this, [this] {
-        emit devicesChanged();
-        if (!m_pairedDeviceId.isEmpty() && pairedDevice().isEmpty()) {
-            m_pairedDeviceId.clear();
-            if (m_surfaces.removeAll(Surface::PairedDevice)) {
-                emit surfaceChanged();
-            }
+        refreshDevices();
+        if (!m_pairedDeviceId.isEmpty() && savedDevice().pairingId().isEmpty()) {
+            clearSavedDevice();
         }
-        emit pairedDeviceChanged();
     });
 }
 
@@ -114,23 +80,38 @@ QString Application::surfacePage() const
     return surfaceKey(page) + QStringLiteral("Page.qml");
 }
 
-QVariantMap Application::pairedDevice() const
+void Application::refreshDevices()
 {
-    const auto &devices = jobs()->pairedDevices();
-    for (const auto &entry : devices) {
-        const auto device = entry.toMap();
-        if (device.value("id").toString() == m_pairedDeviceId) {
-            return device;
+    m_entries = DeviceEntries::collect(m_devices.devices(),
+                                       m_devices.current().id,
+                                       m_devices.observed(),
+                                       jobs()->pairedDevices(),
+                                       jobs()->agentStatus());
+    emit devicesChanged();
+    emit pairedDeviceChanged();
+}
+
+DeviceEntry Application::savedDevice() const
+{
+    for (const auto &entry : m_entries.rows) {
+        if (!entry.pairingId().isEmpty() && entry.pairingId() == m_pairedDeviceId) {
+            return entry;
         }
     }
     return {};
+}
+
+bool Application::hasPairedSetup() const
+{
+    return m_devices.current().present() ? currentDevice().setupComplete : m_entries.hasSetup;
 }
 
 QVariantList Application::readerChoices() const
 {
     QVariantList choices;
     for (const auto &reader : m_devices.devices()) {
-        choices.append(QVariantMap{{"id", reader.id}, {"label", readerName(reader)}});
+        choices.append(
+            QVariantMap{{"id", reader.id}, {"label", DeviceEntries::readerName(reader)}});
     }
     return choices;
 }
@@ -138,71 +119,6 @@ QVariantList Application::readerChoices() const
 bool Application::anyDeviceConnected() const
 {
     return m_devices.count() > 0 || jobs()->agentStatus().connected;
-}
-
-QVariantList Application::deviceEntries() const
-{
-    const auto agent = jobs()->agentStatus();
-    const auto &readers = m_devices.devices();
-    QVariantList connected, offline;
-    QSet<QString> pairedReaders;
-    bool agentListed = false;
-
-    const auto append = [&](const DeviceInfo *reader, const QVariantMap &pairing, bool managed) {
-        const bool online = reader || managed;
-        const bool current =
-            agent.connected ? managed : reader && reader->id == m_devices.current().id;
-        QString firmware = managed ? agent.firmware : QString{};
-        if (firmware.isEmpty() && reader) {
-            firmware = reader->firmware;
-        }
-        const bool entered = firmware.isEmpty() && reader && !reader->enteredFirmware.isEmpty();
-        if (firmware.isEmpty()) {
-            firmware = entered ? reader->enteredFirmware : pairing.value("firmware").toString();
-        }
-        QVariantMap entry{{"managed", managed},
-                          {"current", current},
-                          {"online", online},
-                          {"firmware", firmware},
-                          {"firmwareEntered", entered},
-                          {"connection", channel(reader, managed)}};
-        if (reader) {
-            entry["readerId"] = reader->id;
-            entry["model"] = reader->model;
-            entry["name"] = readerName(*reader);
-        }
-        if (!pairing.isEmpty()) {
-            entry["pairing"] = pairing;
-        }
-        (online ? connected : offline).append(entry);
-        agentListed |= managed;
-    };
-
-    for (const auto &value : jobs()->pairedDevices()) {
-        const auto pairing = value.toMap();
-        const auto id = pairing.value("id").toString();
-        const auto session = pairing.value("session").toString();
-        const auto match =
-            std::find_if(readers.cbegin(), readers.cend(), [&](const DeviceInfo &reader) {
-                return reader.matches(id, session);
-            });
-        const auto *reader = match == readers.cend() ? nullptr : &*match;
-        if (reader) {
-            pairedReaders.insert(reader->id);
-        }
-        append(reader, pairing, managesPairing(agent, pairing));
-    }
-    for (const auto &reader : readers) {
-        if (!pairedReaders.contains(reader.id)) {
-            append(&reader,
-                   {},
-                   agent.connected && reader.matches(agent.deviceIdentity, agent.session));
-        }
-    }
-    if (agent.connected && !agentListed) {
-        append(nullptr, {}, true);
-    }
-    return connected + offline;
 }
 
 void Application::showPairedDevice(const QString &id)
@@ -239,14 +155,13 @@ void Application::setSurface(Surface::Id destination)
 {
     if (destination == Surface::Wifi) {
         const auto agent = jobs()->agentStatus();
-        const bool selected =
-            surface() == Surface::Device ||
-            (surface() == Surface::PairedDevice && managesPairing(agent, pairedDevice()));
+        const bool selected = surface() == Surface::Device ||
+                              (surface() == Surface::PairedDevice && savedDevice().managed);
         if (!selected || !agent.connected || !agent.verified || agent.session.isEmpty())
             return;
         m_wifiPeer = agent.session;
     }
-    if (destination == Surface::PairedDevice && pairedDevice().isEmpty()) {
+    if (destination == Surface::PairedDevice && savedDevice().pairingId().isEmpty()) {
         destination = Surface::Devices;
     }
     if (destination == surface()) {
@@ -256,24 +171,72 @@ void Application::setSurface(Surface::Id destination)
                             destination == Surface::Developer || destination == Surface::Device ||
                             destination == Surface::Wifi ||
                             (destination == Surface::Filler && surface() == Surface::Wizard);
+    QList<Surface::Id> route = keepOrigin ? m_surfaces : QList<Surface::Id>{Surface::Home};
     if (destination == Surface::PairedDevice) {
-        m_surfaces = {Surface::Home, Surface::Devices};
-    } else if (!keepOrigin) {
-        m_surfaces = {Surface::Home};
+        route.append(Surface::Devices);
     }
     if (destination != Surface::Home) {
-        m_surfaces.append(destination);
+        route.append(destination);
+    }
+    setRoute(std::move(route));
+}
+
+void Application::setRoute(QList<Surface::Id> route)
+{
+    const auto previous = sidebarSection();
+    const bool back = route.size() < m_surfaces.size();
+    m_surfaces = std::move(route);
+    const auto section = sidebarSection();
+    if (previous == section) {
+        m_motion = back ? Surface::Pop : Surface::Push;
+    } else {
+        m_motion = sectionIndex(section) < sectionIndex(previous) ? Surface::SectionUp
+                                                                  : Surface::SectionDown;
     }
     emit surfaceChanged();
 }
 
 void Application::goBack()
 {
-    if (m_surfaces.size() == 1) {
-        return;
+    if (m_surfaces.size() > 1) {
+        setRoute(m_surfaces.sliced(0, m_surfaces.size() - 1));
     }
-    m_surfaces.removeLast();
-    emit surfaceChanged();
+}
+
+void Application::clearSavedDevice()
+{
+    m_pairedDeviceId.clear();
+    auto route = m_surfaces;
+    if (route.removeAll(Surface::PairedDevice)) {
+        setRoute(std::move(route));
+    }
+    emit pairedDeviceChanged();
+}
+
+DeviceReadiness Application::readiness() const
+{
+    const auto &reader = m_devices.current();
+    const auto agent = jobs()->agentStatus();
+    const auto *selected = selection();
+    const bool present = deviceConnected() || retainedDevice();
+
+    DeviceReadiness state;
+    state.managing = agent.setupComplete && !m_controller->status().running();
+    state.hasModel = present && selected->modelIdentified();
+    state.hasFirmware = present && !selected->firmware().isEmpty();
+    state.waiting = m_devices.identityPending() && !agent.connected;
+    if (!settingsLocked()) {
+        state.setupUnavailable = setupUnavailableForModel();
+        if (!reader.mounting && reader.mountError.isEmpty()) {
+            state.chooseFirmware = firmwareEntryAllowed();
+            state.enterFirmware = m_devices.mtpFirmwareEntryAllowed();
+        }
+    }
+    if (CatalogData::available() && !state.managing && deviceConnected() && state.hasFirmware) {
+        state.invalid = !selected->firmwareValid() ||
+                        (state.hasModel && (!selected->compatible() || !selected->nativeSetup()));
+    }
+    return state;
 }
 
 bool Application::settingsLocked() const
@@ -351,12 +314,8 @@ void Application::setDeveloperMode(bool enabled)
         selection()->setDevice("KV", "5.13.6");
         setMockConnected(true);
     }
-    m_pairedDeviceId.clear();
-    if (m_surfaces.removeAll(Surface::PairedDevice)) {
-        emit surfaceChanged();
-    }
+    clearSavedDevice();
     emit modeChanged();
-    emit pairedDeviceChanged();
     emit m_devices.changed();
 }
 
@@ -440,16 +399,6 @@ bool Application::deviceConnected() const
     return m_devices.current().present() || jobs()->agentStatus().connected;
 }
 
-QString Application::connectedDeviceName() const
-{
-    const auto &agent = jobs()->agentStatus();
-    const auto *reader = m_devices.observed();
-    const auto model = agent.connected ? agent.model : reader ? reader->model : QString{};
-    const auto name = model == "UNKNOWN" ? QString() : kindleModelLabel(model);
-    return name.isEmpty() ? QString()
-                          : QCoreApplication::translate("Workflow", name.toUtf8().constData());
-}
-
 bool Application::firmwareEntryAllowed() const
 {
     return m_controller->status().atDeviceStage() && m_devices.firmwareEntryAllowed();
@@ -469,40 +418,42 @@ QString Application::compatibilityDetail() const
                                                   : m_deviceCatalogs.error();
     }
     if (setupUnavailableForModel()) {
-        return translated("Setup is unavailable for this Kindle model.");
+        return QCoreApplication::translate("AppView",
+                                           "Setup is unavailable for this Kindle model.");
     }
     const auto &device = m_devices.current();
     if (!device.enteredFirmware.isEmpty()) {
         const auto route = UnlockCatalog::select({device.model, device.enteredFirmware, {}});
         if (route.value("tooling") != "opkg") {
-            return translated("Setup is unavailable for this firmware version.");
+            return QCoreApplication::translate("AppView",
+                                               "Setup is unavailable for this firmware version.");
         }
-        return translated("This version is supported. Automatic setup requires Oxygen to read the "
-                          "firmware from the Kindle.");
+        return QCoreApplication::translate(
+            "AppView",
+            "This version is supported. Automatic setup requires Oxygen to read the "
+            "firmware from the Kindle.");
     }
     if (firmwareEntryAllowed() && selection()->firmware().isEmpty()) {
-        return translated("Select the version at the bottom of Kindle Settings.");
+        return QCoreApplication::translate("AppView",
+                                           "Select the version at the bottom of Kindle Settings.");
     }
     if (m_developer || !m_devices.current().present()) {
         return selection()->compatibilityDetail();
     }
     if (!selection()->modelIdentified()) {
-        return translated("Oxygen cannot identify this Kindle’s exact model yet, so unlock "
-                          "availability cannot be checked.");
+        return QCoreApplication::translate(
+            "AppView",
+            "Oxygen cannot identify this Kindle’s exact model yet, so unlock "
+            "availability cannot be checked.");
     }
     if (selection()->firmware().isEmpty()) {
         if (device.transport == StorageTransport::Mtp && device.storageReady()) {
             return device.statusText;
         }
-        return translated("Make your Kindle’s storage available over USB so Oxygen can read its "
-                          "firmware.");
+        return QCoreApplication::translate(
+            "AppView",
+            "Make your Kindle’s storage available over USB so Oxygen can read its "
+            "firmware.");
     }
     return selection()->compatibilityDetail();
-}
-
-QString Application::connectionChannel() const
-{
-    const auto &reader = m_devices.current();
-    const bool managed = jobs()->agentStatus().connected;
-    return reader.present() || managed ? channel(&reader, managed) : QString{};
 }

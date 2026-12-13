@@ -33,6 +33,7 @@ qt_standard_project_setup(REQUIRES 6.11)
 qt_add_executable(oxygen
     src/main.cpp
     src/app/application.cpp src/app/application.h
+    src/app/deviceentry.cpp src/app/deviceentry.h
     src/app/selectionmodel.cpp src/app/selectionmodel.h
     src/operations/bootstrapplan.cpp src/operations/bootstrapplan.h
     src/operations/operationcontroller.cpp src/operations/operationcontroller.h

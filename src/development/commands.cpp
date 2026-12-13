@@ -506,6 +506,11 @@ QJsonObject SimulatorServer::state() const
     auto filler = jsonValue(QVariant::fromValue(fillerStatus)).toObject();
     filler.insert("action", fillerActionName(fillerStatus.action));
     filler.insert("progress", progress);
+    QJsonArray pairings;
+    for (const auto &pairing : jobs->pairedDevices()) {
+        pairings.append(jsonValue(QVariant::fromValue(pairing)));
+    }
+    const auto saved = m_app.savedDevice().pairing;
     QJsonArray mounted;
     for (const auto &device : m_app.devices()->devices()) {
         auto fields = storageDetails(device);
@@ -538,8 +543,9 @@ QJsonObject SimulatorServer::state() const
             {"progress", progress},
             {"device", jsonValue(QVariant::fromValue(m_app.devices()->current()))},
             {"mountedKindles", mounted},
-            {"pairedDevices", QJsonArray::fromVariantList(jobs->pairedDevices())},
-            {"pairedDevice", QJsonObject::fromVariantMap(m_app.pairedDevice())},
+            {"pairedDevices", pairings},
+            {"pairedDevice",
+             saved.id.isEmpty() ? QJsonObject{} : jsonValue(QVariant::fromValue(saved))},
             {"simulated", m_app.simulated()},
             {"developerMode", m_app.developerMode()},
             {"surface", m_app.surfaceId()},

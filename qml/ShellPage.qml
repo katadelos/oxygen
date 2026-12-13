@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Oxygen as App
 
-App.SurfacePage {
+SurfacePage {
     id: page
     title: qsTranslate("Sidebar", "Shell")
     showBack: false
@@ -13,12 +13,7 @@ App.SurfacePage {
     readonly property bool opening: session.state === App.ShellSession.Opening
     readonly property bool preview: oxygen.developerMode || oxygen.simulated
     readonly property bool unsupported: !preview && oxygen.deviceConnected && !oxygen.settingsLocked && oxygen.setupUnavailableForModel
-    readonly property bool needsSetup: {
-        if (preview || unsupported || session.available) return false;
-        const reader = oxygen.devices.current;
-        return !oxygen.jobs.pairedDevices.some(record => record.setupComplete && (!reader.present ||
-            record.id === reader.id || (!!reader.session && record.session === reader.session)));
-    }
+    readonly property bool needsSetup: !preview && !unsupported && !session.available && !oxygen.hasPairedSetup
 
     function openIfReady() {
         if (session.available && session.state === App.ShellSession.Idle)

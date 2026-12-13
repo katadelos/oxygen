@@ -17,8 +17,8 @@ namespace
 {
 QString pairedDeviceId(const QJsonObject &record)
 {
-    const auto session = record.value("session").toString();
-    if (record.value("schema").toInt() != 1 || !GoldFiles::validSession(session)) {
+    const auto session = GoldFiles::recordSession(record);
+    if (session.isEmpty()) {
         return {};
     }
     const auto identity = record.value("deviceIdentity").toString();
@@ -53,9 +53,9 @@ QByteArray hostKey(const QByteArray &scan)
 }
 } // namespace
 
-QVariantList AgentClient::pairedDevices() const
+QList<PairedDevice> AgentClient::pairedDevices() const
 {
-    QVariantList devices;
+    QList<PairedDevice> devices;
     QSet<QString> seen;
     for (const auto &directory : pairingDirectories()) {
         const auto record = GoldFiles::readObject(directory + '/' + GoldFiles::DesktopRecord);
@@ -66,12 +66,12 @@ QVariantList AgentClient::pairedDevices() const
         seen.insert(id);
         const auto model = record.value("model").toString();
         const auto label = kindleModelLabel(model);
-        devices.append(QVariantMap{{"id", id},
-                                   {"model", model},
-                                   {"session", record.value("session").toString()},
-                                   {"label", label.isEmpty() ? model : label},
-                                   {"firmware", record.value("firmware").toString()},
-                                   {"setupComplete", record.value("setupComplete").toBool()}});
+        devices.append({id,
+                        model,
+                        record.value("session").toString(),
+                        label.isEmpty() ? model : label,
+                        record.value("firmware").toString(),
+                        record.value("setupComplete").toBool()});
     }
     return devices;
 }
@@ -121,10 +121,8 @@ void AgentClient::preparePairingKey()
     const auto saved = GoldFiles::readObject(path(GoldFiles::PairingRecord));
     const bool existing = QFileInfo::exists(path(GoldFiles::PairingRecord));
     if (existing) {
-        m_status.session = saved.value("session").toString();
-        if (saved.value("schema").toInt() != 1 ||
-            !GoldFiles::validSession(m_status.session) ||
-            !QFileInfo::exists(path(GoldFiles::PrivateKey))) {
+        m_status.session = GoldFiles::recordSession(saved);
+        if (m_status.session.isEmpty() || !QFileInfo::exists(path(GoldFiles::PrivateKey))) {
             fail(tr("The saved setup key is incomplete. Restore Oxygen’s setup files before "
                     "reconnecting."));
         }
@@ -145,9 +143,7 @@ void AgentClient::preparePairingKey()
     if (existing && QString::fromUtf8(key) != saved.value("publicKey").toString()) {
         fail(tr("The saved public key does not match Oxygen’s setup record."));
     }
-    const QJsonObject record{
-        {"schema", 1}, {"session", m_status.session}, {"publicKey", QString::fromUtf8(key)}};
-    write(GoldFiles::PairingRecord, QJsonDocument(record).toJson());
+    write(GoldFiles::PairingRecord, GoldFiles::pairingRecord(m_status.session, key));
     savePairing();
     m_payload.files.append(
         {path(GoldFiles::PairingRecord), m_directory, KindleStorageMetadata::pairingFile});

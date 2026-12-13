@@ -6,22 +6,17 @@ import Oxygen as App
 SurfacePage {
     id: page
     readonly property bool saved: oxygen.surface === App.Surface.PairedDevice
-    readonly property var entry: oxygen.deviceEntries.find(item =>
-        saved ? item.pairing?.id === oxygen.pairedDevice.id : item.current)
-    readonly property var pairing: entry?.pairing
-    readonly property bool hasDevice: saved ? !!pairing?.id : oxygen.deviceConnected
-    readonly property string deviceName: saved
-        ? qsTranslate("Workflow", pairing?.label || "") || qsTranslate("HomePage", "Kindle")
-        : oxygen.connectedDeviceName || qsTranslate("HomePage", "Kindle")
-    readonly property bool agentConnected: !!entry?.managed
-    readonly property bool storageConnected: !!entry?.readerId
+    readonly property var entry: saved ? oxygen.savedDevice : oxygen.currentDevice
+    readonly property bool hasDevice: saved ? !!entry.pairingId : oxygen.deviceConnected
+    readonly property bool agentConnected: entry.managed
+    readonly property bool storageConnected: !!entry.readerId
     readonly property bool showDisconnect: agentConnected && oxygen.jobs.agent.setupComplete && !oxygen.operation.status.running
-    readonly property bool pairedForManagement: !!pairing?.setupComplete
+    readonly property bool pairedForManagement: entry.setupComplete
     readonly property bool chooseDevice: !saved && !agentConnected && oxygen.devices.count > 1
     readonly property bool enterMtpFirmware: !saved && !agentConnected && !oxygen.settingsLocked
         && oxygen.devices.mtpFirmwareEntryAllowed
     readonly property var details: {
-        if (!entry) return [];
+        if (!hasDevice) return [];
         const rows = [{label: qsTr("Connection"), value: entry.connection}];
         if (!enterMtpFirmware) rows.unshift({label: qsTr("Firmware"), value: entry.firmware,
             detail: entry.firmwareEntered ? qsTr("Entered from Device Info") : ""});
@@ -31,13 +26,13 @@ SurfacePage {
             rows.push({label: "Gold", value: oxygen.jobs.agent.goldVersion},
                       {label: "Oxide", value: oxygen.jobs.agent.oxideVersion});
         }
-        if (pairing?.id) {
-            rows.push({label: qsTr("Pairing ID"), value: pairing.session?.slice(-6).toUpperCase(), identifier: true});
-            if (!pairing.setupComplete) rows.push({label: qsTr("Setup"), value: qsTr("Incomplete")});
+        if (entry.pairingId) {
+            rows.push({label: qsTr("Pairing ID"), value: entry.pairingCode, identifier: true});
+            if (!entry.setupComplete) rows.push({label: qsTr("Setup"), value: qsTr("Incomplete")});
         }
         return rows;
     }
-    title: hasDevice ? deviceName : qsTr("About device")
+    title: hasDevice ? entry.name : qsTr("About device")
     description: saved || hasDevice || chooseDevice ? "" : qsTr("Connect your Kindle to see its details.")
     maxContentWidth: Theme.workspaceWidth
     DevicePicker {
@@ -109,7 +104,7 @@ SurfacePage {
         color: Theme.secondary; wrapMode: Text.WordWrap
     }
     Flow {
-        visible: page.showDisconnect || !!page.pairing?.id
+        visible: page.showDisconnect || !!page.entry.pairingId
         Layout.fillWidth: true; spacing: 10
         ActionButton {
             objectName: "disconnectDeviceButton"
@@ -120,18 +115,18 @@ SurfacePage {
         ActionButton {
             id: forgetButton
             objectName: "forgetDeviceButton"
-            visible: !!page.pairing?.id
+            visible: !!page.entry.pairingId
             enabled: oxygen.operation.canForgetDevice
             text: qsTr("Forget device"); quiet: true
             onClicked: {
-                forgetDialog.deviceId = page.pairing.id;
-                forgetDialog.deviceName = page.deviceName;
+                forgetDialog.deviceId = page.entry.pairingId;
+                forgetDialog.deviceName = page.entry.name;
                 forgetDialog.openFrom(forgetButton);
             }
         }
     }
     Text {
-        visible: !!page.pairing?.id && text.length > 0
+        visible: !!page.entry.pairingId && text.length > 0
         Layout.fillWidth: true
         text: oxygen.operation.pairingError
         font.family: Theme.body; font.pixelSize: Theme.captionSize

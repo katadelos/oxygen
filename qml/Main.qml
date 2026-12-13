@@ -15,14 +15,9 @@ ApplicationWindow {
     readonly property bool connected: oxygen.anyDeviceConnected
     readonly property string connectedLabel: {
         if (!connected) return qsTr("No Kindle connected");
-        const full = oxygen.connectedDeviceName;
-        if (!full) return oxygen.devices.count > 1
+        const name = oxygen.shortDeviceName;
+        if (!name) return oxygen.devices.count > 1
             ? qsTranslate("HomePage", "Choose a connected Kindle") : qsTr("Kindle connected");
-        const year = /\s+\(\d{4}(?:\/\d{4})?\)$/;
-        const family = full.replace(year, "");
-        const needsYear = oxygen.selection.devices.some(model =>
-            model.label !== full && model.label.replace(year, "") === family);
-        const name = (needsYear ? full : family).replace(/^Kindle (?=[A-Za-z])/, "");
         return qsTr("%1 connected").arg(name);
     }
 
@@ -129,7 +124,7 @@ ApplicationWindow {
                 }
                 Accessible.name: [text, detail].filter(Boolean).join(". ")
                 Accessible.description: enabled ? [qsTranslate("DevicePage", "About device"),
-                    oxygen.connectedDeviceName, oxygen.connectionChannel].filter(Boolean).join(" · ") : ""
+                    oxygen.connectedDeviceName, oxygen.currentDevice.connection].filter(Boolean).join(" · ") : ""
                 ToolTip.visible: hovered && enabled
                 ToolTip.text: Accessible.description
                 ToolTip.delay: 300
@@ -144,21 +139,18 @@ ApplicationWindow {
         clip: true
         readonly property SurfacePage page: currentItem as SurfacePage
         readonly property url destination: Qt.resolvedUrl(oxygen.preferences.languageChosen ? oxygen.surfacePage : "LanguagePage.qml")
-        property int sectionIndex: -1
-        property int routeDepth: 0
-        property int verticalDirection: 1
+        readonly property int verticalDirection: oxygen.motion === App.Surface.SectionUp ? -1 : 1
 
         function showDestination() {
-            const sections = [App.Surface.Home, App.Surface.Devices, App.Surface.Shell, App.Surface.Settings];
-            const next = oxygen.preferences.languageChosen ? sections.indexOf(oxygen.sidebarSection) : -1;
-            const depth = oxygen.navigationDepth;
-            const transition = next !== sectionIndex ? StackView.ReplaceTransition
-                : depth < routeDepth ? StackView.PopTransition : StackView.PushTransition;
-            verticalDirection = next < sectionIndex ? -1 : 1;
-            sectionIndex = next;
-            routeDepth = depth;
-            if (!currentItem) pushItem(destination, {}, StackView.Immediate);
-            else replaceCurrentItem(destination, {}, Theme.animate && !busy ? transition : StackView.Immediate);
+            if (!currentItem) {
+                pushItem(destination, {}, StackView.Immediate);
+                return;
+            }
+            let transition = StackView.ReplaceTransition;
+            if (!Theme.animate || busy) transition = StackView.Immediate;
+            else if (oxygen.motion === App.Surface.Pop) transition = StackView.PopTransition;
+            else if (oxygen.motion === App.Surface.Push) transition = StackView.PushTransition;
+            replaceCurrentItem(destination, {}, transition);
         }
         Component.onCompleted: showDestination()
         onDestinationChanged: if (currentItem) showDestination()

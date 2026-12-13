@@ -2,6 +2,7 @@
 #define OXYGEN_APPLICATION_H
 
 #include "catalog/catalogdata.h"
+#include "deviceentry.h"
 #include "operations/operationcontroller.h"
 #include "preferences.h"
 #include "selectionmodel.h"
@@ -31,7 +32,32 @@ enum Id : quint8 {
     Wifi
 };
 Q_ENUM_NS(Id)
+
+enum Motion : quint8 {
+    Push,
+    Pop,
+    SectionUp,
+    SectionDown
+};
+Q_ENUM_NS(Motion)
 } // namespace Surface
+
+struct DeviceReadiness {
+    Q_GADGET
+    Q_PROPERTY(bool managing MEMBER managing)
+    Q_PROPERTY(bool hasModel MEMBER hasModel)
+    Q_PROPERTY(bool hasFirmware MEMBER hasFirmware)
+    Q_PROPERTY(bool chooseFirmware MEMBER chooseFirmware)
+    Q_PROPERTY(bool enterFirmware MEMBER enterFirmware)
+    Q_PROPERTY(bool setupUnavailable MEMBER setupUnavailable)
+    Q_PROPERTY(bool waiting MEMBER waiting)
+    Q_PROPERTY(bool invalid MEMBER invalid)
+  public:
+    bool managing = false;
+    bool hasModel = false, hasFirmware = false;
+    bool chooseFirmware = false, enterFirmware = false;
+    bool setupUnavailable = false, waiting = false, invalid = false;
+};
 
 // UI composition and navigation. All operation transitions belong to the controller.
 class Application : public QObject
@@ -41,7 +67,8 @@ class Application : public QObject
     Q_PROPERTY(QString surfacePage READ surfacePage NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id previousSurface READ previousSurface NOTIFY surfaceChanged)
     Q_PROPERTY(Surface::Id sidebarSection READ sidebarSection NOTIFY surfaceChanged)
-    Q_PROPERTY(qsizetype navigationDepth READ navigationDepth NOTIFY surfaceChanged)
+    Q_PROPERTY(Surface::Motion motion READ motion NOTIFY surfaceChanged)
+    Q_PROPERTY(DeviceReadiness readiness READ readiness NOTIFY changed)
     Q_PROPERTY(bool settingsLocked READ settingsLocked NOTIFY changed)
     Q_PROPERTY(Preferences *preferences READ preferences CONSTANT)
     Q_PROPERTY(CatalogData *catalogs READ catalogs CONSTANT)
@@ -49,18 +76,21 @@ class Application : public QObject
     Q_PROPERTY(DeviceSession *devices READ devices CONSTANT)
     Q_PROPERTY(OperationController *operation READ operation NOTIFY modeChanged)
     Q_PROPERTY(DeviceJobs *jobs READ jobs NOTIFY modeChanged)
-    Q_PROPERTY(QVariantMap pairedDevice READ pairedDevice NOTIFY pairedDeviceChanged)
-    Q_PROPERTY(QVariantList deviceEntries READ deviceEntries NOTIFY devicesChanged)
+    Q_PROPERTY(DeviceEntry savedDevice READ savedDevice NOTIFY pairedDeviceChanged)
+    Q_PROPERTY(DeviceEntry currentDevice READ currentDevice NOTIFY devicesChanged)
+    Q_PROPERTY(QList<DeviceEntry> deviceEntries READ deviceEntries NOTIFY devicesChanged)
+    Q_PROPERTY(bool hasPairings READ hasPairings NOTIFY devicesChanged)
+    Q_PROPERTY(bool hasPairedSetup READ hasPairedSetup NOTIFY devicesChanged)
+    Q_PROPERTY(QString shortDeviceName READ shortDeviceName NOTIFY devicesChanged)
     Q_PROPERTY(QVariantList readerChoices READ readerChoices NOTIFY devicesChanged)
     Q_PROPERTY(bool anyDeviceConnected READ anyDeviceConnected NOTIFY devicesChanged)
     Q_PROPERTY(QString wifiPeer READ wifiPeer NOTIFY surfaceChanged)
     Q_PROPERTY(bool retainedDevice READ retainedDevice NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
-    Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY changed)
+    Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY devicesChanged)
     Q_PROPERTY(bool setupUnavailableForModel READ setupUnavailableForModel NOTIFY changed)
     Q_PROPERTY(bool firmwareEntryAllowed READ firmwareEntryAllowed NOTIFY changed)
     Q_PROPERTY(QString compatibilityDetail READ compatibilityDetail NOTIFY changed)
-    Q_PROPERTY(QString connectionChannel READ connectionChannel NOTIFY changed)
     Q_PROPERTY(QVariantList previewMethods READ previewMethods NOTIFY catalogsReady)
     Q_PROPERTY(bool developerMode READ developerMode NOTIFY modeChanged)
     Q_PROPERTY(bool simulated READ simulated CONSTANT)
@@ -76,7 +106,8 @@ class Application : public QObject
     QString surfacePage() const;
 
     Surface::Id sidebarSection() const;
-    qsizetype navigationDepth() const { return m_surfaces.size(); }
+
+    Surface::Motion motion() const { return m_motion; }
 
     QString wifiPeer() const { return m_wifiPeer; }
 
@@ -101,8 +132,15 @@ class Application : public QObject
 
     DeviceJobs *jobs() const { return &m_controller->jobs(); }
 
-    QVariantMap pairedDevice() const;
-    QVariantList deviceEntries() const;
+    DeviceEntry savedDevice() const;
+
+    const DeviceEntry &currentDevice() const { return m_entries.current; }
+
+    const QList<DeviceEntry> &deviceEntries() const { return m_entries.rows; }
+
+    bool hasPairings() const { return !jobs()->pairedDevices().isEmpty(); }
+
+    bool hasPairedSetup() const;
     QVariantList readerChoices() const;
     bool anyDeviceConnected() const;
 
@@ -110,14 +148,18 @@ class Application : public QObject
 
     bool retainedDevice() const;
     bool deviceConnected() const;
-    QString connectedDeviceName() const;
+
+    QString connectedDeviceName() const { return m_entries.connectedName; }
+
+    QString shortDeviceName() const { return m_entries.shortName; }
+
     bool setupUnavailableForModel() const;
     bool firmwareEntryAllowed() const;
     QString compatibilityDetail() const;
-    QString connectionChannel() const;
 
     bool simulated() const { return m_simulated; }
 
+    DeviceReadiness readiness() const;
     bool settingsLocked() const;
 
     bool developerMode() const { return m_developer; }
@@ -147,9 +189,14 @@ class Application : public QObject
     bool physical() const { return !m_simulated && !m_developer; }
 
     void createController();
+    void refreshDevices();
+    void setRoute(QList<Surface::Id> route);
+    void clearSavedDevice();
     void setMockStorage(bool connected);
     bool m_simulated = false, m_developer = false;
     QList<Surface::Id> m_surfaces{Surface::Home};
+    Surface::Motion m_motion = Surface::SectionDown;
+    DeviceEntries m_entries;
     QString m_pairedDeviceId;
     QString m_wifiPeer;
     Preferences &m_preferences;

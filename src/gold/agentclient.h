@@ -4,7 +4,7 @@
 #include "agentstatus.h"
 #include "devices/sshconnection.h"
 
-#include <QVariantList>
+#include <QCoreApplication>
 
 #include <functional>
 #include <memory>
@@ -54,11 +54,11 @@ struct AgentServices {
 // Command progress and state changes publish snapshots without starting another job.
 class AgentClient
 {
+    Q_DECLARE_TR_FUNCTIONS(AgentClient)
   public:
     using Changed = std::function<void(const AgentStatus &, const DownloadStatus &)>;
     AgentClient(std::unique_ptr<AgentTransport> transport, AgentServices services, Changed changed);
     ~AgentClient();
-    static QString tr(const char *text);
     void setCancellation(std::shared_ptr<std::atomic_bool> cancelled);
     DownloadStatus downloads() const;
     void prepareBundle(const SetupRequest &request);
@@ -71,7 +71,7 @@ class AgentClient
     void disconnect();
     void storageReturned();
     void identify(const QString &deviceIdentity, const QString &session = {});
-    QVariantList pairedDevices() const;
+    QList<PairedDevice> pairedDevices() const;
     void forgetDevice(const QString &id);
     void cancel();
     void reset();

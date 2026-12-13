@@ -34,7 +34,6 @@ class DeviceJobs final : public QObject
     Q_PROPERTY(StorageProgress progress READ progress NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(ShellSession *shell READ shell CONSTANT)
-    Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY pairedDevicesChanged)
   public:
     using Completion = std::function<void(const StorageOutcome &)>;
     using AgentAction = std::function<void(AgentClient &)>;
@@ -70,7 +69,7 @@ class DeviceJobs final : public QObject
     void checkAgentAvailability();
     bool simulated() const;
     AgentStatus agentStatus() const;
-    const QVariantList &pairedDevices() const;
+    const QList<PairedDevice> &pairedDevices() const;
     void refreshPairedDevices();
     DownloadStatus downloads() const;
     StorageProgress progress() const;

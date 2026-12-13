@@ -2,6 +2,7 @@
 
 #include "appcatalog.h"
 #include "bundledownload.h"
+#include "catalog/opkgindex.h"
 #include "goldconfiguration.h"
 #include "goldfiles.h"
 #include "offlinebundle.h"
@@ -45,11 +46,6 @@ AgentClient::AgentClient(std::unique_ptr<AgentTransport> transport,
 }
 
 AgentClient::~AgentClient() = default;
-
-QString AgentClient::tr(const char *text)
-{
-    return QCoreApplication::translate("AgentClient", text);
-}
 
 void AgentClient::setCancellation(std::shared_ptr<std::atomic_bool> cancelled)
 {
@@ -211,18 +207,7 @@ QStringList AgentClient::pairingDirectories() const
 
 void AgentClient::savePairing()
 {
-    const QJsonObject pairing{
-        {"schema", 1},
-        {"session", m_status.session},
-        {"deviceIdentity", m_status.deviceIdentity},
-        {"method", m_status.method},
-        {"model", m_status.model},
-        {"firmware", m_status.firmware},
-        {"platform", m_status.platform},
-        {"upstreamUrl", m_upstream},
-        {"setupComplete", m_status.setupComplete},
-        {"requestedApps", QJsonArray::fromStringList(m_status.requestedApps)}};
-    write(GoldFiles::DesktopRecord, QJsonDocument(pairing).toJson());
+    write(GoldFiles::DesktopRecord, GoldFiles::desktopRecord(m_status, m_upstream));
     m_services.pairingsChanged();
 }
 
@@ -234,16 +219,11 @@ bool AgentClient::loadPairing(const QString &directory, bool allowUntrusted)
     const QDir dir(directory);
     const auto saved = GoldFiles::readObject(dir.filePath(GoldFiles::DesktopRecord));
     const auto pairing = GoldFiles::readObject(dir.filePath(GoldFiles::PairingRecord));
-    const auto session = saved.value("session").toString();
+    const auto session = GoldFiles::recordSession(saved);
     const auto platform = saved.value("platform").toString();
-    const QUrl upstream(saved.value("upstreamUrl").toString());
-    if (saved.value("schema").toInt() != 1 || pairing.value("schema").toInt() != 1 ||
-        !GoldFiles::validSession(session) ||
-        pairing.value("session").toString() != session ||
-        !AppCatalog::isSupportedPlatform(platform) || !upstream.isValid() ||
-        (upstream.scheme() != "https" && upstream.scheme() != "http") ||
-        upstream.host().isEmpty() || !upstream.userInfo().isEmpty() || upstream.hasQuery() ||
-        upstream.hasFragment()) {
+    const auto upstream = OpkgIndex::feedRoot(saved.value("upstreamUrl").toString());
+    if (session.isEmpty() || GoldFiles::recordSession(pairing) != session ||
+        !AppCatalog::isSupportedPlatform(platform) || upstream.isEmpty()) {
         return false;
     }
     for (const auto &name : {GoldFiles::DesktopRecord,
@@ -308,40 +288,36 @@ void AgentClient::identify(const QString &identity, const QString &session)
         m_status.deviceIdentity = identity;
     }
     static const QRegularExpression usb(R"(\Ausb:[0-9a-f]{32}\z)");
-    bool findIdentity = newIdentity && usb.match(identity).hasMatch();
+    const bool findIdentity = newIdentity && usb.match(identity).hasMatch();
     const bool hasMarker = GoldFiles::validSession(session);
     if (!findIdentity && (!hasMarker || session == m_status.session)) {
         return;
     }
 
-    QString markerDirectory;
+    // Prefer the public storage marker. SSH still verifies the selected record's pin.
+    QStringList markers, identities;
     for (const auto &directory : pairingDirectories()) {
         const auto saved = GoldFiles::readObject(directory + '/' + GoldFiles::DesktopRecord);
         if (!saved.value("setupComplete").toBool()) {
             continue;
         }
-        if (findIdentity && saved.value("deviceIdentity").toString() == identity &&
-            loadPairing(directory)) {
-            findIdentity = false;
-            publish();
+        if (hasMarker && saved.value("session").toString() == session) {
+            markers.append(directory);
+        } else if (findIdentity && saved.value("deviceIdentity").toString() == identity) {
+            identities.append(directory);
         }
-        if (hasMarker && markerDirectory.isEmpty() &&
-            saved.value("session").toString() == session) {
-            markerDirectory = directory;
-        }
-    }
-    // The public storage marker can select another saved record. SSH still verifies its pin.
-    if (markerDirectory.isEmpty() || session == m_status.session) {
-        return;
     }
     const auto deviceIdentity = m_status.deviceIdentity;
-    if (!loadPairing(markerDirectory)) {
+    for (const auto &directory : markers + identities) {
+        if (!loadPairing(directory)) {
+            continue;
+        }
+        if (!deviceIdentity.isEmpty()) {
+            m_status.deviceIdentity = deviceIdentity;
+        }
+        publish();
         return;
     }
-    if (!deviceIdentity.isEmpty()) {
-        m_status.deviceIdentity = deviceIdentity;
-    }
-    publish();
 }
 
 void AgentClient::preparePairingDirectory()
