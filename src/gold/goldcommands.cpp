@@ -153,24 +153,21 @@ void AgentClient::installApps(const QStringList &apps)
     if (!m_status.verified || !m_transport->connected()) {
         fail(tr("Connect to the prepared Kindle before installing apps."));
     }
-    const auto downloads = prepareDownloads(apps);
-    m_status.requestedApps = apps;
-    auto packages = apps;
+    const auto pending = m_status.missingApps(apps);
+    if (pending.isEmpty()) {
+        return;
+    }
+    const auto downloads = prepareDownloads(pending);
+    // Setup validates the entire selection when it finishes, including packages already present.
+    m_status.requestedApps = m_status.setupComplete ? pending : apps;
+    auto packages = pending;
     packages.removeAll(AppCatalog::KOReaderId);
     packages.removeDuplicates();
-    const auto stopServing = qScopeGuard([&] {
-        if (!packages.isEmpty()) {
-            m_services.stopServing();
-        }
-    });
-    if (!packages.isEmpty()) {
-        m_services.servePackages(m_status.session);
-    }
     changeApps([&] {
         if (!packages.isEmpty()) {
             installPackages(packages);
         }
-        if (apps.contains(AppCatalog::KOReaderId)) {
+        if (pending.contains(AppCatalog::KOReaderId)) {
             installReader(downloads);
         }
     });
@@ -185,6 +182,8 @@ void AgentClient::installApps(const QStringList &apps)
 
 void AgentClient::installPackages(const QStringList &packages)
 {
+    const auto stopServing = qScopeGuard([this] { m_services.stopServing(); });
+    m_services.servePackages(m_status.session);
     const auto mirror =
         QStringLiteral("http://127.0.0.1:%1/%2/").arg(m_httpPort).arg(m_status.session);
     const auto result = runSdk(

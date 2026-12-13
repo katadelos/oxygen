@@ -105,6 +105,14 @@ struct AgentStatus {
     QStringList availablePackages;
     QStringList expectedPackages;
 
+    QStringList missingApps(QStringList apps) const
+    {
+        if (inventoryKnown) {
+            apps.removeIf([this](const QString &id) { return installedApps.contains(id); });
+        }
+        return apps;
+    }
+
     bool isCore(const QString &id) const
     {
         return expectedPackages.contains(id) || essentialPackages.contains(id);

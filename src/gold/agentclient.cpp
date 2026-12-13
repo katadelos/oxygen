@@ -497,26 +497,28 @@ AgentTransport::Result AgentClient::runReaderScript(const QString &action,
 
 void AgentClient::installReader(const PreparedApps &downloads)
 {
-    auto result = runReaderScript("prepare");
-    if (result.exitCode == GoldCommand::ReaderNeedsArchive) {
-        if (downloads.readerArchive.isEmpty() || !QFileInfo::exists(downloads.readerArchive)) {
+    const auto requireSuccess = [](const AgentTransport::Result &result) {
+        if (result.exitCode) {
             throw StorageFailure{
-                tr("The downloaded KOReader archive is missing. Download the apps again before "
-                   "setup.")};
+                tr("KOReader setup failed: %1").arg(QString::fromUtf8(result.error).trimmed())};
         }
-        publish(tr("Transferring KOReader to your Kindle…"));
-        result = runSdk({"/bin/sh", "-c", "umask 077; cat > /mnt/us/gold/oxygen-koreader.zip"},
-                        {},
-                        downloads.readerArchive);
-        if (!result.exitCode) {
-            result = runReaderScript("install",
-                                     {downloads.readerVersion,
-                                      downloads.readerDigest,
-                                      QString::number(downloads.readerUnpacked)});
-        }
+    };
+
+    const auto prepared = runReaderScript("prepare");
+    if (prepared.exitCode != GoldCommand::ReaderNeedsArchive) {
+        requireSuccess(prepared);
+        return;
     }
-    if (result.exitCode) {
-        throw StorageFailure{
-            tr("KOReader setup failed: %1").arg(QString::fromUtf8(result.error).trimmed())};
+    if (downloads.readerArchive.isEmpty() || !QFileInfo::exists(downloads.readerArchive)) {
+        throw StorageFailure{tr(
+            "The downloaded KOReader archive is missing. Download the apps again before setup.")};
     }
+    publish(tr("Transferring KOReader to your Kindle…"));
+    requireSuccess(runSdk({"/bin/sh", "-c", "umask 077; cat > /mnt/us/gold/oxygen-koreader.zip"},
+                          {},
+                          downloads.readerArchive));
+    requireSuccess(runReaderScript("install",
+                                   {downloads.readerVersion,
+                                    downloads.readerDigest,
+                                    QString::number(downloads.readerUnpacked)}));
 }
