@@ -63,7 +63,7 @@ void configureParser(QCommandLineParser &parser)
           "Preview a wizard page: language, device, prepare, unlock, setup, tools, or done.",
           "id"},
          {"port", "Enable the loopback HTTP API; 0 chooses an available port.", "number"},
-         {"language", "Use en, de, fr, or es and skip language selection.", "code"},
+         {"language", "Use the specified language code and skip language selection.", "code"},
          {"userstore",
           "Read a local Kindle userstore fixture instead of mounted volumes.",
           "path"}});

@@ -52,7 +52,14 @@ class Preferences : public QObject
     };
 
     static constexpr Language supported[] = {
-        {"en", "English"}, {"de", "Deutsch"}, {"fr", "Français"}, {"es", "Español"}};
+        {"en", "English"},  {"bg", "Български"},  {"de", "Deutsch"},     {"et", "Eesti"},
+        {"el", "Ελληνικά"}, {"es", "Español"},    {"fr", "Français"},    {"ga", "Gaeilge"},
+        {"hr", "Hrvatski"}, {"it", "Italiano"},   {"lv", "Latviešu"},    {"lb", "Lëtzebuergesch"},
+        {"lt", "Lietuvių"}, {"mt", "Malti"},      {"nl", "Nederlands"},  {"pt", "Português"},
+        {"ru", "Русский"},  {"sk", "Slovenčina"}, {"sl", "Slovenščina"}, {"fi", "Suomi"},
+        {"sv", "Svenska"},  {"tr", "Türkçe"},     {"uk", "Українська"},  {"ur", "اردو"},
+        {"ar", "العربية"},  {"hi", "हिन्दी"},      {"zh", "简体中文"},    {"ja", "日本語"},
+    };
     const Language *m_language = &supported[0];
     bool m_persistent = false, m_languageChosen = false;
     bool m_skipFiller = false;

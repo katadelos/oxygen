@@ -213,8 +213,9 @@ qt_add_resources(oxygen app_store PREFIX "/store" BASE data/store FILES
 )
 qt_add_resources(oxygen device_scripts PREFIX "/" FILES scripts/device/koreader.sh)
 target_compile_definitions(oxygen PRIVATE OXYGEN_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+file(GLOB oxygen_translations CONFIGURE_DEPENDS translations/oxygen_*.ts)
 qt_add_translations(oxygen
-    TS_FILES translations/oxygen_de.ts translations/oxygen_fr.ts translations/oxygen_es.ts
+    TS_FILES ${oxygen_translations}
     RESOURCE_PREFIX /i18n
 )
 install(TARGETS oxygen BUNDLE DESTINATION . RUNTIME DESTINATION bin)

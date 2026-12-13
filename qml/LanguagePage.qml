@@ -7,16 +7,18 @@ SurfacePage {
     objectName: "languageSelection"
     title: qsTr("Language")
     showBack: false
-    maxContentWidth: 460
+    maxContentWidth: 780
 
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: choices.implicitHeight + 12
         color: Theme.paper; border.color: Theme.border; radius: Theme.radius
-        ColumnLayout {
+        GridLayout {
             id: choices
+            columns: Math.max(1, Math.floor(width / 170))
+            uniformCellWidths: true
             anchors.fill: parent; anchors.margins: 6
-            spacing: 2
+            columnSpacing: 2; rowSpacing: 2
             Repeater {
                 model: oxygen.preferences.languages
                 delegate: RadioButton {
@@ -34,6 +36,7 @@ SurfacePage {
                         text: language.text; textFormat: Text.PlainText
                         font.family: Theme.body; font.weight: language.checked ? Font.Medium : Font.Normal
                         font.pixelSize: Theme.bodySize
+                        horizontalAlignment: Text.AlignLeft
                         color: Theme.ink; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap
                     }
                     indicator: Rectangle {
