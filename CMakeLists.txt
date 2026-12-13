@@ -126,6 +126,7 @@ qt_add_qml_module(oxygen
         qml/DropdownMenu.qml qml/DropdownItem.qml qml/MenuSurface.qml
         qml/ActivityIndicator.qml qml/CheckRow.qml qml/ConfirmDialog.qml qml/LanguagePage.qml
         qml/HomePage.qml qml/AppIcon.qml qml/FillerPage.qml qml/DeveloperPanel.qml
+        qml/AppArtwork.qml qml/AppBrowser.qml qml/Sizes.js
         qml/AppRow.qml qml/AppTile.qml qml/FeaturedApp.qml qml/BrowseCategories.qml qml/AppsDevicePanel.qml qml/AppDetails.qml
         qml/SettingsPage.qml qml/ShellPage.qml qml/WifiPage.qml qml/TransferProgress.qml
         qml/SurfacePage.qml qml/FormPicker.qml qml/DevicePicker.qml qml/Kindle4FirmwarePicker.qml qml/MtpFirmwareEditor.qml qml/WizardPage.qml

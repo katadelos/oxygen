@@ -115,11 +115,13 @@ Item {
             wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
         }
         Row {
+            readonly property Item caption: status.visible ? status : selectButton
             visible: row.showPlatforms && !!row.app?.platforms?.length
             anchors.right: parent.right; anchors.rightMargin: selectButton.rightPadding - 5
-            y: !selectButton.visible && !status.visible ? Math.round((parent.height - height) / 2)
-                : Math.min(parent.height - height, Math.ceil(status.visible ? status.y + status.implicitHeight
-                : selectButton.y + selectButton.height - selectButton.bottomPadding))
+            anchors.verticalCenter: caption.visible ? undefined : parent.verticalCenter
+            anchors.top: caption.visible ? caption.bottom : undefined
+            anchors.topMargin: selectButton.visible ? -selectButton.bottomPadding
+                : Math.min(0, parent.height - status.y - status.height - height)
             readonly property PlatformDot hoveredDot: visible && pointer.hovered
                 ? childAt(pointer.point.position.x, pointer.point.position.y) as PlatformDot : null
             Accessible.role: Accessible.Grouping

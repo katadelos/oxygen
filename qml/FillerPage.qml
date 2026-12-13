@@ -1,6 +1,7 @@
 import QtQuick
 import Oxygen as App
 import QtQuick.Layouts
+import "Sizes.js" as Sizes
 
 SurfacePage {
     id: root
@@ -19,7 +20,9 @@ SurfacePage {
         if (fillerState.cancelled) return qsTr("Storage preparation stopped");
         return fillerState.finished ? fillerState.summary || qsTr("Storage is ready") : "";
     }
-    function size(bytes) { return bytes < 0 ? qsTr("Unavailable") : bytes >= 1000000000 ? (bytes / 1000000000).toFixed(2) + " GB" : Math.round(bytes / 1000000) + " MB"; }
+    function size(bytes) {
+        return bytes < 0 ? qsTr("Unavailable") : Sizes.storage(bytes, 2);
+    }
     backLabel: oxygen.previousSurface === App.Surface.Wizard ? qsTranslate("Main", "Back to setup") : qsTr("Home")
     title: qsTr("Manage filler files")
     readonly property string purpose: root.fillerEnabled
@@ -56,9 +59,13 @@ SurfacePage {
         }
         Text {
             Layout.fillWidth: true
-            text: root.problem || (root.fillerState.cancelling ? qsTr("Keep your Kindle connected while Oxygen finishes the current write.")
-                : root.fillerState.busy ? qsTr("Keep your Kindle connected. You can stop at any time.")
-                : root.fillerState.cancelled ? root.fillerState.summary : "")
+            text: {
+                if (root.problem) return root.problem;
+                if (root.fillerState.cancelling)
+                    return qsTr("Keep your Kindle connected while Oxygen finishes the current write.");
+                if (root.fillerState.busy) return qsTr("Keep your Kindle connected. You can stop at any time.");
+                return root.fillerState.cancelled ? root.fillerState.summary : "";
+            }
             visible: text.length > 0
             font.family: Theme.body; font.pixelSize: Theme.bodySize
             color: Theme.secondary; wrapMode: Text.WordWrap
@@ -113,11 +120,17 @@ SurfacePage {
         }
         Text {
             Layout.fillWidth: true
-            text: oxygen.developerMode || oxygen.simulated ? qsTr("Preview mode. Device writes are disabled.")
-                : !root.fillerState.available ? qsTr("Connect your Kindle with a USB data cable and make its storage available.")
-                : root.fillerEnabled ? qsTr("Creating filler files clears downloaded updates and leaves about 70 MB free. Removing them clears updates and reclaims only the files Oxygen created.")
-                : root.fillerState.managed ? qsTr("Remove the filler files Oxygen created to reclaim storage. Downloaded updates are cleared automatically.")
-                : qsTr("There are no Oxygen filler files to remove.")
+            text: {
+                if (oxygen.developerMode || oxygen.simulated)
+                    return qsTr("Preview mode. Device writes are disabled.");
+                if (!root.fillerState.available)
+                    return qsTr("Connect your Kindle with a USB data cable and make its storage available.");
+                if (root.fillerEnabled)
+                    return qsTr("Creating filler files clears downloaded updates and leaves about 70 MB free. Removing them clears updates and reclaims only the files Oxygen created.");
+                if (root.fillerState.managed)
+                    return qsTr("Remove the filler files Oxygen created to reclaim storage. Downloaded updates are cleared automatically.");
+                return qsTr("There are no Oxygen filler files to remove.");
+            }
             font.family: Theme.body; font.pixelSize: Theme.bodySize
             color: Theme.secondary; wrapMode: Text.WordWrap
             lineHeight: 22; lineHeightMode: Text.FixedHeight

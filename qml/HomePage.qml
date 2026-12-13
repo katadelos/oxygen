@@ -7,72 +7,9 @@ SurfacePage {
     id: root
     showBack: false
     title: qsTranslate("Sidebar", "Apps")
-    readonly property var apps: oxygen.selection.tools
-    readonly property bool kindleConnected: oxygen.anyDeviceConnected
-    readonly property bool hasTarget: !!platform || oxygen.selection.modelIdentified
-    readonly property var browseApps: hasTarget ? apps.filter(app => app.available || app.compatibilityUnknown) : apps
-    readonly property var featured: browseApps.filter(app => app.featuredOrder > 0)
-        .sort((a, b) => a.featuredOrder - b.featuredOrder)
-    readonly property var selectedIds: new Set(oxygen.selection.selectedTools)
-    readonly property string platform: oxygen.selection.devicePlatform
-    readonly property bool busy: !oxygen.operation.canSelectApps
-    readonly property bool canUninstall: !!oxygen.jobs.agent.setupComplete && !!oxygen.jobs.agent.connected
-    property string category: ""
-    property string query: ""
-    property string inspectedId: ""
     signal searchRequested()
-    readonly property var inspected: inspectedId ? apps.find(app => app.id === inspectedId) : null
-    readonly property string searchTerm: query.trim().toLocaleLowerCase()
-    readonly property bool searching: searchTerm.length > 0
-    readonly property bool showingFeatured: !category && !searching
-    readonly property bool showHero: showingFeatured && featured.length > 0
-    readonly property var results: {
-        if (!searching) {
-            if (category) return browseApps.filter(app => app.category === category);
-            return browseApps.filter(app => app.recommendedOrder > 0 && !app.featuredOrder)
-                .sort((a, b) => a.recommendedOrder - b.recommendedOrder);
-        }
-        const namePrefixes = [];
-        const packagePrefixes = [];
-        const others = [];
-        for (const app of browseApps) {
-            const name = app.name.toLocaleLowerCase();
-            const id = app.id.toLocaleLowerCase();
-            if (name.startsWith(searchTerm))
-                namePrefixes.push(app);
-            else if (id.startsWith(searchTerm))
-                packagePrefixes.push(app);
-            else if (name.includes(searchTerm) || id.includes(searchTerm)
-                     || app.description.toLocaleLowerCase().includes(searchTerm))
-                others.push(app);
-        }
-        return namePrefixes.concat(packagePrefixes, others);
-    }
-    readonly property var categories: {
-        if (!hasTarget) return oxygen.selection.categories;
-        const present = new Set();
-        for (const app of browseApps) present.add(app.category);
-        return oxygen.selection.categories.filter(category => present.has(category));
-    }
-    onCategoriesChanged: if (category && !categories.includes(category)) category = ""
 
-    function browseCategory(name) {
-        category = name;
-        query = "";
-    }
-    function showDetails(app) {
-        if (app) inspectedId = app.id;
-    }
-    function selectApp(app) {
-        if (app) oxygen.operation.setToolSelected(app.id, !selectedIds.has(app.id));
-    }
-    function requestUninstall(app, invoker) {
-        const installedApp = apps.find(item => item.id === app?.id);
-        if (!installedApp?.installed || !installedApp.removable || !canUninstall || busy) return;
-        uninstallDialog.app = installedApp;
-        uninstallDialog.session = oxygen.jobs.agent.session;
-        uninstallDialog.openFrom(invoker);
-    }
+    AppBrowser { id: browser }
 
     headerAction: Component {
         RowLayout {
@@ -82,7 +19,7 @@ SurfacePage {
                 objectName: "appSearch"
                 implicitWidth: Math.max(130, Math.min(285, root.width * 0.32 - 42))
                 implicitHeight: 36; leftPadding: 33; rightPadding: text.length ? 30 : 10
-                text: root.query; onTextEdited: root.query = text
+                text: browser.query; onTextEdited: browser.query = text
                 placeholderText: qsTr("Search apps")
                 color: Theme.ink; placeholderTextColor: Theme.secondary
                 font.family: Theme.body; font.pixelSize: Theme.labelSize; selectByMouse: true
@@ -110,14 +47,14 @@ SurfacePage {
                     implicitWidth: 24; implicitHeight: 25; horizontalPadding: 0; verticalPadding: 0
                     quiet: true; text: "×"; font.pixelSize: 18
                     Accessible.name: qsTr("Clear search")
-                    onClicked: { root.query = ""; search.forceActiveFocus(); }
+                    onClicked: { browser.query = ""; search.forceActiveFocus(); }
                 }
                 Shortcut {
                     sequences: [StandardKey.Find]
                     enabled: !detailsDialog.active && !devicePanel.active && !uninstallDialog.visible
                     onActivated: { search.forceActiveFocus(Qt.ShortcutFocusReason); search.selectAll(); }
                 }
-                Keys.onEscapePressed: root.query = ""
+                Keys.onEscapePressed: browser.query = ""
                 Connections {
                     target: root
                     function onSearchRequested() { search.forceActiveFocus(Qt.ShortcutFocusReason); }
@@ -126,10 +63,12 @@ SurfacePage {
             ActionButton {
                 objectName: "appsDeviceButton"
                 implicitHeight: 36; horizontalPadding: root.width < 640 ? 9 : 13
-                primary: root.selectedIds.size > 0 || oxygen.operation.status.running
-                text: oxygen.operation.status.running ? qsTr("Resume setup")
-                    : root.selectedIds.size ? qsTr("Review (%1)").arg(root.selectedIds.size)
-                    : oxygen.jobs.agent.setupComplete ? qsTr("Install apps") : qsTr("Device setup")
+                primary: browser.selectedIds.size > 0 || oxygen.operation.status.running
+                text: {
+                    if (oxygen.operation.status.running) return qsTr("Resume setup");
+                    if (browser.selectedIds.size) return qsTr("Review (%1)").arg(browser.selectedIds.size);
+                    return oxygen.jobs.agent.setupComplete ? qsTr("Install apps") : qsTr("Device setup");
+                }
                 onClicked: {
                     if (oxygen.operation.status.running) oxygen.startUnlock();
                     else devicePanel.active = true;
@@ -146,24 +85,24 @@ SurfacePage {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.leftMargin: root.contentGutter; anchors.rightMargin: root.contentGutter
                 anchors.topMargin: 14
-                categories: root.categories; selected: root.category
-                searching: root.searching
-                onChosen: category => root.browseCategory(category)
+                categories: browser.categories; selected: browser.category
+                searching: browser.searching
+                onChosen: category => browser.browseCategory(category)
             }
             GridView {
                 id: catalogue
                 readonly property int columnSpacing: 32
                 readonly property int minimumColumnWidth: 336
                 readonly property real recommendationWidth: Math.min(width, 880)
-                readonly property int columns: !root.showingFeatured && width >= 2 * minimumColumnWidth + columnSpacing ? 2 : 1
+                readonly property int columns: !browser.showingFeatured && width >= 2 * minimumColumnWidth + columnSpacing ? 2 : 1
                 property real resultsOpacity: 1
                 anchors.top: categoryRail.bottom; anchors.topMargin: 10; anchors.bottom: parent.bottom
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.leftMargin: root.contentGutter; anchors.rightMargin: root.contentGutter
                 clip: true; pixelAligned: true; boundsBehavior: Flickable.StopAtBounds
                 cellWidth: Math.max(1, Math.floor(width / columns))
-                cellHeight: root.showingFeatured ? Theme.featuredAppRowHeight : Theme.appRowHeight
-                model: root.results.length
+                cellHeight: browser.showingFeatured ? Theme.featuredAppRowHeight : Theme.appRowHeight
+                model: browser.results
                 reuseItems: true
                 NumberAnimation on resultsOpacity {
                     id: revealResults
@@ -190,8 +129,8 @@ SurfacePage {
                         id: heroSlot
                         width: parent.width
                         height: Math.round(banner.implicitHeight * reveal)
-                        visible: reveal > 0; enabled: root.showHero; clip: true
-                        property real reveal: root.showHero ? 1 : 0
+                        visible: reveal > 0; enabled: browser.showHero; clip: true
+                        property real reveal: browser.showHero ? 1 : 0
                         Behavior on reveal {
                             enabled: Theme.animate
                             NumberAnimation { duration: 260; easing.type: Easing.InOutCubic }
@@ -201,31 +140,31 @@ SurfacePage {
                             width: parent.width
                             y: -Math.round((1 - heroSlot.reveal) * 16)
                             opacity: heroSlot.reveal
-                            apps: root.featured; selectedIds: root.selectedIds; busy: root.busy
-                            paused: !root.showHero || catalogue.moving
+                            apps: browser.featured; selectedIds: browser.selectedIds; busy: browser.busy
+                            paused: !browser.showHero || catalogue.moving
                                 || catalogue.contentY >= gridHeader.y + heroSlot.y + heroSlot.height
                                 || devicePanel.active || detailsDialog.active || uninstallDialog.visible
-                            onSelectApp: app => root.selectApp(app)
-                            onShowDetails: app => root.showDetails(app)
+                            onSelectApp: app => browser.selectApp(app)
+                            onShowDetails: app => browser.showDetails(app)
                         }
                     }
                     RowLayout {
-                        visible: !root.showingFeatured || root.results.length > 0
+                        visible: !browser.showingFeatured || browser.results.length > 0
                         width: parent.width
                         height: Math.max(32, implicitHeight); spacing: 10
                         opacity: catalogue.resultsOpacity
                         Text {
                             Layout.minimumWidth: 0
-                            text: root.searching ? qsTr("Search results")
-                                : root.category || qsTr("Recommended apps")
+                            text: browser.searching ? qsTr("Search results")
+                                : browser.category || qsTr("Recommended apps")
                             textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.ink
                             font.family: Theme.display; font.pixelSize: Theme.sectionSize
                             font.weight: Font.DemiBold; font.letterSpacing: -0.35
                             Accessible.role: Accessible.Heading
                         }
                         Text {
-                            visible: !root.showingFeatured
-                            text: root.results.length.toLocaleString(Qt.locale(), "f", 0)
+                            visible: !browser.showingFeatured
+                            text: browser.results.length.toLocaleString(Qt.locale(), "f", 0)
                             font.family: Theme.body; font.pixelSize: Theme.captionSize; color: Theme.secondary
                             Accessible.name: qsTr("%1 packages").arg(text)
                         }
@@ -251,12 +190,12 @@ SurfacePage {
                         }
                     }
                     Text {
-                        visible: !root.results.length && !oxygen.selection.catalogLoading
-                            && !root.showHero
-                            && (root.apps.length > 0 || !oxygen.selection.catalogError)
+                        visible: !browser.results.length && !oxygen.selection.catalogLoading
+                            && !browser.showHero
+                            && (browser.apps.length > 0 || !oxygen.selection.catalogError)
                         width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                        text: root.showingFeatured && root.browseApps.length ? qsTr("No featured apps available.")
-                            : root.searchTerm ? qsTr("No packages match “%1”.").arg(root.query.trim())
+                        text: browser.showingFeatured && browser.browseApps.length ? qsTr("No featured apps available.")
+                            : browser.searchTerm ? qsTr("No packages match “%1”.").arg(browser.query.trim())
                             : qsTr("No packages available.")
                         color: Theme.secondary; font.family: Theme.body; font.pixelSize: Theme.bodySize
                     }
@@ -264,29 +203,30 @@ SurfacePage {
                 delegate: Item {
                     id: cell
                     required property int index
+                    required property var modelData
                     width: catalogue.cellWidth
                     height: catalogue.cellHeight
                     opacity: catalogue.resultsOpacity
                     AppRow {
                         id: row
                         x: catalogue.columns === 2 && cell.index % 2 ? catalogue.columnSpacing / 2 : 0
-                        width: root.showingFeatured ? catalogue.recommendationWidth
+                        width: browser.showingFeatured ? catalogue.recommendationWidth
                             : cell.width - (catalogue.columns === 2 ? catalogue.columnSpacing / 2 : 0)
                         height: parent.height
-                        app: root.results[cell.index]
-                        prominent: root.showingFeatured
-                        selected: !!app && root.selectedIds.has(app.id)
-                        busy: root.busy; kindleConnected: root.kindleConnected
-                        showPlatforms: !root.kindleConnected || !root.platform
-                        mixedCategories: root.searching || root.showingFeatured
-                        showDivider: cell.index + catalogue.columns < root.results.length
+                        app: cell.modelData
+                        prominent: browser.showingFeatured
+                        selected: !!app && browser.selectedIds.has(app.id)
+                        busy: browser.busy; kindleConnected: browser.kindleConnected
+                        showPlatforms: !browser.kindleConnected || !browser.platform
+                        mixedCategories: browser.searching || browser.showingFeatured
+                        showDivider: cell.index + catalogue.columns < browser.results.length
                         onFocusEntered: catalogue.positionViewAtIndex(cell.index, GridView.Contain)
-                        onShowDetails: root.showDetails(row.app)
-                        onSelectApp: root.selectApp(row.app)
+                        onShowDetails: browser.showDetails(row.app)
+                        onSelectApp: browser.selectApp(row.app)
                     }
                 }
                 Connections {
-                    target: root
+                    target: browser
                     function onCategoryChanged() {
                         if (Theme.animate) revealResults.restart();
                         Qt.callLater(catalogue.showBeginning);
@@ -303,7 +243,7 @@ SurfacePage {
         active: false
         sourceComponent: AppsDevicePanel {
             property bool focusSearchOnClose: false
-            selectedIds: root.selectedIds
+            selectedIds: browser.selectedIds
             onBrowseRequested: focusSearchOnClose = true
             onClosed: {
                 if (focusSearchOnClose) Qt.callLater(root.searchRequested);
@@ -314,15 +254,15 @@ SurfacePage {
     }
     Loader {
         id: detailsDialog
-        active: !!root.inspectedId
+        active: !!browser.inspectedId
         sourceComponent: AppDetails {
-            app: root.inspected; devicePlatform: root.platform
-            kindleConnected: root.kindleConnected
-            selected: root.selectedIds.has(root.inspectedId)
-            busy: root.busy; canUninstall: root.canUninstall
-            onSelectApp: root.selectApp(root.inspected)
-            onUninstall: invoker => root.requestUninstall(root.inspected, invoker)
-            onClosed: root.inspectedId = ""
+            app: browser.inspected; devicePlatform: browser.platform
+            kindleConnected: browser.kindleConnected
+            selected: browser.selectedIds.has(browser.inspectedId)
+            busy: browser.busy; canUninstall: browser.canUninstall
+            onSelectApp: browser.selectApp(browser.inspected)
+            onUninstall: invoker => uninstallDialog.request(browser.inspectedId, invoker)
+            onClosed: browser.inspectedId = ""
         }
         onLoaded: (item as Dialog).open()
     }
@@ -330,13 +270,19 @@ SurfacePage {
         id: uninstallDialog
         property var app: ({})
         property string session: ""
+        function request(id, invoker) {
+            const installedApp = browser.removableApp(id);
+            if (!installedApp) return;
+            app = installedApp;
+            session = oxygen.jobs.agent.session;
+            openFrom(invoker);
+        }
         title: qsTr("Uninstall %1?").arg(app.name || "")
         message: app.keepsReaderFiles
             ? qsTr("KOReader will be removed from your library. Its folder is kept in koreader-backup on your Kindle, including settings and reading history.")
             : qsTr("The app will be removed from your Kindle.")
         confirmText: qsTr("Uninstall")
-        confirmEnabled: visible && root.canUninstall && !root.busy && oxygen.jobs.agent.session === session
-            && root.apps.some(item => item.id === app.id && item.installed && item.removable)
+        confirmEnabled: visible && oxygen.jobs.agent.session === session && !!browser.removableApp(app.id)
         onAccepted: oxygen.operation.uninstallApp(app.id)
     }
 }

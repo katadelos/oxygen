@@ -18,7 +18,14 @@ FocusScope {
         const index = categories.indexOf(selected);
         return index < 0 ? -1 : index + 1;
     }
-    readonly property var shown: fittedChoices()
+    readonly property var widths: Array.from({length: choices.count}, (_, index) => choices.itemAt(index)?.implicitWidth || 0)
+    readonly property var shown: {
+        if (widths.length !== moreIndex + 1 || widths.includes(0)) return [0];
+        const linksWidth = widths.slice(0, moreIndex).reduce((sum, w) => sum + w) + categories.length * links.spacing;
+        if (!categories.length || linksWidth <= width)
+            return Array.from({length: moreIndex}, (_, index) => index);
+        return fitWithOverflow(width - widths[0] - widths[moreIndex] - links.spacing);
+    }
     readonly property var overflowCategories: categories.filter((category, index) => !shown.includes(index + 1))
 
     function title(index) {
@@ -26,24 +33,17 @@ FocusScope {
         if (index === moreIndex) return qsTr("More") + " ▾";
         return categories[index - 1];
     }
-    function fittedChoices() {
-        const all = Array.from({length: moreIndex}, (_, index) => index);
-        const widths = Array.from({length: choices.count}, (_, index) => choices.itemAt(index)?.implicitWidth || 0);
-        if (widths.length !== moreIndex + 1 || widths.includes(0)) return [0];
+    function fitWithOverflow(remaining) {
         const cost = index => widths[index] + links.spacing;
-        if (!categories.length || all.reduce((sum, index) => sum + cost(index), -links.spacing) <= width)
-            return all;
-
-        const result = [0];
-        let remaining = width - widths[0] - cost(moreIndex);
         const reserveCurrent = currentIndex > 0 && cost(currentIndex) <= remaining;
         if (reserveCurrent) remaining -= cost(currentIndex);
+
+        const result = [0];
         for (let i = 1; i < moreIndex; ++i) {
-            if (reserveCurrent && i === currentIndex) result.push(i);
-            else if (cost(i) <= remaining) {
-                result.push(i);
-                remaining -= cost(i);
-            }
+            const needed = reserveCurrent && i === currentIndex ? 0 : cost(i);
+            if (needed > remaining) continue;
+            result.push(i);
+            remaining -= needed;
         }
         result.push(moreIndex);
         return result;

@@ -82,13 +82,18 @@ Dialog {
                 spacing: 8
                 ActionButton { text: qsTr("Close"); onClicked: dialog.close() }
                 ActionButton {
-                    id: packageButton
-                    visible: dialog.app?.installed ? !!dialog.app.removable : !!dialog.app?.available || dialog.selected
-                    enabled: !dialog.busy && (!dialog.app?.installed || dialog.canUninstall)
-                    text: dialog.app?.installed ? qsTr("Uninstall")
-                        : dialog.selected ? qsTr("Deselect") : qsTr("Select for installation")
-                    primary: !dialog.app?.installed
-                    onClicked: dialog.app.installed ? dialog.uninstall(packageButton) : dialog.selectApp()
+                    visible: !dialog.app?.installed && (!!dialog.app?.available || dialog.selected)
+                    enabled: !dialog.busy
+                    text: dialog.selected ? qsTr("Deselect") : qsTr("Select for installation")
+                    primary: true
+                    onClicked: dialog.selectApp()
+                }
+                ActionButton {
+                    id: uninstallButton
+                    visible: !!dialog.app?.installed && dialog.app.removable
+                    enabled: !dialog.busy && dialog.canUninstall
+                    text: qsTr("Uninstall")
+                    onClicked: dialog.uninstall(uninstallButton)
                 }
             }
         }

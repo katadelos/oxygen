@@ -207,7 +207,7 @@ class DesktopSession : public QObject
     {
         QStringList paths{m_qmlDirectory};
         QDirIterator files(
-            m_qmlDirectory, {"*.qml", "qmldir"}, QDir::Files, QDirIterator::Subdirectories);
+            m_qmlDirectory, {"*.qml", "*.js", "qmldir"}, QDir::Files, QDirIterator::Subdirectories);
         while (files.hasNext()) {
             paths.append(files.next());
         }

@@ -9,6 +9,8 @@ ConfirmDialog 1.0 ConfirmDialog.qml
 HomePage 1.0 HomePage.qml
 AppRow 1.0 AppRow.qml
 AppDetails 1.0 AppDetails.qml
+AppArtwork 1.0 AppArtwork.qml
+AppBrowser 1.0 AppBrowser.qml
 AppTile 1.0 AppTile.qml
 AppsDevicePanel 1.0 AppsDevicePanel.qml
 BrowseCategories 1.0 BrowseCategories.qml

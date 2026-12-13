@@ -9,19 +9,16 @@ Item {
     implicitWidth: size; implicitHeight: size
     Accessible.ignored: true
 
-    Image {
+    AppArtwork {
         id: artwork
-        property string loadedFor: ""
         anchors.fill: parent
-        source: tile.app?.iconUrl || ""
+        app: tile.app
+        source: app?.iconUrl || ""
         sourceSize.height: Math.ceil(tile.size * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectFit
-        retainWhileLoading: loadedFor !== "" && loadedFor === tile.app?.id
-        onStatusChanged: if (status === Image.Ready) loadedFor = tile.app?.id || ""
     }
     Loader {
         anchors.fill: parent
-        active: !tile.app?.iconUrl || artwork.status === Image.Error
+        active: artwork.missing
         sourceComponent: Rectangle {
             id: placeholder
             readonly property color ink: {

@@ -2,6 +2,7 @@ import QtQuick
 import Oxygen as App
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Sizes.js" as Sizes
 
 ColumnLayout {
     id: root
@@ -13,9 +14,7 @@ ColumnLayout {
     spacing: 10
 
     function size(bytes) {
-        if (!creatingFiller)
-            return bytes >= 1000000 ? (bytes / 1000000).toFixed(1) + " MB" : Math.round(bytes / 1000) + " KB";
-        return bytes >= 1000000000 ? (bytes / 1000000000).toFixed(1) + " GB" : Math.round(bytes / 1000000) + " MB";
+        return creatingFiller ? Sizes.storage(bytes) : Sizes.transfer(bytes);
     }
     function estimate(seconds) {
         if (seconds < 0) return qsTranslate("FillerProgress", "Estimating time…");
@@ -54,10 +53,13 @@ ColumnLayout {
         spacing: 16
         Text {
             id: transferLabel
-            text: root.progress.total <= 0 ? "" : (root.creatingFiller ? qsTranslate("FillerProgress", "%1 of %2")
-                  : root.uploading ? qsTranslate("WizardPage", "%1 of %2 transferred")
-                  : qsTranslate("WizardPage", "%1 of %2 downloaded"))
-                .arg(root.size(root.progress.completed)).arg(root.size(root.progress.total))
+            text: {
+                if (root.progress.total <= 0) return "";
+                const label = root.creatingFiller ? qsTranslate("FillerProgress", "%1 of %2")
+                    : root.uploading ? qsTranslate("WizardPage", "%1 of %2 transferred")
+                    : qsTranslate("WizardPage", "%1 of %2 downloaded");
+                return label.arg(root.size(root.progress.completed)).arg(root.size(root.progress.total));
+            }
             font.family: Theme.body; font.styleName: "Regular"; font.pixelSize: Theme.captionSize
             color: Theme.secondary
         }

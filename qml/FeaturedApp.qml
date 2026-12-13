@@ -66,15 +66,12 @@ FocusScope {
             readonly property bool current: ListView.isCurrentItem
             readonly property bool selected: !!app && hero.selectedIds.has(app.id)
             width: slides.width; height: slides.height; color: shade
-            Image {
+            AppArtwork {
                 id: art
-                property string loadedFor: ""
-                anchors.fill: parent; source: slide.app?.heroImage || ""
-                fillMode: Image.PreserveAspectFit
+                app: slide.app
+                anchors.fill: parent; source: app?.heroImage || ""
                 horizontalAlignment: Image.AlignRight; verticalAlignment: Image.AlignVCenter
                 asynchronous: true; Accessible.ignored: true
-                retainWhileLoading: loadedFor !== "" && loadedFor === slide.app?.id
-                onStatusChanged: if (status === Image.Ready) loadedFor = slide.app?.id || ""
             }
             Rectangle {
                 anchors.fill: parent
@@ -87,8 +84,7 @@ FocusScope {
                 }
             }
             Loader {
-                active: (art.status === Image.Null || art.status === Image.Error)
-                    && (logo.status === Image.Null || logo.status === Image.Error) && !!slide.app
+                active: art.missing && logo.missing && !!slide.app
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right; anchors.rightMargin: hero.width * 0.12
                 sourceComponent: AppTile {
@@ -104,20 +100,18 @@ FocusScope {
                 spacing: 7
                 RowLayout {
                     Layout.fillWidth: true; spacing: hero.width < 640 ? 9 : 12
-                    Image {
+                    AppArtwork {
                         id: logo
-                        property string loadedFor: ""
+                        app: slide.app
                         readonly property bool wordmark: status === Image.Ready && implicitWidth > implicitHeight * 2
                         readonly property int imageHeight: hero.width < 640 ? 34 : 44
-                        visible: !!slide.app?.logoUrl && status !== Image.Error
+                        visible: !missing
                         Layout.preferredHeight: imageHeight
                         Layout.preferredWidth: implicitHeight > 0
                             ? Math.min(copy.width, imageHeight * implicitWidth / implicitHeight) : imageHeight
-                        source: slide.app?.logoUrl || ""
+                        source: app?.logoUrl || ""
                         sourceSize.height: Math.ceil(44 * Screen.devicePixelRatio)
-                        retainWhileLoading: loadedFor !== "" && loadedFor === slide.app?.id
-                        onStatusChanged: if (status === Image.Ready) loadedFor = slide.app?.id || ""
-                        fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft
+                        horizontalAlignment: Image.AlignLeft
                         Accessible.ignored: !wordmark; Accessible.role: Accessible.Heading
                         Accessible.name: slide.app?.name || ""
                     }
